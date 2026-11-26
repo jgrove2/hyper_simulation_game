@@ -75,6 +75,15 @@ func test_data_is_applied_to_components() -> void:
 	human.free()
 
 
+func test_sprite_size_comes_from_data() -> void:
+	var data := HumanData.new()
+	data.sprite_pixel_size = 0.05
+	var human := _spawn(HUMAN, data)
+	for layer in human.sprite.get_layers():
+		assert_float(layer.pixel_size).is_equal_approx(0.05, 0.0001)
+	human.free()
+
+
 func test_generic_human_hides_facing_ring() -> void:
 	var human := _spawn(HUMAN)
 	assert_bool(human.facing_indicator.visible).is_false()

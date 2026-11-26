@@ -17,5 +17,8 @@ extends Resource
 @export var stamina_regen_per_second: float = 20.0
 
 @export_group("Visuals")
+## World size of one sprite pixel in metres. The generic human art is about
+## 22 px from feet to head, so 0.06 makes a 1.3 m tall human (crates are 1 m).
+@export var sprite_pixel_size: float = 0.06
 ## Ground ring with facing nub. On for the player, off for NPCs.
 @export var show_facing_indicator: bool = false

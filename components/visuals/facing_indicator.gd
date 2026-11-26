@@ -4,7 +4,7 @@ extends Node3D
 ## aim vector. Builds its own meshes so the scene stays simple.
 
 @export var facing: FacingComponent
-@export var radius: float = 0.55
+@export var radius: float = 0.45
 @export var color: Color = Color(1.0, 1.0, 1.0, 0.55)
 ## Height above the ground, avoids z-fighting.
 @export var height: float = 0.03

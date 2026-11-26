@@ -12,7 +12,7 @@ signal rotated(yaw_steps: int)
 @export var target: Node3D
 ## Higher = tighter follow. 0 = no lag.
 @export var follow_speed: float = 8.0
-@export_range(10.0, 89.0) var pitch_degrees: float = 50.0
+@export_range(10.0, 89.0) var pitch_degrees: float = 35.0
 @export var zoom_min: float = 6.0
 @export var zoom_max: float = 14.0
 @export var zoom_step: float = 1.0
@@ -20,7 +20,7 @@ signal rotated(yaw_steps: int)
 @export var rotate_duration: float = 0.2
 @export var zoom_ease_speed: float = 10.0
 ## Height above the target's origin the camera looks at.
-@export var look_height: float = 1.0
+@export var look_height: float = 0.7
 @export var handle_input: bool = true
 
 ## Rotation target in 90-degree steps (any integer; 1 = +90 degrees).

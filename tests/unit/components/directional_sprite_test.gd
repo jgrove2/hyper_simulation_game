@@ -13,6 +13,7 @@ func before_test() -> void:
 	_sprite = DirectionalSprite.new()
 	_sprite.facing = _facing
 	_sprite.camera_yaw_override = 0.0
+	_sprite.camera_pitch_override = 0.0
 	var body := AnimatedSprite3D.new()
 	body.sprite_frames = BODY
 	var swing := AnimatedSprite3D.new()
@@ -54,3 +55,32 @@ func test_real_frames_have_all_views() -> void:
 			assert_bool(BODY.has_animation(StringName("%s_%s" % [anim, view]))).is_true()
 	assert_int(BODY.get_frame_count(&"walk_down")).is_equal(6)
 	assert_int(BODY.get_frame_count(&"idle_down")).is_equal(12)
+
+
+func test_level_camera_needs_no_stretch() -> void:
+	_sprite.refresh()
+	assert_float(_sprite.scale.y).is_equal_approx(1.0, 0.0001)
+
+
+func test_pitched_camera_stretches_height() -> void:
+	_sprite.camera_pitch_override = deg_to_rad(35.0)
+	_sprite.refresh()
+	assert_float(_sprite.scale.y).is_equal_approx(1.0 / cos(deg_to_rad(35.0)), 0.0001)
+	assert_float(_sprite.scale.x).is_equal(1.0)
+
+
+func test_compensation_can_be_turned_down() -> void:
+	_sprite.foreshortening_compensation = 0.0
+	assert_float(_sprite.get_height_scale(deg_to_rad(60.0))).is_equal(1.0)
+	_sprite.foreshortening_compensation = 0.5
+	assert_float(_sprite.get_height_scale(deg_to_rad(60.0))).is_equal_approx(1.5, 0.0001)
+
+
+func test_pitch_read_from_active_camera() -> void:
+	_sprite.camera_pitch_override = null
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.rotation.x = -deg_to_rad(35.0)
+	camera.make_current()
+	assert_float(_sprite.get_camera_pitch()).is_equal_approx(deg_to_rad(35.0), 0.0001)
+	camera.free()

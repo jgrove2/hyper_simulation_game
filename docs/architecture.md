@@ -120,7 +120,7 @@ flowchart TB
 
 - Holds every shared component: Health, Stamina, StatusEffects, Hurtbox,
   Weapon (fists), Movement, Facing, DirectionalSprite, FacingIndicator, and
-  a capsule (0.3 × 1.6 m).
+  a capsule (0.25 × 1.3 m).
 - Each physics step asks `controller` for move input and view yaw, moves,
   faces the movement direction and sets the sprite to idle or walk. No
   controller = stands still. Dead humans stop.
@@ -131,7 +131,7 @@ flowchart TB
 `entities/human/human_data.gd` · `Resource`
 
 - `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s), `max_health`,
-  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`.
+  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`, `sprite_pixel_size`.
 - `entities/human/generic_human.tres` (ring off) and
   `entities/player/player_data.tres` (ring on).
 
@@ -193,23 +193,30 @@ Nothing else is player-specific.
   `"<state>_<view>"` (e.g. `walk_left`) on all layers, keeping frames in
   sync, and hides layers that lack that animation (sword swing while
   walking). View comes from `facing` and the active camera's yaw.
-- Layer settings: Y billboard, nearest filter, `pixel_size` 0.075 (about
-  1.65 m tall), `offset` (0, 12) puts the feet on the ground,
-  `render_priority` orders the layers.
+- Layer settings: Y billboard, nearest filter, `pixel_size` from
+  `HumanData.sprite_pixel_size` (0.06, about 1.3 m tall, crates are 1 m),
+  `offset` (0, 12) puts the feet on the ground, `render_priority` orders
+  the layers.
+- Foreshortening: a Y billboard stays upright, so a camera pitched down by
+  p sees it squashed to cos(p). Each frame the node's Y scale is set to
+  1/cos(p) (scaled by `foreshortening_compensation`, 0 to 1, default 1) so
+  the art keeps its drawn proportions at any pitch. Feet stay on the ground
+  because the node's origin is at the feet.
 
 ### FacingIndicator
 
 `components/visuals/facing_indicator.gd` · `Node3D`
 
-- Builds a thin ground ring (radius 0.55 m) and a triangular nub that points
+- Builds a thin ground ring (radius 0.45 m) and a triangular nub that points
   along `FacingComponent.aim_vector`.
 
 ### CameraRig
 
 `entities/camera/camera_rig.tscn` · `Node3D` > Pitch > Camera3D
 
-- Follows `target` with lag (`follow_speed` 8), perspective, pitched 50
-  degrees down. Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
+- Follows `target` with lag (`follow_speed` 8), perspective, pitched 35
+  degrees down (`pitch_degrees`), looking at 0.7 m above the target
+  (`look_height`). Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
   mouse wheel (D-pad up/down) zooms 6 to 14 m with easing.
 - `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
   the press, not halfway through the ease.

@@ -40,6 +40,8 @@ func apply_data() -> void:
 	stamina.regen_per_second = data.stamina_regen_per_second
 	stamina.reset()
 	facing_indicator.visible = data.show_facing_indicator
+	for layer in sprite.get_layers():
+		layer.pixel_size = data.sprite_pixel_size
 
 
 func _physics_process(delta: float) -> void:
