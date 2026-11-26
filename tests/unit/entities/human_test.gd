@@ -50,7 +50,10 @@ func test_any_controller_drives_it() -> void:
 	human.add_child(brain)
 	human.controller = brain
 	_step(human, 30)
-	assert_float(human.global_position.x).is_greater(0.5)
+	# Velocity, not position: move_and_slide() integrates with the engine's
+	# physics delta, not the one passed here, so position depends on timing.
+	assert_float(human.velocity.x).is_equal_approx(human.movement.walk_speed, 0.01)
+	assert_float(human.global_position.x).is_greater(0.0)
 	assert_int(human.facing.facing).is_equal(FacingComponent.Direction.EAST)
 	assert_str(String(human.sprite.state)).is_equal("walk")
 	human.free()
@@ -95,5 +98,6 @@ func test_dead_human_does_not_move() -> void:
 	human.controller = brain
 	human.health.take_damage(1000.0)
 	_step(human, 30)
+	assert_float(human.velocity.x).is_equal(0.0)
 	assert_float(human.global_position.x).is_equal_approx(0.0, 0.01)
 	human.free()
