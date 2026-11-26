@@ -79,36 +79,78 @@ flowchart LR
 
 Dashed arrows are signals to systems that are not built yet.
 
-## Player entity
+## Human entity (player and NPCs)
+
+The player is not special: it is a Human with a PlayerController. Any human
+NPC or enemy is the same Human scene with different HumanData and a
+different controller.
 
 ```mermaid
 flowchart TB
-    subgraph Player["Player (CharacterBody3D, entities/player/player.tscn)"]
-        Glue["player.gd (glue, per physics step)"]
-        Input["PlayerInputComponent<br/>move_left/right/forward/back"]
-        Move["MovementComponent<br/>camera-relative, 3.5 m/s"]
+    subgraph Human["Human (CharacterBody3D, entities/human/human.tscn)"]
+        Glue["human.gd (per physics step)"]
+        Move["MovementComponent<br/>camera-relative"]
         Face["FacingComponent<br/>N/W/S/E + aim vector"]
         Sprite["DirectionalSprite<br/>Shadow / Body / Head layers"]
-        Ring["FacingIndicator<br/>ring + nub"]
+        Ring["FacingIndicator<br/>ring + nub (data toggles)"]
         Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists)"]
-        Glue -- get_move_input --> Input
-        Glue -- "move(input, camera yaw)" --> Move
+        Glue -- "move(input, view yaw)" --> Move
         Glue -- face_towards --> Face
         Glue -- "set_state(idle/walk)" --> Sprite
         Move -- "exhausted multiplier" --> Core
         Sprite -- "view = facing vs camera yaw" --> Face
         Ring -- aim_vector --> Face
     end
+    Data["HumanData (.tres)<br/>walk speed, health, stamina, ring"] -- apply_data --> Human
+    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_view_yaw" --> Glue
+    PC["PlayerController<br/>WASD / stick + CameraRig yaw"] -- is a --> Ctrl
+    AI["AI controller (later)"] -. is a .-> Ctrl
+    Player["Player (player.tscn) =<br/>Human + PlayerController + player_data.tres"] --> Human
     Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
-    Glue -- get_target_yaw --> Rig
+    PC -- get_target_yaw --> Rig
     Zoo["Zoo (zoo.gd)"] -- "spawns at %PlayerSpawn" --> Player
-    Zoo -- spawns --> Rig
+    Zoo -- "spawns, wires to PlayerController" --> Rig
     Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
     Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
 ```
 
-Enemies will reuse Movement, Facing, DirectionalSprite and the core
-components, with an AI component in place of PlayerInputComponent.
+### Human
+
+`entities/human/human.tscn` + `human.gd` · `CharacterBody3D`
+
+- Holds every shared component: Health, Stamina, StatusEffects, Hurtbox,
+  Weapon (fists), Movement, Facing, DirectionalSprite, FacingIndicator, and
+  a capsule (0.3 × 1.6 m).
+- Each physics step asks `controller` for move input and view yaw, moves,
+  faces the movement direction and sets the sprite to idle or walk. No
+  controller = stands still. Dead humans stop.
+- `apply_data()` pushes `data` into the components on ready.
+
+### HumanData
+
+`entities/human/human_data.gd` · `Resource`
+
+- `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s), `max_health`,
+  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`.
+- `entities/human/generic_human.tres` (ring off) and
+  `entities/player/player_data.tres` (ring on).
+
+### HumanController and PlayerController
+
+`components/control/`
+
+- `HumanController` (`Node`): the brain slot. `get_move_input()` (x right,
+  y down the screen, 0..1) and `get_view_yaw()`. The base class stands
+  still. `move_override` drives any controller from tests or scripts.
+- `PlayerController`: reads `move_left/right/forward/back` (WASD, left stick)
+  and uses its `camera_rig`'s snapped yaw.
+- An AI controller for NPCs and enemies plugs into the same slot.
+
+### Player
+
+`entities/player/player.tscn`: an inherited scene of `human.tscn` that adds
+the PlayerController child, `player_data.tres` and the `player` group.
+Nothing else is player-specific.
 
 ### World conventions
 
@@ -119,13 +161,6 @@ components, with an AI component in place of PlayerInputComponent.
 - Sprite view = facing minus camera yaw steps: BACK (up), LEFT, FRONT
   (down), RIGHT. Q/E turns the camera, the frames flip, the character does
   not turn.
-
-### PlayerInputComponent
-
-`components/input/player_input_component.gd` · `Node`
-
-- `get_move_input()` reads `move_left/right/forward/back` (WASD, left stick)
-  as a Vector2. `move_override` lets tests drive it.
 
 ### MovementComponent
 
@@ -138,8 +173,7 @@ components, with an AI component in place of PlayerInputComponent.
   gravity when airborne. Exhausted stamina multiplies speed by 0.4.
 - Signals `started_moving`, `stopped_moving`; `is_moving`,
   `move_direction`.
-- Walk speed will move into the generic human data Resource when that
-  module is built (Justin, 2026-11-26).
+- `walk_speed` and `acceleration_time` are set from HumanData.
 
 ### FacingComponent
 
@@ -180,13 +214,11 @@ components, with an AI component in place of PlayerInputComponent.
 - `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
   the press, not halfway through the ease.
 
-### Player scene and zoo spawn
+### Zoo spawn
 
-- `entities/player/player.tscn`: CharacterBody3D (capsule 0.3 × 1.6 m) with
-  all components above plus Health, Stamina, StatusEffects, Hurtbox and
-  Weapon (fists). Group `player`.
 - `world/zoo/zoo.gd` (`Zoo`) instantiates the player and camera rig at
-  `%PlayerSpawn` and points the DeathScreen at the player's health.
+  `%PlayerSpawn`, gives the rig to the PlayerController and points the
+  DeathScreen at the player's health.
 
 ### Character art
 
@@ -253,8 +285,8 @@ res://
   autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
-  components/          ... plus facing/, movement/, input/, visuals/
-  entities/            player/, camera/, enemies/wolf/, enemies/human/
+  components/          ... plus control/, facing/, movement/, visuals/
+  entities/            human/, player/, camera/, enemies/wolf/, enemies/human/
   assets/characters/   generic_human/ (sheets, frames, previews)
   items/               item_data.gd, abilities/, weapons/, consumables/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
@@ -479,7 +511,8 @@ Set in `project.godot` by `tools/configure_project.gd`:
 - `tests/unit/ui/`: router, main menu, map select, pause menu, death screen.
 - `tests/integration/zoo_scene_test.gd`: zoo scene wiring and pausing.
 - `tests/unit/components/` also covers facing, movement and the directional
-  sprite; `tests/unit/entities/camera_rig_test.gd`; `tests/unit/tools/`.
+  sprite and controllers; `tests/unit/entities/` covers the camera rig and
+  the Human as an NPC and as the player; `tests/unit/tools/`.
 - `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
   facing, death screen.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
@@ -490,7 +523,8 @@ Set in `project.godot` by `tools/configure_project.gd`:
 ## Next components (planned order)
 
 0. HUD (health and stamina circles), sword equip swapping the sprite set to
-   `sword_*` layers, and the generic human data Resource (walk speed etc.).
+   `sword_*` layers, and an AI controller so a generic human enemy can use
+   the Human scene.
 1. HitboxComponent: finds hurtboxes in a weapon's `hit_radius` during a
    swing (one swing can hit several).
 2. Block and parry: shield full block with stamina drain, weapon/fist parry
