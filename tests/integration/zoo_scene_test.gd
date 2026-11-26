@@ -12,7 +12,7 @@ func test_zoo_scene_wiring() -> void:
 	var runner := scene_runner(ZOO_MAP.scene_path)
 	var zoo := runner.scene()
 	assert_object(zoo.get_node_or_null("%PlayerSpawn")).is_not_null()
-	assert_object(zoo.get_node_or_null("Camera")).is_instanceof(Camera3D)
+	assert_object((zoo as Zoo).camera_rig.camera).is_instanceof(Camera3D)
 	var pause := zoo.get_node("PauseMenu") as PauseMenu
 	var death := zoo.get_node("DeathScreen") as DeathScreen
 	assert_object(death.pause_menu).is_same(pause)
