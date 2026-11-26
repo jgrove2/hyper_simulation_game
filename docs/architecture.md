@@ -79,6 +79,130 @@ flowchart LR
 
 Dashed arrows are signals to systems that are not built yet.
 
+## Player entity
+
+```mermaid
+flowchart TB
+    subgraph Player["Player (CharacterBody3D, entities/player/player.tscn)"]
+        Glue["player.gd (glue, per physics step)"]
+        Input["PlayerInputComponent<br/>move_left/right/forward/back"]
+        Move["MovementComponent<br/>camera-relative, 3.5 m/s"]
+        Face["FacingComponent<br/>N/W/S/E + aim vector"]
+        Sprite["DirectionalSprite<br/>Shadow / Body / Head layers"]
+        Ring["FacingIndicator<br/>ring + nub"]
+        Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists)"]
+        Glue -- get_move_input --> Input
+        Glue -- "move(input, camera yaw)" --> Move
+        Glue -- face_towards --> Face
+        Glue -- "set_state(idle/walk)" --> Sprite
+        Move -- "exhausted multiplier" --> Core
+        Sprite -- "view = facing vs camera yaw" --> Face
+        Ring -- aim_vector --> Face
+    end
+    Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
+    Glue -- get_target_yaw --> Rig
+    Zoo["Zoo (zoo.gd)"] -- "spawns at %PlayerSpawn" --> Player
+    Zoo -- spawns --> Rig
+    Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
+    Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
+```
+
+Enemies will reuse Movement, Facing, DirectionalSprite and the core
+components, with an AI component in place of PlayerInputComponent.
+
+### World conventions
+
+- North is -Z (Godot forward). `FacingComponent.Direction` counts 90-degree
+  yaw steps counter-clockwise from above: NORTH=0, WEST=1, SOUTH=2, EAST=3.
+- Camera yaw 0 looks north. Input (x right, y down the screen) rotated by the
+  camera yaw gives the world direction, so W is always up the screen.
+- Sprite view = facing minus camera yaw steps: BACK (up), LEFT, FRONT
+  (down), RIGHT. Q/E turns the camera, the frames flip, the character does
+  not turn.
+
+### PlayerInputComponent
+
+`components/input/player_input_component.gd` · `Node`
+
+- `get_move_input()` reads `move_left/right/forward/back` (WASD, left stick)
+  as a Vector2. `move_override` lets tests drive it.
+
+### MovementComponent
+
+`components/movement/movement_component.gd` · `Node`
+
+- `move(input, camera_yaw, delta)` moves its `body` (CharacterBody3D) and
+  returns the world direction. `input_to_world()` and `compute_velocity()`
+  are pure for tests.
+- `walk_speed` 3.5 m/s, `acceleration_time` 0.1 s to reach speed or stop,
+  gravity when airborne. Exhausted stamina multiplies speed by 0.4.
+- Signals `started_moving`, `stopped_moving`; `is_moving`,
+  `move_direction`.
+- Walk speed will move into the generic human data Resource when that
+  module is built (Justin, 2026-11-26).
+
+### FacingComponent
+
+`components/facing/facing_component.gd` · `Node`
+
+- `facing` (4 directions) for sprites, `aim_vector` (exact) for the ring and
+  later attack aiming. `face_towards(vector)` snaps to the nearest direction;
+  exact diagonals keep the current one. `locked` blocks turning (during a
+  swing, later).
+- Static helpers: `snap`, `view_from`, `direction_to_vector`, `yaw_of`.
+
+### DirectionalSprite
+
+`components/visuals/directional_sprite.gd` · `Node3D`
+
+- Each AnimatedSprite3D child is a layer. Every frame it plays
+  `"<state>_<view>"` (e.g. `walk_left`) on all layers, keeping frames in
+  sync, and hides layers that lack that animation (sword swing while
+  walking). View comes from `facing` and the active camera's yaw.
+- Layer settings: Y billboard, nearest filter, `pixel_size` 0.075 (about
+  1.65 m tall), `offset` (0, 12) puts the feet on the ground,
+  `render_priority` orders the layers.
+
+### FacingIndicator
+
+`components/visuals/facing_indicator.gd` · `Node3D`
+
+- Builds a thin ground ring (radius 0.55 m) and a triangular nub that points
+  along `FacingComponent.aim_vector`.
+
+### CameraRig
+
+`entities/camera/camera_rig.tscn` · `Node3D` > Pitch > Camera3D
+
+- Follows `target` with lag (`follow_speed` 8), perspective, pitched 50
+  degrees down. Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
+  mouse wheel (D-pad up/down) zooms 6 to 14 m with easing.
+- `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
+  the press, not halfway through the ease.
+
+### Player scene and zoo spawn
+
+- `entities/player/player.tscn`: CharacterBody3D (capsule 0.3 × 1.6 m) with
+  all components above plus Health, Stamina, StatusEffects, Hurtbox and
+  Weapon (fists). Group `player`.
+- `world/zoo/zoo.gd` (`Zoo`) instantiates the player and camera rig at
+  `%PlayerSpawn` and points the DeathScreen at the player's health.
+
+### Character art
+
+`assets/characters/generic_human/`
+
+- `sheets/<set>_<anim>_<layer>.png`: 64×64 frames, rows down, left, right,
+  up. Sets `unarmed`, `sword`. Animations idle (12 frames), walk (6), run
+  (8), hurt (5), death (7), and for the sword set attack, walk_attack,
+  run_attack (8). Layers shadow, sword_back, body, sword_front, head, swing,
+  red (hit flash).
+- `frames/<set>_<layer>.tres`: SpriteFrames built by
+  `tools/build_character_frames.gd` (rerun after changing sheets).
+- `previews/`: the pack's composited sheets, ignored by Godot
+  (`.gdignore`), for reference only.
+- Imports keep pixels crisp: lossless, no 3D VRAM compression.
+
 ## Scene flow and UI
 
 ```mermaid
@@ -129,7 +253,9 @@ res://
   autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
-  entities/            player/, enemies/wolf/, enemies/human/ (empty yet)
+  components/          ... plus facing/, movement/, input/, visuals/
+  entities/            player/, camera/, enemies/wolf/, enemies/human/
+  assets/characters/   generic_human/ (sheets, frames, previews)
   items/               item_data.gd, abilities/, weapons/, consumables/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
   world/maps/          map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
@@ -329,16 +455,19 @@ button so keyboard and gamepad work without a mouse.
 
 `world/zoo/zoo.tscn`
 
-- 40×40 ground with collision, sun, sky, angled perspective camera,
-  `%PlayerSpawn` marker (with a yellow capsule standing in for the player),
-  a hint label, and instances of PauseMenu and DeathScreen (wired together).
-- Zones, the player, enemies and the camera rig come later.
+- 40×40 ground with collision, sun, sky, four crates for reference,
+  `%PlayerSpawn`, a controls hint label, and instances of PauseMenu and
+  DeathScreen (wired together). `zoo.gd` spawns the player and camera rig.
+- Zones and enemies come later.
 
 ## Input actions
 
 Set in `project.godot` by `tools/configure_project.gd`:
 
 - `pause`: Esc, gamepad Start.
+- `move_forward/back/left/right`: WASD, left stick.
+- `camera_rotate_left/right`: Q/E, D-pad left/right.
+- `zoom_in/out`: mouse wheel, D-pad up/down.
 - Built-in `ui_*` actions drive menu navigation.
 
 ## Tests
@@ -349,6 +478,10 @@ Set in `project.godot` by `tools/configure_project.gd`:
   until death.
 - `tests/unit/ui/`: router, main menu, map select, pause menu, death screen.
 - `tests/integration/zoo_scene_test.gd`: zoo scene wiring and pausing.
+- `tests/unit/components/` also covers facing, movement and the directional
+  sprite; `tests/unit/entities/camera_rig_test.gd`; `tests/unit/tools/`.
+- `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
+  facing, death screen.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.
 - Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in
@@ -356,8 +489,8 @@ Set in `project.godot` by `tools/configure_project.gd`:
 
 ## Next components (planned order)
 
-0. Player entity in the zoo (movement, camera rig) spawned at
-   `%PlayerSpawn`, with its health wired to the death screen.
+0. HUD (health and stamina circles), sword equip swapping the sprite set to
+   `sword_*` layers, and the generic human data Resource (walk speed etc.).
 1. HitboxComponent: finds hurtboxes in a weapon's `hit_radius` during a
    swing (one swing can hit several).
 2. Block and parry: shield full block with stamina drain, weapon/fist parry
