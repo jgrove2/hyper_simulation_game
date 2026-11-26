@@ -4,9 +4,13 @@ config_version=5
 
 [application]
 
-config/name="2.5D Roguelike"
-config/features=PackedStringArray("4.7")
+config/name="Hyper Simulation Game"
+config/icon="res://icon.svg"
 
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

@@ -1,6 +1,6 @@
-# 2.5D Roguelike
+# Hyper Simulation Game
 
-Godot 4.7 (GDScript) 2.5D roguelike with realtime melee. Currently building
+Working title. Godot 4.7 (GDScript) 2.5D roguelike with realtime melee. Currently building
 the v0 "game zoo" backbone.
 
 - Architecture, module diagram and component notes: [docs/architecture.md](docs/architecture.md)
