@@ -26,7 +26,7 @@ func test_forward_input_walks_north_and_faces_north() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Zoo
 	var start := zoo.player.global_position
-	zoo.player.player_input.move_override = Vector2.UP
+	zoo.player.controller.move_override = Vector2.UP
 	await runner.simulate_frames(30)
 	assert_float(zoo.player.global_position.z).is_less(start.z - 0.5)
 	assert_int(zoo.player.facing.facing).is_equal(FacingComponent.Direction.NORTH)
@@ -38,7 +38,7 @@ func test_forward_after_camera_rotation_walks_west() -> void:
 	var zoo := runner.scene() as Zoo
 	zoo.camera_rig.rotate_step(1)
 	var start := zoo.player.global_position
-	zoo.player.player_input.move_override = Vector2.UP
+	zoo.player.controller.move_override = Vector2.UP
 	await runner.simulate_frames(30)
 	assert_float(zoo.player.global_position.x).is_less(start.x - 0.5)
 	assert_int(zoo.player.facing.facing).is_equal(FacingComponent.Direction.WEST)

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="HumanData" format=3]
+
+[ext_resource type="Script" path="res://entities/human/human_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Generic Human"

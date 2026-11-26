@@ -1,0 +1,97 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://entities/human/human.gd" id="1_human"]
+[ext_resource type="Resource" path="res://entities/human/generic_human.tres" id="16_data"]
+[ext_resource type="Script" path="res://components/health/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://components/stamina/stamina_component.gd" id="3_stamina"]
+[ext_resource type="Script" path="res://components/status_effects/status_effect_component.gd" id="4_effects"]
+[ext_resource type="Script" path="res://components/hurtbox/hurtbox_component.gd" id="5_hurtbox"]
+[ext_resource type="Script" path="res://components/weapon/weapon_component.gd" id="6_weapon"]
+[ext_resource type="Resource" path="res://items/weapons/fists.tres" id="7_fists"]
+[ext_resource type="Script" path="res://components/movement/movement_component.gd" id="8_movement"]
+[ext_resource type="Script" path="res://components/facing/facing_component.gd" id="9_facing"]
+[ext_resource type="Script" path="res://components/visuals/directional_sprite.gd" id="11_sprite"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/generic_human/frames/unarmed_shadow.tres" id="12_shadow"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/generic_human/frames/unarmed_body.tres" id="13_body"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/generic_human/frames/unarmed_head.tres" id="14_head"]
+[ext_resource type="Script" path="res://components/visuals/facing_indicator.gd" id="15_indicator"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.3
+height = 1.6
+
+[node name="Human" type="CharacterBody3D"]
+script = ExtResource("1_human")
+data = ExtResource("16_data")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="StaminaComponent" type="Node" parent="."]
+script = ExtResource("3_stamina")
+
+[node name="StatusEffectComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
+script = ExtResource("4_effects")
+health = NodePath("../HealthComponent")
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health", "status_effects")]
+script = ExtResource("5_hurtbox")
+health = NodePath("../HealthComponent")
+status_effects = NodePath("../StatusEffectComponent")
+
+[node name="Shape" type="CollisionShape3D" parent="HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="WeaponComponent" type="Node" parent="." node_paths=PackedStringArray("stamina", "wielder")]
+script = ExtResource("6_weapon")
+unarmed = ExtResource("7_fists")
+stamina = NodePath("../StaminaComponent")
+wielder = NodePath("..")
+
+[node name="MovementComponent" type="Node" parent="." node_paths=PackedStringArray("body", "stamina")]
+script = ExtResource("8_movement")
+body = NodePath("..")
+stamina = NodePath("../StaminaComponent")
+
+[node name="FacingComponent" type="Node" parent="."]
+script = ExtResource("9_facing")
+
+[node name="DirectionalSprite" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
+script = ExtResource("11_sprite")
+facing = NodePath("../FacingComponent")
+
+[node name="Shadow" type="AnimatedSprite3D" parent="DirectionalSprite"]
+render_priority = 0
+offset = Vector2(0, 12)
+pixel_size = 0.075
+billboard = 2
+texture_filter = 0
+sprite_frames = ExtResource("12_shadow")
+animation = &"idle_down"
+
+[node name="Body" type="AnimatedSprite3D" parent="DirectionalSprite"]
+render_priority = 1
+offset = Vector2(0, 12)
+pixel_size = 0.075
+billboard = 2
+texture_filter = 0
+sprite_frames = ExtResource("13_body")
+animation = &"idle_down"
+
+[node name="Head" type="AnimatedSprite3D" parent="DirectionalSprite"]
+render_priority = 2
+offset = Vector2(0, 12)
+pixel_size = 0.075
+billboard = 2
+texture_filter = 0
+sprite_frames = ExtResource("14_head")
+animation = &"idle_down"
+
+[node name="FacingIndicator" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
+script = ExtResource("15_indicator")
+facing = NodePath("../FacingComponent")

@@ -6,7 +6,7 @@ extends Node3D
 @export var player_scene: PackedScene
 @export var camera_rig_scene: PackedScene
 
-var player: Player
+var player: Human
 var camera_rig: CameraRig
 
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -24,5 +24,5 @@ func spawn_player() -> void:
 	camera_rig = camera_rig_scene.instantiate()
 	camera_rig.target = player
 	add_child(camera_rig)
-	player.camera_rig = camera_rig
+	(player.controller as PlayerController).camera_rig = camera_rig
 	death_screen.health = player.health
