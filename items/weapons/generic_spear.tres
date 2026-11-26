@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_8naj1"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_hn4pf"]
+
+[resource]
+script = ExtResource("2_hn4pf")
+base_damage = 12.0
+damage_type = 1
+armor_penetration = 6.0
+hit_radius = 2.0
+light_stamina_cost = 14.0
+heavy_stamina_cost = 30.0
+required_skill = &"spears"
+heavy_windup = 0.75
+parry_window = 0.2
+id = &"generic_spear"
+display_name = "Spear"
+description = "Long reach. Pierces armor."
+weight = 4.0

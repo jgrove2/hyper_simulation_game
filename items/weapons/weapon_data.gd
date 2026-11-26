@@ -1,0 +1,45 @@
+class_name WeaponData
+extends ItemData
+## Stats for one weapon (fists, sword, dagger, spear, and later maces).
+##
+## Pure data, edited in the Inspector. WeaponComponent turns it into hits.
+## Damage type: NORMAL for fists/swords/daggers, PIERCE for spears, BLUNT for
+## maces. Blunt weapons stun by default, so set stun_duration above 0.
+
+enum ParryMode {
+	## Only a perfect parry works (fists).
+	PERFECT_ONLY,
+	## Normal and perfect parries both work.
+	NORMAL_AND_PERFECT,
+}
+
+@export_group("Damage")
+@export var base_damage: float = 10.0
+@export var damage_type: DamageType.Kind = DamageType.Kind.NORMAL
+@export var armor_penetration: float = 0.0
+@export var heavy_damage_multiplier: float = 1.75
+@export var stun_duration: float = 0.0
+@export var heavy_stun_duration: float = 0.0
+@export var knockback: float = 1.0
+@export var heavy_knockback: float = 3.0
+## Radius (meters) the swing deals damage in. Can hit several enemies.
+@export var hit_radius: float = 1.2
+
+@export_group("Stamina")
+@export var light_stamina_cost: float = 10.0
+@export var heavy_stamina_cost: float = 25.0
+## Cost multiplier when the wielder lacks this weapon's skill.
+@export var unskilled_stamina_multiplier: float = 2.0
+## Skill that removes the unskilled penalty (skills arrive after v0).
+@export var required_skill: StringName = &""
+
+@export_group("Timing")
+## Seconds a heavy attack winds up before it lands.
+@export var heavy_windup: float = 0.6
+
+@export_group("Parry")
+@export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT
+## Seconds after raising the block in which a normal parry counts.
+@export var parry_window: float = 0.25
+## Seconds after raising the block in which a perfect parry counts.
+@export var perfect_parry_window: float = 0.1

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_36cf2"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_ayruf"]
+
+[resource]
+script = ExtResource("2_ayruf")
+base_damage = 4.0
+hit_radius = 0.9
+light_stamina_cost = 6.0
+heavy_stamina_cost = 15.0
+parry_mode = 0
+perfect_parry_window = 0.08
+id = &"fists"
+display_name = "Fists"

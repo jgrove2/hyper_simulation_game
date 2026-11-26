@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_4ufwc"]
+[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_7qvwt"]
+[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_wj1cc"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_t24kv"]
+
+[sub_resource type="Resource" id="Resource_hm21d"]
+script = ExtResource("2_7qvwt")
+total_damage = 8.0
+id = &"bleed"
+display_name = "Bleed"
+
+[sub_resource type="Resource" id="Resource_clb0b"]
+script = ExtResource("3_wj1cc")
+effect = SubResource("Resource_hm21d")
+
+[resource]
+script = ExtResource("4_t24kv")
+base_damage = 14.0
+hit_radius = 1.4
+light_stamina_cost = 12.0
+heavy_stamina_cost = 28.0
+required_skill = &"swords"
+id = &"generic_sword"
+display_name = "Sword"
+description = "A plain arming sword. Deep cuts bleed."
+weight = 3.0
+abilities = Array[ExtResource("1_4ufwc")]([SubResource("Resource_clb0b")])

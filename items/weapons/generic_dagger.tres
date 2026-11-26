@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_i0uu2"]
+[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_iu00e"]
+[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_22u3p"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_5p34a"]
+
+[sub_resource type="Resource" id="Resource_nnh2e"]
+script = ExtResource("2_iu00e")
+damage_per_second = 3.0
+total_damage = 9.0
+id = &"bleed"
+display_name = "Bleed"
+
+[sub_resource type="Resource" id="Resource_mlbpn"]
+script = ExtResource("3_22u3p")
+effect = SubResource("Resource_nnh2e")
+
+[resource]
+script = ExtResource("4_5p34a")
+base_damage = 8.0
+hit_radius = 1.0
+light_stamina_cost = 7.0
+heavy_stamina_cost = 18.0
+required_skill = &"daggers"
+heavy_windup = 0.4
+parry_window = 0.18
+perfect_parry_window = 0.07
+id = &"generic_dagger"
+display_name = "Dagger"
+description = "Short and quick. Opens bleeding wounds."
+weight = 1.0
+abilities = Array[ExtResource("1_i0uu2")]([SubResource("Resource_mlbpn")])
