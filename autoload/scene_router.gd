@@ -1,0 +1,54 @@
+extends Node
+## Global scene navigation (autoload "SceneRouter").
+##
+## Every scene change goes through here so menus stay dumb: they emit signals
+## and the router decides what to load. Remembers the current map so the
+## death screen can reload it. Tests set [member navigation_enabled] to false
+## and read [member last_requested_path] instead of changing scenes.
+
+signal scene_change_requested(path: String)
+
+const MAIN_MENU_PATH := "res://ui/menus/main_menu/main_menu.tscn"
+const MAP_SELECT_PATH := "res://ui/menus/map_select/map_select.tscn"
+
+## When false, requests are recorded but no scene is loaded and quit does
+## nothing. For tests.
+var navigation_enabled: bool = true
+var current_map: MapData = null
+var last_requested_path: String = ""
+
+
+func goto_main_menu() -> void:
+	current_map = null
+	_change_scene(MAIN_MENU_PATH)
+
+
+func goto_map_select() -> void:
+	_change_scene(MAP_SELECT_PATH)
+
+
+func goto_map(map: MapData) -> void:
+	if map == null or map.scene_path.is_empty():
+		push_error("SceneRouter.goto_map: map has no scene_path")
+		return
+	current_map = map
+	_change_scene(map.scene_path)
+
+
+## Reloads the current map from scratch (zoo reset after death).
+func reload_current_map() -> void:
+	if current_map != null:
+		goto_map(current_map)
+
+
+func quit_game() -> void:
+	if navigation_enabled:
+		get_tree().quit()
+
+
+func _change_scene(path: String) -> void:
+	get_tree().paused = false
+	last_requested_path = path
+	scene_change_requested.emit(path)
+	if navigation_enabled:
+		get_tree().change_scene_to_file.call_deferred(path)
