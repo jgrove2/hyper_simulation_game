@@ -3,7 +3,7 @@
 Living document. Update the diagram and the component notes with every
 component that is added or changed.
 
-Engine: Godot 4.7 (GDScript). Tests: gdUnit4 6.2.3 (`addons/gdUnit4`).
+Engine: Godot 4.6 (GDScript; tested on 4.6.3). Tests: gdUnit4 6.2.3 (`addons/gdUnit4`).
 
 ## Principles
 
@@ -79,6 +79,35 @@ flowchart LR
 
 Dashed arrows are signals to systems that are not built yet.
 
+## Scene flow and UI
+
+```mermaid
+flowchart LR
+    Main["MainMenu<br/>(main scene)"] -- "start_game_pressed" --> Router
+    Main -- "exit_game_pressed" --> Router
+    Select["MapSelect<br/>(buttons from MapCatalog)"] -- "map_selected(MapData)" --> Router
+    Select -- "back_pressed / ui_cancel" --> Router
+    Router{{"SceneRouter (autoload)"}}
+    Router -- goto_map_select --> Select
+    Router -- "goto_map(game_zoo.tres)" --> Zoo
+    Router -- "goto_main_menu" --> Main
+    Router -- quit_game --> Quit(["Quit"])
+    subgraph Zoo["Zoo scene (world/zoo/zoo.tscn)"]
+        Pause["PauseMenu (CanvasLayer)<br/>Esc / Start"]
+        Death["DeathScreen (CanvasLayer)"]
+        Death -- "disables while shown" --> Pause
+    end
+    Pause -- "main_menu_pressed / exit_game_pressed" --> Router
+    Death -- "retry_pressed → reload_current_map<br/>main_menu_pressed" --> Router
+    PlayerHealth["Player HealthComponent (later)"] -. died .-> Death
+    Catalog["MapCatalog → MapData[]"] --> Select
+```
+
+Menus never change scenes themselves. They emit signals, and when their
+`use_router` export is on (the default) `_ready()` connects those signals to
+`SceneRouter`. Tests turn `use_router` off or set
+`SceneRouter.navigation_enabled = false`.
+
 ### Hit flow
 
 1. `WeaponComponent.perform_attack(kind)` checks the stamina cost (doubled
@@ -97,14 +126,17 @@ Dashed arrows are signals to systems that are not built yet.
 ```
 res://
   addons/gdUnit4/      test framework
-  autoload/            global singletons (none yet)
+  autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
   entities/            player/, enemies/wolf/, enemies/human/ (empty yet)
   items/               item_data.gd, abilities/, weapons/, consumables/
-  ui/  world/zoo/  assets/
+  ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
+  world/maps/          map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
+  world/zoo/           zoo.tscn (placeholder)
+  assets/
   tests/unit/  tests/integration/  tests/e2e/
-  tools/               run_tests.sh, Resource generators
+  tools/               run_tests.sh, Resource generators, configure_project.gd
   docs/architecture.md
 ```
 
@@ -232,18 +264,100 @@ past-tense signals.
 - `armor` is a flat placeholder until equipment supplies it. Block and parry
   will intercept here before damage is applied.
 
+## UI and scenes
+
+Placeholder styling everywhere (default Godot theme, flat colour
+backgrounds); the look gets decided after v0. Every menu focuses its first
+button so keyboard and gamepad work without a mouse.
+
+### SceneRouter (autoload)
+
+`autoload/scene_router.gd`
+
+- `goto_main_menu()`, `goto_map_select()`, `goto_map(map)`,
+  `reload_current_map()`, `quit_game()`. Each scene change unpauses the tree
+  and emits `scene_change_requested(path)`.
+- Remembers `current_map` so Retry reloads the right map (dying in the zoo
+  resets the map). Going to the main menu forgets it.
+- `navigation_enabled = false` records `last_requested_path` without loading
+  anything, for tests.
+
+### MapData and MapCatalog
+
+`world/maps/`
+
+- `MapData` (`Resource`): id, display name, description, `scene_path`,
+  optional preview texture.
+- `MapCatalog` (`Resource`): ordered `maps` list. `map_catalog.tres` holds
+  `game_zoo.tres` only. Add a map by adding a Resource, no code.
+
+### MainMenu
+
+`ui/menus/main_menu/` · `Control`, the project's main scene
+
+- Title, Start Game, Exit Game. Signals `start_game_pressed`,
+  `exit_game_pressed` → router goes to map select / quits.
+
+### MapSelect
+
+`ui/menus/map_select/` · `Control`
+
+- Builds one button per `MapData` in `catalog` (tooltip = description), then
+  Back. `map_selected(map)` → `SceneRouter.goto_map`; Back or `ui_cancel` →
+  main menu.
+
+### PauseMenu
+
+`ui/menus/pause_menu/` · `CanvasLayer` (layer 10, process mode Always)
+
+- The `pause` input action (Esc, gamepad Start) toggles it. Opening pauses the
+  scene tree; Resume closes and unpauses. Main Menu and Exit Game go through
+  the router.
+- `can_pause` lets another overlay block it (the death screen does; the
+  inventory will too, since it also pauses).
+
+### DeathScreen
+
+`ui/menus/death_screen/` · `CanvasLayer` (layer 20, process mode Always)
+
+- Set `health` to the player's `HealthComponent` and it shows on `died`
+  (or call `show_screen()`). Pauses the tree, closes and disables
+  `pause_menu`. Retry → `SceneRouter.reload_current_map()`; Main Menu →
+  main menu.
+
+### Zoo scene (placeholder)
+
+`world/zoo/zoo.tscn`
+
+- 40×40 ground with collision, sun, sky, angled perspective camera,
+  `%PlayerSpawn` marker (with a yellow capsule standing in for the player),
+  a hint label, and instances of PauseMenu and DeathScreen (wired together).
+- Zones, the player, enemies and the camera rig come later.
+
+## Input actions
+
+Set in `project.godot` by `tools/configure_project.gd`:
+
+- `pause`: Esc, gamepad Start.
+- Built-in `ui_*` actions drive menu navigation.
+
 ## Tests
 
 - `tests/unit/components/`: one suite per component.
 - `tests/integration/melee_hit_pipeline_test.gd`: attacker and target built
   from real components; sword hit plus bleed, spear vs armor, attacking
   until death.
-- `tests/e2e/`: zoo scene-runner tests, once the zoo exists.
+- `tests/unit/ui/`: router, main menu, map select, pause menu, death screen.
+- `tests/integration/zoo_scene_test.gd`: zoo scene wiring and pausing.
+- `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
+  router's requests with real scenes.
 - Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in
   the editor).
 
 ## Next components (planned order)
 
+0. Player entity in the zoo (movement, camera rig) spawned at
+   `%PlayerSpawn`, with its health wired to the death screen.
 1. HitboxComponent: finds hurtboxes in a weapon's `hit_radius` during a
    swing (one swing can hit several).
 2. Block and parry: shield full block with stamina drain, weapon/fist parry
