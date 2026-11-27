@@ -105,7 +105,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 816.0
 offset_bottom = 42.0
-text = "Game Zoo (placeholder). WASD / left stick to move, Q/E to rotate, wheel to zoom, Esc to pause."
+text = "Game Zoo (placeholder). WASD / left stick to move, mouse / right stick to aim, Q/E to rotate, wheel to zoom, Esc to pause."
 
 [node name="PauseMenu" parent="." instance=ExtResource("1_pause")]
 

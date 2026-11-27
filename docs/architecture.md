@@ -95,15 +95,15 @@ flowchart TB
         Ring["FacingIndicator<br/>ring + nub (data toggles)"]
         Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists)"]
         Glue -- "move(input, view yaw)" --> Move
-        Glue -- face_towards --> Face
+        Glue -- "face_towards(aim or walk dir)" --> Face
         Glue -- "set_state(idle/walk)" --> Sprite
         Move -- "exhausted multiplier" --> Core
         Sprite -- "view = facing vs camera yaw" --> Face
         Ring -- aim_vector --> Face
     end
     Data["HumanData (.tres)<br/>walk speed, health, stamina, ring"] -- apply_data --> Human
-    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_view_yaw" --> Glue
-    PC["PlayerController<br/>WASD / stick + CameraRig yaw"] -- is a --> Ctrl
+    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_aim / get_view_yaw" --> Glue
+    PC["PlayerController<br/>WASD / left stick, mouse / right stick aim<br/>+ CameraRig yaw"] -- is a --> Ctrl
     AI["AI controller (later)"] -. is a .-> Ctrl
     Player["Player (player.tscn) =<br/>Human + PlayerController + player_data.tres"] --> Human
     Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
@@ -140,10 +140,16 @@ flowchart TB
 `components/control/`
 
 - `HumanController` (`Node`): the brain slot. `get_move_input()` (x right,
-  y down the screen, 0..1) and `get_view_yaw()`. The base class stands
-  still. `move_override` drives any controller from tests or scripts.
+  y down the screen, 0..1), `get_aim()` (ground direction to face, or null
+  to face where it walks) and `get_view_yaw()`. The base class stands still
+  with no aim. `move_override` and `aim_override` drive any controller from
+  tests or scripts.
 - `PlayerController`: reads `move_left/right/forward/back` (WASD, left stick)
-  and uses its `camera_rig`'s snapped yaw.
+  and uses its `camera_rig`'s snapped yaw. Aim comes from whichever device
+  was used last: the right stick (`aim_*`, past `stick_deadzone` 0.3,
+  camera-relative like movement) or the mouse (the point under the cursor on
+  the ground plane at the body's height, via static `aim_from_screen`).
+  Until either is touched the player faces where they walk.
 - An AI controller for NPCs and enemies plugs into the same slot.
 
 ### Player
@@ -180,7 +186,10 @@ Nothing else is player-specific.
 `components/facing/facing_component.gd` · `Node`
 
 - `facing` (4 directions) for sprites, `aim_vector` (exact) for the ring and
-  later attack aiming. `face_towards(vector)` snaps to the nearest direction;
+  later attack aiming. The Human points it at the controller's aim when
+  there is one (mouse, right stick, an NPC's target), otherwise along the
+  walking direction, so the sprite snaps to the 4-way direction nearest the
+  aim while the ring nub follows it exactly. `face_towards(vector)` snaps to the nearest direction;
   exact diagonals keep the current one. `locked` blocks turning (during a
   swing, later).
 - Static helpers: `snap`, `view_from`, `direction_to_vector`, `yaw_of`.
@@ -505,6 +514,7 @@ Set in `project.godot` by `tools/configure_project.gd`:
 
 - `pause`: Esc, gamepad Start.
 - `move_forward/back/left/right`: WASD, left stick.
+- `aim_up/down/left/right`: right stick (the mouse aims without an action).
 - `camera_rotate_left/right`: Q/E, D-pad left/right.
 - `zoom_in/out`: mouse wheel, D-pad up/down.
 - Built-in `ui_*` actions drive menu navigation.

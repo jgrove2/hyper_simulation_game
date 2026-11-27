@@ -44,6 +44,17 @@ func test_forward_after_camera_rotation_walks_west() -> void:
 	assert_int(zoo.player.facing.facing).is_equal(FacingComponent.Direction.WEST)
 
 
+func test_aim_turns_player_and_ring_while_walking() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := runner.scene() as Zoo
+	zoo.player.controller.move_override = Vector2.UP
+	zoo.player.controller.aim_override = Vector3(1, 0, 0.2)
+	await runner.simulate_frames(10)
+	assert_int(zoo.player.facing.facing).is_equal(FacingComponent.Direction.EAST)
+	assert_float(zoo.player.facing_indicator.get_nub_position().x).is_greater(0.3)
+	assert_bool(zoo.player.movement.is_moving).is_true()
+
+
 func test_player_death_shows_death_screen() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Zoo

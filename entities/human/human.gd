@@ -4,8 +4,9 @@ extends CharacterBody3D
 ##
 ## Holds all shared components (health, stamina, status effects, hurtbox,
 ## weapon, movement, facing, layered sprite, facing ring). Each physics step
-## it asks its [member controller] where to go, moves, faces that way and
-## sets the sprite state. Who is in control is the only difference between
+## it asks its [member controller] where to go and where to aim, moves, faces
+## the aim (or the walking direction when there is no aim) and sets the
+## sprite state. Who is in control is the only difference between
 ## the player (PlayerController) and an NPC (an AI controller, later).
 
 @export var data: HumanData
@@ -49,8 +50,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var input := controller.get_move_input() if controller != null else Vector2.ZERO
 	var view_yaw := controller.get_view_yaw() if controller != null else 0.0
+	var aim: Variant = controller.get_aim() if controller != null else null
 	var world_dir := movement.move(input, view_yaw, delta)
-	facing.face_towards(world_dir)
+	# Aim (mouse, stick, NPC target) wins; otherwise face where we walk.
+	facing.face_towards(aim if aim != null else world_dir)
 	sprite.set_state(&"walk" if movement.is_moving else &"idle")
 
 

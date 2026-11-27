@@ -9,6 +9,8 @@ extends Node
 
 ## When not null, returned instead of the real move input (tests, cutscenes).
 var move_override: Variant = null
+## Set to a Vector3 to force the aim (tests, cutscenes). Null = normal aim.
+var aim_override: Variant = null
 
 
 ## Desired movement: x = right, y = down the screen, length 0..1.
@@ -19,6 +21,15 @@ func get_move_input() -> Vector2:
 
 
 ## Camera yaw the input is relative to. Defaults to the active camera.
+## Ground-plane direction the human should face, or null to face where it
+## walks. The player aims with the mouse or right stick; an NPC will aim at
+## its target.
+func get_aim() -> Variant:
+	if aim_override != null:
+		return aim_override
+	return _read_aim()
+
+
 func get_view_yaw() -> float:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return camera.global_rotation.y if camera != null else 0.0
@@ -27,3 +38,7 @@ func get_view_yaw() -> float:
 ## Override in subclasses.
 func _read_move_input() -> Vector2:
 	return Vector2.ZERO
+
+
+func _read_aim() -> Variant:
+	return null

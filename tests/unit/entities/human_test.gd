@@ -110,3 +110,29 @@ func test_dead_human_does_not_move() -> void:
 	assert_float(human.velocity.x).is_equal(0.0)
 	assert_float(human.global_position.x).is_equal_approx(0.0, 0.01)
 	human.free()
+
+
+func test_aim_wins_over_walking_direction() -> void:
+	var human := _spawn(HUMAN)
+	var brain := HumanController.new()
+	brain.move_override = Vector2.UP
+	brain.aim_override = Vector3.RIGHT
+	human.add_child(brain)
+	human.controller = brain
+	_step(human, 10)
+	assert_int(human.facing.facing).is_equal(FacingComponent.Direction.EAST)
+	assert_vector(human.facing.aim_vector).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 0.001)
+	assert_float(human.velocity.z).is_less(0.0)
+	human.free()
+
+
+func test_locked_facing_ignores_aim() -> void:
+	var human := _spawn(HUMAN)
+	var brain := HumanController.new()
+	brain.aim_override = Vector3.RIGHT
+	human.add_child(brain)
+	human.controller = brain
+	human.facing.locked = true
+	_step(human, 2)
+	assert_int(human.facing.facing).is_equal(FacingComponent.Direction.SOUTH)
+	human.free()
