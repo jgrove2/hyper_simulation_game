@@ -1,11 +1,12 @@
-class_name HumanController
+class_name EntityController
 extends Node
-## Decides where a Human wants to go. The Human asks its controller every
-## physics step; it never reads devices or AI itself.
+## The brain slot of every Creature (humans, warthogs, wolves). The body asks
+## its controller every physics step where to go, where to aim and whether
+## to attack; it never reads devices or AI itself.
 ##
-## This base class is a controller that stands still, which is what an idle
-## NPC does today. PlayerController reads the player's input; an AI
-## controller for enemies and NPCs will come with the generic human enemy.
+## This base class stands still, which is what idle NPCs and animals do
+## today. PlayerController reads the player's input; AI controllers for
+## enemies and animals will plug into the same slot.
 
 ## When not null, returned instead of the real move input (tests, cutscenes).
 var move_override: Variant = null

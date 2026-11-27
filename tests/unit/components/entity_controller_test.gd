@@ -4,7 +4,7 @@ const CAMERA_RIG := preload("res://entities/camera/camera_rig.tscn")
 
 
 func test_base_controller_stands_still() -> void:
-	var brain := auto_free(HumanController.new()) as HumanController
+	var brain := auto_free(EntityController.new()) as EntityController
 	assert_vector(brain.get_move_input()).is_equal(Vector2.ZERO)
 
 
@@ -29,7 +29,7 @@ func test_player_controller_uses_rig_yaw() -> void:
 
 
 func test_base_controller_has_no_aim() -> void:
-	var brain := auto_free(HumanController.new()) as HumanController
+	var brain := auto_free(EntityController.new()) as EntityController
 	assert_object(brain.get_aim()).is_null()
 
 

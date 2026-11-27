@@ -83,11 +83,31 @@ flowchart LR
 
 Dashed arrows are signals to systems that are not built yet.
 
-## Human entity (player and NPCs)
+## Creatures: humans and animals
 
-The player is not special: it is a Human with a PlayerController. Any human
-NPC or enemy is the same Human scene with different HumanData and a
-different controller.
+Every living thing is a `Creature`: the same health, stamina, status
+effect, hurtbox, movement, facing and sprite bindings, plus a brain slot
+(`EntityController`). A `Human` is a Creature that also carries a weapon,
+a hitbox and a melee attack. The player is not special: it is a Human with
+a PlayerController. Animals (the warthog now, the wolf later) are plain
+Creatures with their own CreatureData and, later, an AI controller.
+
+```mermaid
+flowchart TB
+    Creature["Creature (creature.gd / creature.tscn)<br/>Health, Stamina, StatusEffects, Hurtbox,<br/>Movement, Facing, DirectionalSprite"]
+    CData["CreatureData (.tres)<br/>speed, vitals, frames, pixel size,<br/>shadow mode, hurt flash"]
+    HData["HumanData<br/>+ facing ring, frames_path"]
+    Human2["Human (human.gd / human.tscn)<br/>+ Weapon, Hitbox, MeleeAttack,<br/>FacingIndicator, sprite sets"]
+    Warthog["Warthog (warthog.tscn)<br/>inherits creature.tscn"]
+    Brain{{"EntityController (slot)"}}
+    HData -- extends --> CData
+    Human2 -- extends --> Creature
+    Warthog -- "instance of" --> Creature
+    CData -- apply_data --> Creature
+    Brain -- "move / aim / attack / view yaw" --> Creature
+    PC2["PlayerController"] -- is a --> Brain
+    AI2["Animal / enemy AI (later)"] -. is a .-> Brain
+```
 
 ```mermaid
 flowchart TB
@@ -110,7 +130,7 @@ flowchart TB
         Ring -- aim_vector --> Face
     end
     Data["HumanData (.tres)<br/>walk speed, health, stamina, ring"] -- apply_data --> Human
-    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
+    Ctrl{{"EntityController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
     PC["PlayerController<br/>WASD / left stick, mouse / right stick aim,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
     AI["AI controller (later)"] -. is a .-> Ctrl
     Player["Player (player.tscn) =<br/>Human + PlayerController + player_data.tres"] --> Human
@@ -121,46 +141,88 @@ flowchart TB
     Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
     Zoo -- "revives after delay" --> Dummy["TrainingDummy<br/>(Human, no controller)"]
     Pickup["WeaponPickup<br/>(sword)"] -- "equip on touch" --> Player
-    Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "humans trample<br/>(grass_trampler group)" .-> Player
+    Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
+    Zoo -- "places" --> Hog["Warthog<br/>(Creature, no controller)"]
     Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
 ```
 
+### Creature
+
+`entities/creature/creature.gd` + `creature.tscn` · `CharacterBody3D`
+
+- Components: Health, Stamina, StatusEffects, Hurtbox (layer 3), Movement,
+  Facing, DirectionalSprite with one `Body` layer, and a capsule (0.3 × 1 m;
+  scenes that inherit it swap the shapes).
+- Each physics step asks `controller` for move input, aim and view yaw;
+  moves; faces the aim (or the walking direction); runs the
+  `_update_actions(delta)` hook; picks the sprite state hurt > walk > idle,
+  falling back to idle when the art lacks a state. No controller = stands
+  still. Dead creatures stop and play `death`; `revive()` brings them back.
+- Hits: the hurt animation for `hurt_duration` if the art has one,
+  otherwise a `hurt_flash_color` tint through `DirectionalSprite.flash()`.
+- `apply_data()` pushes `CreatureData` into the components (vitals, speed,
+  pixel size, sprite offset, shadow mode) and `_apply_frames()` puts
+  `sprite_frames` on the Body layer.
+- Every creature joins the `grass_trampler` group.
+
+### CreatureData
+
+`entities/creature/creature_data.gd` · `Resource`
+
+- `display_name`, `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s),
+  `max_health`, `max_stamina`, `stamina_regen_per_second`, `sprite_frames`,
+  `sprite_pixel_size` (0.06), `sprite_offset` ((0, 12): feet 12 px below
+  the frame centre), `shadow_mode`, `hurt_duration` (0.25 s),
+  `hurt_flash_color`.
+
+### Warthog
+
+`entities/creatures/warthog/warthog.tscn` (inherits `creature.tscn`) +
+`warthog_data.tres`
+
+- 80 health, 60 stamina, 4 m/s, sphere collision and hurtbox (0.4 m).
+  No brain yet: the controller slot is empty, so it stands still, flashes
+  red when hit, and plays its death animation when killed (it stays dead).
+  In the `animal` group.
+- Art: `assets/creatures/warthog/sheets/{idle,walk,attack,death}.png`,
+  64×64 frames, rows down, left, right, up. The current sheets are
+  placeholders drawn by `tools/generate_warthog_placeholder.gd`; drop the
+  real sheets (Admurin's Top-Down Mobs: Warhog) over them and run
+  `tools/build_creature_frames.gd` to rebuild
+  `frames/warthog.tres`. If the pack orders its rows differently, change
+  `ROW_VIEWS` in that tool.
+
 ### Human
 
-`entities/human/human.tscn` + `human.gd` · `CharacterBody3D`
+`entities/human/human.tscn` + `human.gd` · extends `Creature`
 
-- Holds every shared component: Health, Stamina, StatusEffects, Hurtbox,
-  Hitbox, Weapon (fists when nothing is equipped), MeleeAttack, Movement,
-  Facing, DirectionalSprite, FacingIndicator, and a capsule (0.25 × 1.3 m).
-- Each physics step asks `controller` for move input, aim, the attack button
-  and view yaw; moves; faces the aim (or the walking direction); feeds the
-  button to MeleeAttackComponent; picks the sprite state: attack > hurt
-  (for `hurt_duration` after a hit) > walk > idle. Sets without attack art
-  (unarmed) keep walking or idling while they swing. No controller = stands
-  still. Dead humans stop and play `death`.
+- Adds Hitbox, Weapon (fists when nothing is equipped), MeleeAttack and
+  FacingIndicator, with layered sprites (Shadow, SwordBack, Body,
+  SwordFront, Head, Swing, Red) and a capsule (0.25 × 1.3 m).
+- `_update_actions` feeds the controller's attack button to
+  MeleeAttackComponent; the sprite state becomes attack > hurt > walk >
+  idle. Sets without attack art (unarmed) keep walking or idling while they
+  swing.
 - The sprite set follows the equipped weapon: `apply_sprite_set(set)` loads
   `<frames_path>/<set>_<layer>.tres` into every layer (node `SwordFront` →
   `sword_front`); layers with no file are emptied and hidden.
-- `revive()` cancels any attack, clears status effects, refills health and
-  stamina (training dummy, retries).
-- `apply_data()` pushes `data` into the components on ready.
+- `revive()` also cancels any attack.
 
 ### HumanData
 
-`entities/human/human_data.gd` · `Resource`
+`entities/human/human_data.gd` · extends `CreatureData`
 
-- `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s), `max_health`,
-  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`,
-  `sprite_pixel_size`, `frames_path` (folder of `<set>_<layer>.tres`),
-  `hurt_duration` (0.25 s).
+- Everything in CreatureData plus `show_facing_indicator` and
+  `frames_path` (folder of `<set>_<layer>.tres`).
 - `entities/human/generic_human.tres` (ring off) and
   `entities/player/player_data.tres` (ring on).
 
-### HumanController and PlayerController
+### EntityController and PlayerController
 
 `components/control/`
 
-- `HumanController` (`Node`): the brain slot. `get_move_input()` (x right,
+- `EntityController` (`Node`, was HumanController): the brain slot of every
+  Creature. `get_move_input()` (x right,
   y down the screen, 0..1), `get_aim()` (ground direction to face, or null
   to face where it walks) and `get_view_yaw()`. The base class stands still
   with no aim. `is_attack_held()` reports the attack button (tap = light,
@@ -174,7 +236,7 @@ flowchart TB
   the ground plane at the body's height, via static `aim_from_screen`).
   Until either is touched the player faces where they walk. Attack is the
   `attack` action (left mouse button, right trigger).
-- An AI controller for NPCs and enemies plugs into the same slot.
+- AI controllers for NPCs, enemies and animals plug into the same slot.
 
 ### Player
 
@@ -242,6 +304,8 @@ Nothing else is player-specific.
   `render_priority` order. A plain discard cut makes the layers z-fight
   (the face disappears). In the shadow pass the Y-billboard turns to face
   the sun, so shadows never go edge-on. Needs a light with shadows on.
+- `flash(color, duration)` tints every layer (hit feedback for art without
+  a hurt animation); `stop_flash()`, `is_flashing()`.
 - Layer settings: Y billboard, nearest filter, `pixel_size` from
   `HumanData.sprite_pixel_size` (0.06, about 1.3 m tall, crates are 1 m),
   `offset` (0, 12) puts the feet on the ground, `render_priority` orders
@@ -350,7 +414,8 @@ res://
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
   components/          ... plus attack/, control/, facing/, hitbox/, movement/, visuals/
-  entities/            human/, player/, camera/, enemies/wolf/, enemies/human/
+  entities/            creature/, human/, player/, camera/, creatures/warthog/
+  assets/creatures/    warthog/ (sheets, frames)
   assets/characters/   generic_human/ (sheets, frames, previews)
   items/               item_data.gd, abilities/, weapons/, consumables/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
@@ -595,8 +660,8 @@ button so keyboard and gamepad work without a mouse.
 - 40×40 ground with collision, sun, sky, four crates for reference,
   `%PlayerSpawn`, a controls hint label, and instances of PauseMenu and
   DeathScreen (wired together). `zoo.gd` spawns the player and camera rig.
-- A sword pickup and a training dummy (see Zoo spawn).
-- Zones and enemies come later.
+- A sword pickup, a training dummy (see Zoo spawn) and `%Warthog` at (-4, 0, -6).
+- Zones and enemy AI come later.
 
 ### GrassField
 
@@ -670,10 +735,12 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
   the Human as an NPC and as the player; `tests/unit/tools/`.
 - `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
   facing, aim, picking up the sword, hitting the training dummy and its
-  revival, death screen.
+  revival, killing the warthog, death screen.
 - `tests/unit/components/` also has the hitbox (arc, reach, layers, own
   hurtbox) and melee attack (tap/hold, locking, stamina, exhaustion,
-  cancel); `tests/unit/world/` the weapon pickup and the grass field (mesh layout,
+  cancel); `tests/unit/entities/warthog_test.gd` (a Creature without a
+  brain: data, frames, standing still, hit flash, death, any controller can
+  drive it); `tests/unit/world/` the weapon pickup and the grass field (mesh layout,
   bounds, density levels, blockers, trampling and recovery).
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.

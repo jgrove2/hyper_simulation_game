@@ -3,7 +3,8 @@ extends Node3D
 ## The v0 game zoo. Spawns the player and the camera rig at %PlayerSpawn and
 ## wires the player's health to the death screen. Holds a sword pickup (the
 ## player starts with fists) and a training dummy that comes back to life
-## [member dummy_respawn_delay] seconds after dying. Zones come later.
+## [member dummy_respawn_delay] seconds after dying, and a warthog with no
+## AI yet. Zones come later.
 
 @export var player_scene: PackedScene
 @export var camera_rig_scene: PackedScene
@@ -15,6 +16,8 @@ var camera_rig: CameraRig
 @onready var player_spawn: Marker3D = %PlayerSpawn
 @onready var death_screen: DeathScreen = $DeathScreen
 @onready var training_dummy: Human = %TrainingDummy
+## No AI yet: it stands still, takes hits and dies (and stays dead).
+@onready var warthog: Creature = %Warthog
 
 
 func _ready() -> void:

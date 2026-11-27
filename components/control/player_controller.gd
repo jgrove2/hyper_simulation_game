@@ -1,5 +1,5 @@
 class_name PlayerController
-extends HumanController
+extends EntityController
 ## Human controller driven by the player's devices: WASD / left stick to
 ## move, relative to the camera rig's snapped yaw; mouse or right stick to
 ## aim. Whichever aim device was used last wins. Before either is touched,

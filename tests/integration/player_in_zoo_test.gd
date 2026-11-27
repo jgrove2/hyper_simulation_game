@@ -85,6 +85,25 @@ func test_player_sword_hits_training_dummy_which_revives() -> void:
 	assert_bool(dummy.health.is_dead()).is_false()
 
 
+func test_sword_kills_the_warthog() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := runner.scene() as Zoo
+	var warthog := zoo.warthog
+	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
+	zoo.player.global_position = warthog.global_position + Vector3(1, 0, 0)
+	var brain := zoo.player.controller
+	brain.aim_override = Vector3.LEFT
+	for swing in 12:
+		brain.attack_override = true
+		await runner.simulate_frames(2, 20)
+		brain.attack_override = false
+		await runner.simulate_frames(35, 20)
+		if warthog.health.is_dead():
+			break
+	assert_bool(warthog.health.is_dead()).is_true()
+	assert_str(String(warthog.sprite.state)).is_equal("death")
+
+
 func test_player_death_shows_death_screen() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Zoo

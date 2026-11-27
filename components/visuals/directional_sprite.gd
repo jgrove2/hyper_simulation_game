@@ -42,6 +42,7 @@ var state: StringName = &"idle"
 var speed: float = 1.0
 
 var _restart: bool = false
+var _flash_left: float = 0.0
 
 
 func _ready() -> void:
@@ -127,7 +128,29 @@ func has_state(query_state: StringName) -> bool:
 	return false
 
 
-func _process(_delta: float) -> void:
+## Tints every layer [param color] for [param duration] seconds (hit flash
+## for art without a hurt animation).
+func flash(color: Color, duration: float) -> void:
+	_flash_left = duration
+	for layer in get_layers():
+		layer.modulate = color
+
+
+func stop_flash() -> void:
+	_flash_left = 0.0
+	for layer in get_layers():
+		layer.modulate = Color.WHITE
+
+
+func is_flashing() -> bool:
+	return _flash_left > 0.0
+
+
+func _process(delta: float) -> void:
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0:
+			stop_flash()
 	refresh()
 
 

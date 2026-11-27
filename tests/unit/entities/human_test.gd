@@ -45,7 +45,7 @@ func test_without_controller_stands_still() -> void:
 
 func test_any_controller_drives_it() -> void:
 	var human := _spawn(HUMAN)
-	var brain := HumanController.new()
+	var brain := EntityController.new()
 	brain.move_override = Vector2.RIGHT
 	human.add_child(brain)
 	human.controller = brain
@@ -113,7 +113,7 @@ func test_player_is_a_human_with_player_controller() -> void:
 
 func test_dead_human_does_not_move() -> void:
 	var human := _spawn(HUMAN)
-	var brain := HumanController.new()
+	var brain := EntityController.new()
 	brain.move_override = Vector2.RIGHT
 	human.add_child(brain)
 	human.controller = brain
@@ -126,7 +126,7 @@ func test_dead_human_does_not_move() -> void:
 
 func test_aim_wins_over_walking_direction() -> void:
 	var human := _spawn(HUMAN)
-	var brain := HumanController.new()
+	var brain := EntityController.new()
 	brain.move_override = Vector2.UP
 	brain.aim_override = Vector3.RIGHT
 	human.add_child(brain)
@@ -140,7 +140,7 @@ func test_aim_wins_over_walking_direction() -> void:
 
 func test_locked_facing_ignores_aim() -> void:
 	var human := _spawn(HUMAN)
-	var brain := HumanController.new()
+	var brain := EntityController.new()
 	brain.aim_override = Vector3.RIGHT
 	human.add_child(brain)
 	human.controller = brain
@@ -153,8 +153,8 @@ func test_locked_facing_ignores_aim() -> void:
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 
 
-func _brain(human: Human) -> HumanController:
-	var brain := HumanController.new()
+func _brain(human: Human) -> EntityController:
+	var brain := EntityController.new()
 	human.add_child(brain)
 	human.controller = brain
 	return brain

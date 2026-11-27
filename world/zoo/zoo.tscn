@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="PackedScene" path="res://ui/menus/pause_menu/pause_menu.tscn" id="1_pause"]
 [ext_resource type="PackedScene" path="res://ui/menus/death_screen/death_screen.tscn" id="2_death"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://world/pickups/weapon_pickup.tscn" id="8_pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 [ext_resource type="Script" path="res://world/grass/grass_field.gd" id="10_grass"]
+[ext_resource type="PackedScene" path="res://entities/creatures/warthog/warthog.tscn" id="11_warthog"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -73,6 +74,10 @@ unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
 data = ExtResource("7_dummy_data")
 
+[node name="Warthog" parent="." instance=ExtResource("11_warthog")]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -6)
+
 [node name="Props" type="Node3D" parent="."]
 
 [node name="Crate1" type="StaticBody3D" parent="Props" groups=["grass_blocker"]]
@@ -122,7 +127,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 1200.0
 offset_bottom = 68.0
-text = "Game Zoo. WASD / left stick: move. Mouse / right stick: aim. Left click / RT: attack (hold for heavy).\nQ/E: rotate camera. Wheel: zoom. Esc: pause. A sword lies just north of the spawn; the training dummy is behind it."
+text = "Game Zoo. WASD / left stick: move. Mouse / right stick: aim. Left click / RT: attack (hold for heavy).\nQ/E: rotate camera. Wheel: zoom. Esc: pause. A sword lies just north of the spawn; the training dummy is behind it and a warthog to its left."
 
 [node name="PauseMenu" parent="." instance=ExtResource("1_pause")]
 
