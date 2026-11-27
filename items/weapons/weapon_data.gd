@@ -40,9 +40,13 @@ enum ParryMode {
 @export var light_strike_time: float = 0.14
 ## Seconds after a light strike before the next attack.
 @export var light_recovery: float = 0.4
-## Seconds a heavy attack winds up before it lands (from the moment the hold
-## turns into a heavy).
-@export var heavy_windup: float = 0.6
+## Seconds of holding (from the moment the hold turns into a heavy) to reach
+## full charge. The heavy can be released at any point and held as long as
+## the wielder likes; charge stops growing here (the max charge).
+@export var heavy_charge_time: float = 0.6
+## How much of the heavy bonus (extra damage, stun, extra knockback) a heavy
+## released at zero charge gets; it grows to all of it at full charge.
+@export_range(0.0, 1.0) var heavy_min_power: float = 0.4
 ## Seconds after a heavy strike before the next attack.
 @export var heavy_recovery: float = 0.5
 

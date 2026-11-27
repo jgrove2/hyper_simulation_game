@@ -41,7 +41,7 @@ func _fists() -> WeaponData:
 	w.hit_arc_degrees = 90.0
 	w.light_strike_time = 0.1
 	w.light_recovery = 0.3
-	w.heavy_windup = 0.45
+	w.heavy_charge_time = 0.45
 	w.heavy_recovery = 0.4
 	w.parry_mode = WeaponData.ParryMode.PERFECT_ONLY
 	w.perfect_parry_window = 0.08
@@ -74,7 +74,7 @@ func _dagger() -> WeaponData:
 	w.base_damage = 8.0
 	w.light_stamina_cost = 7.0
 	w.heavy_stamina_cost = 18.0
-	w.heavy_windup = 0.4
+	w.heavy_charge_time = 0.4
 	w.hit_radius = 1.0
 	w.hit_arc_degrees = 90.0
 	w.light_strike_time = 0.1
@@ -100,7 +100,7 @@ func _spear() -> WeaponData:
 	w.armor_penetration = 6.0
 	w.light_stamina_cost = 14.0
 	w.heavy_stamina_cost = 30.0
-	w.heavy_windup = 0.75
+	w.heavy_charge_time = 0.75
 	w.hit_radius = 2.0
 	w.hit_arc_degrees = 60.0
 	w.light_strike_time = 0.18

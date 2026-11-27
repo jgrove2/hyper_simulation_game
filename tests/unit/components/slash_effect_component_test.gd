@@ -75,7 +75,8 @@ func test_turns_to_locked_aim_and_ignores_later_aim() -> void:
 	_facing.aim_vector = Vector3.RIGHT
 	_light()
 	assert_float(_effect.rotation.y).is_equal_approx(FacingComponent.yaw_of(Vector3.RIGHT), 0.001)
-	assert_float(_effect.position.y).is_equal_approx(_effect.lift, 0.0001)
+	assert_float(_effect.position.y).is_equal_approx(SWORD.slash_effect.height, 0.0001)
+	assert_float(_effect.position.y).is_greater(0.05)
 	_facing.aim_vector = Vector3.BACK
 	_run(false, 0.05)
 	assert_float(_effect.rotation.y).is_equal_approx(FacingComponent.yaw_of(Vector3.RIGHT), 0.001)
@@ -99,17 +100,35 @@ func test_light_sweep_is_half_done_on_the_strike_then_fades() -> void:
 	assert_bool(_effect.active).is_false()
 
 
-func test_heavy_shows_telegraph_during_windup_and_is_wider() -> void:
+func _band() -> float:
+	return (_effect.sweep.material_override as ShaderMaterial).get_shader_parameter(&"band_width")
+
+
+func test_heavy_telegraph_fills_with_charge_and_waits_for_release() -> void:
 	_heavy()
 	assert_bool(_effect.heavy).is_true()
 	assert_bool(_effect.telegraph.visible).is_true()
 	assert_bool(_effect.sweep.visible).is_false()
-	var band: float = (_effect.sweep.material_override as ShaderMaterial).get_shader_parameter(&"band_width")
-	assert_float(band).is_equal_approx(SWORD.slash_effect.get_band_width(true), 0.001)
-	assert_float(band).is_greater(SWORD.slash_effect.band_width)
-	_run(true, SWORD.heavy_windup + STEP)
+	_run(true, SWORD.heavy_charge_time * 0.5)
+	assert_float(_effect.get_telegraph_progress()).is_between(0.3, 0.7)
+	# Held well past max charge: still waiting, telegraph full.
+	_run(true, SWORD.heavy_charge_time * 3.0)
+	assert_float(_effect.get_telegraph_progress()).is_equal(1.0)
+	assert_bool(_effect.telegraph.visible).is_true()
+	assert_bool(_effect.sweep.visible).is_false()
+	_run(false, STEP)
 	assert_bool(_effect.telegraph.visible).is_false()
 	assert_bool(_effect.sweep.visible).is_true()
+	assert_float(_effect.get_sweep_progress()).is_greater_equal(0.5)
+	assert_float(_band()).is_equal_approx(SWORD.slash_effect.get_band_width(true, 1.0), 0.001)
+	assert_float(_band()).is_greater(SWORD.slash_effect.band_width)
+
+
+func test_early_heavy_release_sweeps_narrower() -> void:
+	_heavy()
+	_run(false, STEP)
+	assert_bool(_effect.sweep.visible).is_true()
+	assert_float(_band()).is_less(SWORD.slash_effect.get_band_width(true, 1.0))
 
 
 func test_light_has_no_telegraph_colour_light_tint() -> void:

@@ -59,14 +59,39 @@ func test_tap_is_a_light_attack_that_strikes_quickly() -> void:
 	assert_array(_struck).contains_exactly([WeaponComponent.AttackKind.LIGHT])
 
 
-func test_hold_is_a_heavy_attack_after_wind_up() -> void:
+func test_hold_is_a_heavy_attack_that_strikes_on_release() -> void:
 	_run(true, _attack.hold_threshold + 3 * STEP)
 	assert_array(_started).contains_exactly([WeaponComponent.AttackKind.HEAVY])
-	_run(true, SWORD.heavy_windup * 0.5)
+	assert_bool(_attack.is_charging_heavy()).is_true()
+	_run(true, SWORD.heavy_charge_time * 0.5)
 	assert_array(_struck).is_empty()
-	# Letting go does not cancel a committed heavy.
-	_run(false, SWORD.heavy_windup * 0.5 + 2 * STEP)
+	assert_float(_attack.charge).is_between(0.3, 0.7)
+	_attack.update(false, STEP)
 	assert_array(_struck).contains_exactly([WeaponComponent.AttackKind.HEAVY])
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
+
+
+func test_heavy_can_be_held_forever_and_charge_caps() -> void:
+	_run(true, _attack.hold_threshold + 3 * STEP)
+	_run(true, SWORD.heavy_charge_time * 10.0)
+	assert_array(_struck).is_empty()
+	assert_bool(_attack.is_charging_heavy()).is_true()
+	assert_float(_attack.charge).is_equal(1.0)
+	assert_bool(_facing.locked).is_true()
+	_attack.update(false, STEP)
+	assert_int(_struck.size()).is_equal(1)
+
+
+func test_heavy_released_at_once_still_strikes_with_low_charge() -> void:
+	var hits: Array[HitData] = []
+	_weapon.attack_performed.connect(func(_k: WeaponComponent.AttackKind, hit: HitData) -> void: hits.append(hit))
+	_run(true, _attack.hold_threshold + 3 * STEP)
+	assert_bool(_attack.is_charging_heavy()).is_true()
+	_attack.update(false, STEP)
+	assert_int(hits.size()).is_equal(1)
+	assert_bool(hits[0].is_heavy).is_true()
+	assert_float(hits[0].amount).is_less(SWORD.base_damage * SWORD.heavy_damage_multiplier)
+	assert_float(hits[0].amount).is_greater(SWORD.base_damage)
 
 
 func test_strike_spends_stamina() -> void:
@@ -90,6 +115,9 @@ func test_facing_locked_from_start_to_recovery() -> void:
 
 
 func test_holding_through_recovery_does_not_attack_again() -> void:
+	_run(true, 1.0)
+	_attack.update(false, STEP)
+	# Pressed again during recovery and kept held: no second attack.
 	_run(true, 3.0)
 	assert_int(_started.size()).is_equal(1)
 	assert_int(_struck.size()).is_equal(1)
@@ -103,10 +131,12 @@ func test_strike_uses_locked_aim() -> void:
 	assert_vector(_facing.aim_vector).is_equal(Vector3.RIGHT)
 
 
-func test_heavy_wind_up_plays_slower() -> void:
+func test_heavy_charge_plays_slower_then_holds_the_pose() -> void:
 	_run(true, _attack.hold_threshold + 3 * STEP)
-	assert_float(_attack.get_animation_speed()).is_equal_approx(SWORD.light_strike_time / SWORD.heavy_windup, 0.001)
-	_run(true, SWORD.heavy_windup + STEP)
+	assert_float(_attack.get_animation_speed()).is_equal_approx(SWORD.light_strike_time / SWORD.heavy_charge_time, 0.001)
+	_run(true, SWORD.heavy_charge_time + STEP)
+	assert_float(_attack.get_animation_speed()).is_equal(0.0)
+	_attack.update(false, STEP)
 	assert_float(_attack.get_animation_speed()).is_equal(1.0)
 
 
@@ -138,6 +168,6 @@ func test_strike_in_reports_time_to_the_strike() -> void:
 	assert_array(times).has_size(1)
 	assert_float(times[0]).is_equal_approx(SWORD.light_strike_time, 0.001)
 	_run(false, 2.0)
+	# A heavy strikes on release, so its strike time is unknown: no signal.
 	_run(true, _attack.hold_threshold + 3 * STEP)
-	assert_array(times).has_size(2)
-	assert_float(times[1]).is_equal_approx(SWORD.heavy_windup, 0.001)
+	assert_array(times).has_size(1)

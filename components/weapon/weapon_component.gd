@@ -53,20 +53,29 @@ func get_stamina_cost(kind: AttackKind) -> float:
 	return cost
 
 
-## Builds the hit for an attack without spending stamina. Abilities on the
+## Share of the heavy bonus a heavy released at [param charge] (0..1) gets:
+## heavy_min_power at zero charge, 1 at full charge.
+static func heavy_power(data: WeaponData, charge: float) -> float:
+	return lerpf(data.heavy_min_power, 1.0, clampf(charge, 0.0, 1.0))
+
+
+## Builds the hit for an attack without spending stamina. Heavy hits scale
+## with [param charge] (0..1): damage bonus, stun and extra knockback grow
+## from heavy_min_power of their full value to all of it. Abilities on the
 ## weapon get to modify it. Returns null if no weapon or unarmed is set.
-func build_hit(kind: AttackKind) -> HitData:
+func build_hit(kind: AttackKind, charge: float = 1.0) -> HitData:
 	var data := get_active_weapon()
 	if data == null:
 		return null
 	var heavy := kind == AttackKind.HEAVY
 	var hit := HitData.new()
 	hit.is_heavy = heavy
-	hit.amount = data.base_damage * (data.heavy_damage_multiplier if heavy else 1.0)
+	var power := heavy_power(data, charge) if heavy else 0.0
+	hit.amount = data.base_damage * (1.0 + (data.heavy_damage_multiplier - 1.0) * power)
 	hit.damage_type = data.damage_type
 	hit.armor_penetration = data.armor_penetration
-	hit.stun_duration = data.heavy_stun_duration if heavy else data.stun_duration
-	hit.knockback = data.heavy_knockback if heavy else data.knockback
+	hit.stun_duration = data.heavy_stun_duration * power if heavy else data.stun_duration
+	hit.knockback = lerpf(data.knockback, data.heavy_knockback, power) if heavy else data.knockback
 	hit.source = wielder
 	for ability in data.abilities:
 		if ability != null:
@@ -76,8 +85,8 @@ func build_hit(kind: AttackKind) -> HitData:
 
 ## Spends stamina and returns the resulting hit. Exhausted attacks drain the
 ## rest of the stamina and hit for less.
-func perform_attack(kind: AttackKind) -> HitData:
-	var hit := build_hit(kind)
+func perform_attack(kind: AttackKind, charge: float = 1.0) -> HitData:
+	var hit := build_hit(kind, charge)
 	if hit == null:
 		return null
 	if stamina != null:

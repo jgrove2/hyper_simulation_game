@@ -430,8 +430,8 @@ the ground, over exactly the area the hitbox tests (`hit_radius`,
 `hit_arc_degrees`), turned to the locked attack aim. It replaced the
 in-sprite `Swing` layer, which stood up in the sprite's plane and sank into
 the ground. Justin's calls: right to left only (one-handed swing), tinted
-per weapon, the old swoosh removed, an outline during heavy wind-ups, and
-swings flatten the grass.
+per weapon, the old swoosh removed, an outline while a heavy charges, swings
+flatten the grass, and the swoosh floats slightly above the ground.
 
 ```mermaid
 flowchart LR
@@ -450,7 +450,8 @@ flowchart LR
 `items/weapons/slash_effect_data.gd` · `Resource`, on `WeaponData.slash_effect`
 (null = no swoosh, e.g. fists).
 
-- Look: `color` (the weapon's tint), `inner_radius` (0.3 m, starts in front
+- Look: `height` (0.12 m above the ground, so it reads over the grass
+  roots; Justin asked for it raised), `color` (the weapon's tint), `inner_radius` (0.3 m, starts in front
   of the body), `band_width` (thickness in from the hit radius), `trail`
   (tail length as a fraction of the arc).
 - Timing: `sweep_time` (0.14 s), `fade_time` (0.15 s).
@@ -467,14 +468,18 @@ flowchart LR
 
 - Children `Sweep` and `Telegraph`: MeshInstance3Ds sharing a cached flat
   ring sector (`get_sector_mesh(inner, outer, arc)`, `segments` 24) from
-  `inner_radius` to `hit_radius`, lifted `lift` (2.5 cm).
+  `inner_radius` to `hit_radius`, raised by `SlashEffectData.height`.
 - `attack_started`: reads the weapon's slash data, turns to
   `FacingComponent.yaw_of(aim)` and sets the shader values. Heavy with
-  `heavy_telegraph` shows the telegraph for the wind-up.
-- `strike_in(seconds)`: new signal on MeleeAttackComponent, the real time
-  to the strike (slower when exhausted). The sweep starts half a sweep
-  before it, so the edge crosses the aim line on the strike frame.
-- `struck`: hides the telegraph, makes sure the sweep is at least half
+  `heavy_telegraph` shows the telegraph while charging; its fill follows
+  `attack.charge` and stays full while held at max.
+- `strike_in(seconds)` (light only): the real time to the strike (slower
+  when exhausted). The sweep starts half a sweep before it, so the edge
+  crosses the aim line on the strike frame. A heavy has no strike time, so
+  its sweep starts on release, already half done.
+- `struck`: hides the telegraph, sets a heavy's band width from its charge
+  (`get_band_width(heavy, charge)`: light width at zero charge up to
+  `heavy_width_scale` at full), makes sure the sweep is at least half
   done, and stamps the grass. Then the sweep finishes and fades.
 - `attack_finished` (finish, cancel, weapon swap, death): hides at once.
   With the v0 timings the fade always ends before recovery does.
@@ -493,7 +498,7 @@ writes, no shadows.
   leading edge (`progress`) back over `trail`, in three flat steps (white-ish
   edge, body, tail); `fade` scales it out.
 - Mode 1, telegraph: a one-pixel outline of the whole hit area, plus a faint
-  fill that grows outward with wind-up progress.
+  fill that grows outward with the heavy's charge.
 - Grass tufts draw over it (depth tested), and the strike flattens the grass
   in the hit area, so the swoosh reads as cutting through it.
 - Not a Godot `Decal`: decals don't exist in the Compatibility renderer and
@@ -619,12 +624,17 @@ past-tense signals.
 
 - Damage: `base_damage`, `damage_type`, `armor_penetration`,
   `heavy_damage_multiplier`, light/heavy stun and knockback, `hit_radius`.
+  Heavy hits scale with charge: `heavy_min_power` (0.4) of the heavy bonus
+  (extra damage, heavy stun, extra knockback) at zero charge, all of it at
+  full charge (`WeaponComponent.heavy_power`, `build_hit(kind, charge)`).
+  Stamina cost and reach don't change with charge.
 - Stamina: light/heavy cost, `unskilled_stamina_multiplier` (default 2×),
   `required_skill` (empty means anyone is skilled, as with fists).
 - Swing shape: `hit_arc_degrees` (120 for the sword, 90 fists and dagger, 60
   spear).
 - Timing: `light_strike_time` (press to strike, 0.14 s for the sword),
-  `light_recovery`, `heavy_windup` (0.6 s), `heavy_recovery`.
+  `light_recovery`, `heavy_charge_time` (time to max charge, 0.6 s for the sword),
+  `heavy_recovery`.
 - Visuals: `sprite_set` (`unarmed`, `sword`; dagger and spear borrow the
   sword art until theirs exists) and `slash_effect` (ground swoosh, see
   Ground slash effect; null for fists).
@@ -658,18 +668,23 @@ past-tense signals.
   down) → WINDUP → RECOVERY → READY.
 - Release before `hold_threshold` (0.2 s) = light: wind-up of
   `light_strike_time`, thrown almost at once. Still held at the threshold =
-  heavy: wind-up of `heavy_windup`, then it lands even if released. One
-  press, one attack; holding through recovery does not repeat. No combos.
+  heavy: it charges while held and strikes the moment the button is
+  released, at any point, after as long a hold as the wielder likes.
+  `charge` (0..1) grows over the weapon's `heavy_charge_time` (the max
+  charge) and then stays at 1; `is_charging_heavy()`. One press, one
+  attack; holding through recovery does not repeat. No combos.
 - Facing is locked from the start of the wind-up to the end of recovery
   (move but not turn), and the strike uses the locked `aim_vector`.
-- At the strike: `WeaponComponent.perform_attack` (pays stamina), then
+- At the strike: `WeaponComponent.perform_attack(kind, charge)` (pays
+  stamina; heavy hits scale with charge), then
   `HitboxComponent.strike`. Exhausted wielders swing slower
   (`StaminaComponent.get_attack_speed_multiplier`).
-- `get_animation_speed()`: the heavy wind-up stretches the opening frames
-  of the light swing (`light_strike_time / heavy_windup`), so heavy reuses
-  the light animation with different timing.
+- `get_animation_speed()`: a charging heavy stretches the opening frames of
+  the light swing over the charge (`light_strike_time / heavy_charge_time`)
+  and holds the pose (speed 0) once fully charged, so heavy reuses the light
+  animation with different timing.
 - Signals `attack_started(kind)`, `strike_in(seconds)` (real time to the
-  strike, for effects), `struck(kind, targets)`, `attack_finished`. `cancel()` drops the attack (death, weapon swap).
+  strike, for effects; light only, since a heavy strikes on release), `struck(kind, targets)`, `attack_finished`. `cancel()` drops the attack (death, weapon swap).
 
 ### HitboxComponent
 
@@ -849,7 +864,10 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
 - `tests/unit/components/slash_effect_component_test.gd`: sector mesh fits
   the hit area, turns to the locked aim, sweep half done on the strike then
   fades, heavy telegraph and wider band, cancel hides, fists draw nothing,
-  grass flattened only in the hit area. `human_test` checks an NPC swing
+  grass flattened only in the hit area, raised height, heavy telegraph fills
+  with charge and waits for release, early release sweeps narrower. Melee
+  and weapon tests cover hold-forever, the charge cap, release at any point
+  and charge scaling. `human_test` checks an NPC swing
   draws it and that idle plays at the data's slower speed.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.

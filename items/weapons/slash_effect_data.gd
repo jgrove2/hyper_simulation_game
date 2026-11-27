@@ -14,6 +14,9 @@ extends Resource
 @export var inner_radius: float = 0.3
 ## Thickness of the swoosh band, in metres in from the hit radius.
 @export var band_width: float = 0.4
+## Metres above the ground the swoosh floats (raise it to sit over the
+## grass more; 0 = flat on the ground).
+@export var height: float = 0.12
 ## Length of the fading tail behind the leading edge, as a fraction of the arc.
 @export_range(0.05, 1.0) var trail: float = 0.5
 
@@ -25,7 +28,8 @@ extends Resource
 @export var fade_time: float = 0.15
 
 @export_group("Heavy")
-## Heavy swings use a band this many times wider.
+## A fully charged heavy uses a band this many times wider (an uncharged one
+## starts at the light width and grows with charge).
 @export var heavy_width_scale: float = 1.6
 @export var heavy_color: Color = Color(1.0, 0.96, 0.82, 0.95)
 @export var heavy_sweep_time: float = 0.2
@@ -42,8 +46,8 @@ func get_color(heavy: bool) -> Color:
 	return heavy_color if heavy else color
 
 
-func get_band_width(heavy: bool) -> float:
-	return band_width * heavy_width_scale if heavy else band_width
+func get_band_width(heavy: bool, charge: float = 1.0) -> float:
+	return band_width * lerpf(1.0, heavy_width_scale, clampf(charge, 0.0, 1.0)) if heavy else band_width
 
 
 func get_sweep_time(heavy: bool) -> float:

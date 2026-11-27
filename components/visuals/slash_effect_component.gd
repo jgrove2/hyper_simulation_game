@@ -2,20 +2,20 @@ class_name SlashEffectComponent
 extends Node3D
 ## Draws a weapon swing flat on the ground, over the area the hitbox tests.
 ##
-## Sits at the wielder's feet. Listens to a MeleeAttackComponent and reads
+## Sits at the wielder's feet, raised by the data's height. Listens to a MeleeAttackComponent and reads
 ## the active weapon's SlashEffectData (none = draws nothing). On
 ## attack_started it turns to the locked aim and fits a ring sector from the
 ## data's inner radius to the weapon's hit_radius over hit_arc_degrees. The
 ## sweep runs right to left and crosses the aim line on the strike frame;
 ## then it fades. Heavy swings can show a telegraph outline during the
 ## wind-up. On the strike it can flatten the grass inside the hit area.
+## A heavy's telegraph fills with its charge and stays full while held at
+## max; the heavy sweep starts on release and widens with the charge.
 ## Draws only: hits are decided by HitboxComponent.
 
 @export var attack: MeleeAttackComponent
 @export var weapon: WeaponComponent
 @export var facing: FacingComponent
-## Height above the ground, so it never z-fights it.
-@export var lift: float = 0.025
 ## Mesh segments across the arc.
 @export var segments: int = 24
 ## Keep equal to the sprites' pixel size.
@@ -43,7 +43,6 @@ var _mesh_cache := {}
 func _ready() -> void:
 	sweep = _make_layer("Sweep", 0)
 	telegraph = _make_layer("Telegraph", 1)
-	position.y = lift
 	hide_effect()
 	if attack != null:
 		attack.attack_started.connect(_on_attack_started)
@@ -73,9 +72,16 @@ func get_fade() -> float:
 	return clampf(1.0 - (elapsed - sweep_end) / maxf(slash.fade_time, 0.001), 0.0, 1.0)
 
 
+## Telegraph fill 0..1: the heavy's charge (or time through the wind-up).
+func get_telegraph_progress() -> float:
+	if attack != null and heavy:
+		return attack.charge
+	return clampf(elapsed / maxf(windup, 0.001), 0.0, 1.0)
+
+
 func advance(delta: float) -> void:
 	elapsed += delta
-	_set_param(telegraph, &"progress", clampf(elapsed / maxf(windup, 0.001), 0.0, 1.0))
+	_set_param(telegraph, &"progress", get_telegraph_progress())
 	var progress := get_sweep_progress()
 	sweep.visible = elapsed >= sweep_start
 	_set_param(sweep, &"progress", progress)
@@ -128,11 +134,13 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	heavy = kind == WeaponComponent.AttackKind.HEAVY
 	elapsed = 0.0
 	windup = 0.0
-	sweep_start = 0.0
+	# Unknown until strike_in (light) or the strike itself (heavy release).
+	sweep_start = INF
 	has_struck = false
 	active = true
 	var aim := facing.aim_vector if facing != null else Vector3.FORWARD
 	rotation = Vector3(0.0, FacingComponent.yaw_of(aim), 0.0)
+	position.y = slash.height
 	var mesh := get_sector_mesh(slash.inner_radius, data.hit_radius, data.hit_arc_degrees)
 	for layer: MeshInstance3D in [sweep, telegraph]:
 		layer.mesh = mesh
@@ -164,6 +172,8 @@ func _on_struck(_kind: WeaponComponent.AttackKind, _targets: Array[HurtboxCompon
 		return
 	has_struck = true
 	telegraph.visible = false
+	if heavy and attack != null:
+		_set_param(sweep, &"band_width", slash.get_band_width(true, attack.charge))
 	# Strikes can land early (exhaustion changes, zero wind-ups): never show
 	# less than half the sweep on the strike frame.
 	var half_done := elapsed - slash.get_sweep_time(heavy) / 2.0

@@ -3,8 +3,11 @@ extends Node
 ## Turns an attack button into light and heavy swings. Shared by every human.
 ##
 ## Tap (release before [member hold_threshold]) = light attack: strikes
-## almost at once. Hold past the threshold = heavy attack: winds up, then
-## strikes when the wind-up ends, whether or not the button is still held.
+## almost at once. Hold past the threshold = heavy attack: it charges while
+## the button stays down and strikes the moment it is released, at any point
+## and after as long a hold as the wielder likes. Charge (0..1) reaches its
+## max after the weapon's heavy_charge_time and then stays there; it scales
+## the heavy hit (WeaponComponent.build_hit).
 ## Each press makes one attack; no combos. From the moment an attack starts
 ## until it recovers, facing is locked (the wielder can move but not turn).
 ## The strike asks WeaponComponent for the HitData (spending stamina) and
@@ -13,7 +16,8 @@ extends Node
 
 signal attack_started(kind: WeaponComponent.AttackKind)
 ## Real seconds from now until the strike (after attack_started; slowed
-## when exhausted). Lets effects time themselves to the strike.
+## when exhausted). Lets effects time themselves to the strike. Only light
+## attacks send it: a heavy strikes whenever the button is released.
 signal strike_in(seconds: float)
 signal struck(kind: WeaponComponent.AttackKind, targets: Array[HurtboxComponent])
 signal attack_finished
@@ -34,6 +38,8 @@ var kind: WeaponComponent.AttackKind = WeaponComponent.AttackKind.LIGHT
 var phase_time: float = 0.0
 ## Length of the current wind-up or recovery.
 var phase_length: float = 0.0
+## Heavy charge 0..1: grows while charging, kept at its strike value after.
+var charge: float = 0.0
 
 var _was_held: bool = false
 
@@ -46,13 +52,20 @@ func is_busy() -> bool:
 	return phase != Phase.READY
 
 
-## Animation speed for the swing: heavy wind-ups stretch the opening frames
-## of the light swing, everything else plays at normal speed.
+func is_charging_heavy() -> bool:
+	return phase == Phase.WINDUP and kind == WeaponComponent.AttackKind.HEAVY
+
+
+## Animation speed for the swing: a charging heavy stretches the opening
+## frames of the light swing over the charge time and holds the pose once
+## fully charged; everything else plays at normal speed.
 func get_animation_speed() -> float:
 	var speed := _speed_multiplier()
 	var data := _data()
-	if phase == Phase.WINDUP and kind == WeaponComponent.AttackKind.HEAVY and data != null:
-		return speed * data.light_strike_time / maxf(data.heavy_windup, 0.001)
+	if is_charging_heavy() and data != null:
+		if charge >= 1.0:
+			return 0.0
+		return speed * data.light_strike_time / maxf(data.heavy_charge_time, 0.001)
 	return speed
 
 
@@ -73,7 +86,11 @@ func update(held: bool, delta: float) -> void:
 				_start(WeaponComponent.AttackKind.HEAVY)
 		Phase.WINDUP:
 			phase_time += delta * _speed_multiplier()
-			if phase_time >= phase_length:
+			if kind == WeaponComponent.AttackKind.HEAVY:
+				charge = clampf(phase_time / maxf(phase_length, 0.001), 0.0, 1.0)
+				if not held:
+					_strike()
+			elif phase_time >= phase_length:
 				_strike()
 		Phase.RECOVERY:
 			phase_time += delta * _speed_multiplier()
@@ -107,10 +124,14 @@ func _start(new_kind: WeaponComponent.AttackKind) -> void:
 	kind = new_kind
 	phase = Phase.WINDUP
 	phase_time = 0.0
-	phase_length = data.heavy_windup if kind == WeaponComponent.AttackKind.HEAVY else data.light_strike_time
+	var heavy := kind == WeaponComponent.AttackKind.HEAVY
+	phase_length = data.heavy_charge_time if heavy else data.light_strike_time
+	charge = 1.0 if heavy and phase_length <= 0.0 else 0.0
 	if facing != null:
 		facing.locked = true
 	attack_started.emit(kind)
+	if heavy:
+		return
 	strike_in.emit(phase_length / maxf(_speed_multiplier(), 0.001))
 	if phase_length <= 0.0:
 		_strike()
@@ -118,7 +139,7 @@ func _start(new_kind: WeaponComponent.AttackKind) -> void:
 
 func _strike() -> void:
 	var data := _data()
-	var hit := weapon.perform_attack(kind)
+	var hit := weapon.perform_attack(kind, charge)
 	var direction := facing.aim_vector if facing != null else Vector3.FORWARD
 	var targets: Array[HurtboxComponent] = []
 	if hitbox != null and data != null:

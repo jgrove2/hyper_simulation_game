@@ -120,3 +120,18 @@ func test_exhausted_attack_hits_for_less() -> void:
 func test_no_weapon_and_no_unarmed_returns_null() -> void:
 	_weapon.unarmed = null
 	assert_object(_weapon.perform_attack(WeaponComponent.AttackKind.LIGHT)).is_null()
+
+
+func test_heavy_hit_scales_with_charge() -> void:
+	_weapon.equip(SWORD)
+	var low := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY, 0.0)
+	var mid := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY, 0.5)
+	var full := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY, 1.0)
+	var bonus := SWORD.heavy_damage_multiplier - 1.0
+	assert_float(low.amount).is_equal_approx(SWORD.base_damage * (1.0 + bonus * SWORD.heavy_min_power), 0.001)
+	assert_float(full.amount).is_equal_approx(SWORD.base_damage * SWORD.heavy_damage_multiplier, 0.001)
+	assert_float(mid.amount).is_between(low.amount, full.amount)
+	assert_float(low.knockback).is_less(full.knockback)
+	assert_float(full.knockback).is_equal_approx(SWORD.heavy_knockback, 0.001)
+	# Light hits ignore charge.
+	assert_float(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT, 0.0).amount).is_equal_approx(SWORD.base_damage, 0.001)
