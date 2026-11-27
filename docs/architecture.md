@@ -416,6 +416,112 @@ Menus never change scenes themselves. They emit signals, and when their
    `HealthComponent.take_damage`, applies status effects, and emits
    `knocked_back`, `stunned` and `hit_received`.
 
+## Planned: ground slash effect (design only, not built)
+
+**Problem.** The swing swoosh is the `Swing` sprite layer: a billboard
+standing in the sprite's plane. Seen from 35° above it doesn't line up with
+the swing, and its lower part sinks into the ground.
+
+**Goal.** Every human sword attack (player or NPC, any weapon with slash
+data) draws its swoosh flat on the ground. The swoosh covers the area the
+hitbox actually tests (`hit_radius`, `hit_arc_degrees`), turned to the
+locked attack aim, so what you see is what can hit.
+
+### Pieces
+
+- `SlashEffectData` (`items/weapons/slash_effect_data.gd`, `Resource`),
+  referenced from `WeaponData.slash_effect`; null means no swoosh (fists,
+  bites):
+  - look: `color`, `inner_radius` (about 0.3 m, so it starts in front of
+    the body), `band_width` (thickness of the bright edge), optional
+    `texture` (pixel art strip); and
+  - timing: `sweep_lead` (seconds the sweep starts before the strike),
+    `sweep_time`, `fade_time`; and
+  - heavy overrides: `heavy_width_scale`, `heavy_color`,
+    `heavy_sweep_time`, and `heavy_telegraph`, a faint outline of the
+    hit area during the wind-up.
+- `SlashEffectComponent` (`components/visuals/slash_effect_component.gd`,
+  `Node3D` at the feet), in `human.tscn` so every Human has it. It exports
+  `attack` (MeleeAttackComponent), `weapon` and `facing`, and draws only;
+  it never decides hits.
+- `slash_effect.gdshader`: unshaded, alpha blend, no depth writes.
+- The swoosh mesh: a flat ring sector (annulus slice) in XZ, from
+  `inner_radius` to `hit_radius` over `hit_arc_degrees`, built once per
+  weapon shape and cached. It is turned to `FacingComponent.yaw_of(aim)`.
+
+### Driving it from the attack
+
+- `attack_started(kind)` (exists): read the locked `aim_vector` and the
+  active weapon's radius, arc and slash data, then place and turn the
+  mesh. Heavy with a telegraph: show the faint outline for the wind-up.
+- One new signal on MeleeAttackComponent, `strike_in(seconds)`, sent when
+  the wind-up length is known (light: `light_strike_time`; heavy:
+  `heavy_windup`, slowed when exhausted). The sweep starts `sweep_lead`
+  before the strike, so the edge crosses the aim line on the strike frame.
+- `struck(kind, targets)` (exists): make sure the sweep is at least half
+  done, then fade. Later hook: a short flash where a target was hit.
+- `attack_finished` / `cancel()` (death, weapon swap): drop the effect
+  at once.
+- The shader gets one `progress` uniform (0 to 1). It draws the swept part
+  of the sector with a bright leading edge and a fading tail, from one arc
+  edge to the other. The direction is a data flag; see question 1.
+
+### Light vs heavy
+
+- Light: a thin, quick sweep (about 0.15 s) along the outer edge, then a
+  short fade.
+- Heavy: an optional telegraph outline during the wind-up (useful later for
+  reading enemy heavies), then a wider, brighter, slightly slower sweep.
+  The sprite keeps the slowed swing animation it uses now.
+
+### Rendering on the ground
+
+- Lift the mesh 2 to 3 cm above the ground, with no depth writes and a
+  small positive `render_priority`, so it can't z-fight the ground or the
+  grass.
+- Grass tufts stand up through it, so the swoosh reads as cutting through
+  the grass. If that looks too busy, the option is to stamp the trample
+  map along the arc on the strike (`GrassField.stamp_trample`), which
+  flattens the grass the blade passed through.
+- Pixel-art look: the shader snaps its local position to the sprite pixel
+  grid (0.06 m) and uses nearest filtering, so the arc edge steps in whole
+  pixels like the grass and characters.
+- Not a Godot `Decal`: decals don't exist in the Compatibility renderer and
+  would also project onto grass blades.
+- The `Swing` sprite layer is hidden when the weapon has slash data; see
+  question 3.
+
+### Tests
+
+- Mesh: every vertex lies between the inner radius and `hit_radius`, and
+  within ±arc/2 of forward; the vertex count matches the segment setting.
+- Placement: after `attack_started`, the yaw equals the locked aim and the
+  height is the lift; aiming somewhere else mid-swing doesn't move it.
+- Timing: with fake signals and stepped time, `progress` is 0 before the
+  lead, about 0.5 at the strike and 1 after the sweep; hidden after the
+  fade.
+- Light vs heavy use their own widths and times; the heavy telegraph shows
+  only during the wind-up.
+- A cancelled attack hides it at once.
+- A weapon without slash data (fists) shows nothing.
+- An NPC Human attacking (driven through `attack_override`) shows the
+  same effect, proving it is not player-only.
+- Integration: the player swings at the training dummy and the swoosh
+  sector covers the dummy's position exactly when the hitbox reports a
+  hit. Screenshot checks from all four camera rotations.
+
+### Questions for Justin
+
+1. Sweep direction: always right to left (right-handed swing), alternate
+   between swings, or follow the art?
+2. Style: plain white or pale arc, or tinted per weapon (a bleed sword with
+   a red tint)?
+3. Drop the in-sprite `Swing` layer once the ground swoosh exists, or keep
+   both?
+4. Show a ground telegraph during heavy wind-ups (for everyone, or only
+   enemies)?
+5. Should a swing flatten the grass it passes through?
+
 ## Folder layout
 
 ```
@@ -762,7 +868,7 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
 
 0. HUD (health and stamina circles) and an AI controller so a generic
    human enemy can use the Human scene.
-1. Hit feel: knockback and stun reactions (the hurtbox already emits them),
+1. Ground slash effect (planned above), then hit feel: knockback and stun reactions (the hurtbox already emits them),
    screen shake and a hit pause on heavy impacts; walk_attack art while
    moving.
 2. Block and parry: shield full block with stamina drain, weapon/fist parry
