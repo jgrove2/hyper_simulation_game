@@ -34,6 +34,7 @@ var _hurt_left: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"grass_trampler")
 	apply_data()
 	health.died.connect(_on_died)
 	hurtbox.hit_received.connect(_on_hit_received)
@@ -55,6 +56,7 @@ func apply_data() -> void:
 	facing_indicator.visible = data.show_facing_indicator
 	for layer in sprite.get_layers():
 		layer.pixel_size = data.sprite_pixel_size
+	sprite.shadow_mode = data.shadow_mode
 	if sprite_set != &"":
 		apply_sprite_set(sprite_set)
 

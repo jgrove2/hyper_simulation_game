@@ -121,6 +121,7 @@ flowchart TB
     Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
     Zoo -- "revives after delay" --> Dummy["TrainingDummy<br/>(Human, no controller)"]
     Pickup["WeaponPickup<br/>(sword)"] -- "equip on touch" --> Player
+    Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "humans trample<br/>(grass_trampler group)" .-> Player
     Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
 ```
 
@@ -232,6 +233,15 @@ Nothing else is player-specific.
   callers whether any layer has art for it.
 - Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Swing,
   Red (blood on hurt and death).
+- Shadows: `shadow_mode` (set from `HumanData.shadow_mode`). `CAST`
+  (default): every layer but Shadow casts a real shadow cut out of its
+  opaque pixels and the drawn blob is hidden. `BLOB`: only the drawn blob
+  under the feet. `BOTH`. Casting layers use
+  `ALPHA_CUT_OPAQUE_PREPASS`: opaque pixels go through the depth pre-pass so
+  they cast, and stacked layers on one plane still draw in
+  `render_priority` order. A plain discard cut makes the layers z-fight
+  (the face disappears). In the shadow pass the Y-billboard turns to face
+  the sun, so shadows never go edge-on. Needs a light with shadows on.
 - Layer settings: Y billboard, nearest filter, `pixel_size` from
   `HumanData.sprite_pixel_size` (0.06, about 1.3 m tall, crates are 1 m),
   `offset` (0, 12) puts the feet on the ground, `render_priority` orders
@@ -339,13 +349,15 @@ res://
   autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
-  components/          ... plus control/, facing/, movement/, visuals/
+  components/          ... plus attack/, control/, facing/, hitbox/, movement/, visuals/
   entities/            human/, player/, camera/, enemies/wolf/, enemies/human/
   assets/characters/   generic_human/ (sheets, frames, previews)
   items/               item_data.gd, abilities/, weapons/, consumables/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
   world/maps/          map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
-  world/zoo/           zoo.tscn (placeholder)
+  world/zoo/           zoo.tscn (placeholder), training_dummy_data.tres
+  world/grass/         grass_field.gd, grass.gdshader
+  world/pickups/       weapon_pickup.tscn
   assets/
   tests/unit/  tests/integration/  tests/e2e/
   tools/               run_tests.sh, Resource generators, configure_project.gd
@@ -586,6 +598,43 @@ button so keyboard and gamepad work without a mouse.
 - A sword pickup and a training dummy (see Zoo spawn).
 - Zones and enemies come later.
 
+### GrassField
+
+`world/grass/grass_field.gd` (`MeshInstance3D`) + `grass.gdshader`
+
+Pixel-art grass over the whole zoo floor (40×40 m, about 9,600 tufts),
+after the Goblington devlog. The confirmed ideas are one mesh, a few data
+images and whole-pixel bending. The details are inferred and adjustable.
+
+- One mesh, four corners on one point: each tuft is a quad whose 4
+  vertices sit on its root. COLOR holds a density rank (r), an atlas variant
+  (g) and height jitter (b). The vertex shader spreads the corners
+  sideways along the camera's right vector and upward, so tufts always face
+  the camera at any Q/E rotation. Heights get the same 1/cos(pitch) stretch
+  as the characters.
+- Density map (R8, `map_resolution` 2 texels per metre): 6 levels (0,
+  1/5 ... 1) from `base_density` and noise `patchiness`. A tuft shows when
+  its rank is below the density; otherwise its quad collapses to nothing.
+  Nodes in the `grass_blocker` group (the crates) clear it under their box
+  shapes. `clear_area()` does it by hand.
+- Trample map (R8): every `trample_interval`, nodes in the
+  `grass_trampler` group (every Human joins it) stamp a `trample_radius`
+  disc. Stamped grass is shorter and leans; it stands back up over
+  `trample_recovery_time` (1.5 s).
+- Wind: a seamless noise texture scrolls across the field and sways the
+  tops. The root and every offset are rounded to the sprite pixel grid
+  (`pixel_size` 0.06, the characters' size), so blades move a whole pixel
+  at a time.
+- `custom_aabb` is set large: with every corner on the ground, the engine's
+  own bounds would be flat and the grass would be culled at screen edges
+  (the devlog's invisible grass bug).
+- Lit like the flat ground beneath it (normal straight up, both faces),
+  receives shadows, casts none. Tufts come from a generated 4-variant
+  placeholder atlas (8×10 px each) until there is real art in
+  `blade_atlas`.
+- Not built yet: the path map (long-term wear that ages daily), snow, tall
+  grass and hedges.
+
 ### WeaponPickup
 
 `world/pickups/weapon_pickup.tscn` · `Area3D` (mask: bodies)
@@ -624,7 +673,8 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
   revival, death screen.
 - `tests/unit/components/` also has the hitbox (arc, reach, layers, own
   hurtbox) and melee attack (tap/hold, locking, stamina, exhaustion,
-  cancel); `tests/unit/world/` the weapon pickup.
+  cancel); `tests/unit/world/` the weapon pickup and the grass field (mesh layout,
+  bounds, density levels, blockers, trampling and recovery).
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.
 - Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in

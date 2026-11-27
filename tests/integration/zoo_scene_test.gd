@@ -26,3 +26,12 @@ func test_pause_in_zoo() -> void:
 	assert_bool(get_tree().paused).is_true()
 	pause.close()
 	assert_bool(get_tree().paused).is_false()
+
+
+func test_zoo_has_grass_everywhere_but_under_crates() -> void:
+	var runner := scene_runner("res://world/zoo/zoo.tscn")
+	var zoo := runner.scene() as Zoo
+	var grass := zoo.get_node("Grass") as GrassField
+	assert_vector(grass.size).is_equal(Vector2(40, 40))
+	assert_float(grass.get_density_at(Vector3(10, 0, 10))).is_greater(0.0)
+	assert_float(grass.get_density_at(Vector3(3, 0, -3))).is_equal(0.0)

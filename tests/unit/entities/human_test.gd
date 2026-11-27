@@ -75,6 +75,18 @@ func test_data_is_applied_to_components() -> void:
 	human.free()
 
 
+func test_shadow_mode_comes_from_data() -> void:
+	var data := HumanData.new()
+	data.shadow_mode = DirectionalSprite.ShadowMode.BLOB
+	var human := _spawn(HUMAN, data)
+	assert_int(human.sprite.shadow_mode).is_equal(DirectionalSprite.ShadowMode.BLOB)
+	assert_bool(human.get_node("DirectionalSprite/Shadow").visible).is_true()
+	human.free()
+	var cast := _spawn(HUMAN)
+	assert_bool(cast.get_node("DirectionalSprite/Shadow").visible).is_false()
+	cast.free()
+
+
 func test_sprite_size_comes_from_data() -> void:
 	var data := HumanData.new()
 	data.sprite_pixel_size = 0.05

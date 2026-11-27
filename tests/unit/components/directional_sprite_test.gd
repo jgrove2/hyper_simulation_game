@@ -117,3 +117,37 @@ func test_speed_applies_to_layers() -> void:
 	_sprite.set_state(&"walk", 0.25)
 	_sprite.refresh()
 	assert_float(_sprite.get_layers()[0].speed_scale).is_equal(0.25)
+
+
+func _with_shadow_layer() -> AnimatedSprite3D:
+	var shadow := AnimatedSprite3D.new()
+	shadow.name = "Shadow"
+	shadow.sprite_frames = BODY
+	_sprite.add_child(shadow)
+	return shadow
+
+
+func test_cast_mode_casts_cutout_and_hides_blob() -> void:
+	var shadow := _with_shadow_layer()
+	_sprite.shadow_mode = DirectionalSprite.ShadowMode.CAST
+	var body := _sprite.get_layers()[0]
+	assert_int(body.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_int(body.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS)
+	assert_bool(shadow.visible).is_false()
+	assert_int(shadow.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+func test_blob_mode_shows_blob_and_casts_nothing() -> void:
+	var shadow := _with_shadow_layer()
+	_sprite.shadow_mode = DirectionalSprite.ShadowMode.BLOB
+	var body := _sprite.get_layers()[0]
+	assert_int(body.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_int(body.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_DISABLED)
+	assert_bool(shadow.visible).is_true()
+
+
+func test_both_mode() -> void:
+	var shadow := _with_shadow_layer()
+	_sprite.shadow_mode = DirectionalSprite.ShadowMode.BOTH
+	assert_int(_sprite.get_layers()[0].cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_bool(shadow.visible).is_true()

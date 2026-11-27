@@ -13,7 +13,24 @@ extends Node3D
 ## stretches this node's Y scale by 1/cos(p) so the art keeps its drawn
 ## proportions at any camera pitch (1 = full, 0 = off).
 
+enum ShadowMode {
+	## Real shadows cast by the sprite's opaque pixels; the drawn blob is hidden.
+	CAST,
+	## Only the drawn blob shadow under the feet; sprites cast nothing.
+	BLOB,
+	## Both.
+	BOTH,
+}
+
 @export var facing: FacingComponent
+## How this character shows its shadow. See [method apply_shadow_mode].
+@export var shadow_mode: ShadowMode = ShadowMode.CAST:
+	set(value):
+		shadow_mode = value
+		if is_inside_tree():
+			apply_shadow_mode()
+## Name of the layer holding the drawn blob shadow.
+@export var shadow_layer_name: StringName = &"Shadow"
 @export_range(0.0, 1.0) var foreshortening_compensation: float = 1.0
 ## Overrides the camera yaw; otherwise the viewport's active camera is used.
 var camera_yaw_override: Variant = null
@@ -25,6 +42,33 @@ var state: StringName = &"idle"
 var speed: float = 1.0
 
 var _restart: bool = false
+
+
+func _ready() -> void:
+	apply_shadow_mode()
+
+
+## Casting layers use the opaque pre-pass alpha cut: fully opaque pixels go
+## through the depth pre-pass, so the sprite casts a cutout shadow, while
+## stacked layers on the same plane still draw in render_priority order (a
+## plain discard cut makes them z-fight).
+func apply_shadow_mode() -> void:
+	var cast := shadow_mode != ShadowMode.BLOB
+	for layer in get_layers():
+		if is_shadow_layer(layer):
+			layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		layer.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS if cast else SpriteBase3D.ALPHA_CUT_DISABLED
+		layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	refresh()
+
+
+func is_shadow_layer(layer: AnimatedSprite3D) -> bool:
+	return layer.name == shadow_layer_name
+
+
+func shows_blob() -> bool:
+	return shadow_mode != ShadowMode.CAST
 
 
 func get_layers() -> Array[AnimatedSprite3D]:
@@ -95,7 +139,7 @@ func refresh() -> void:
 	_restart = false
 	for layer in get_layers():
 		var has_animation := layer.sprite_frames != null and layer.sprite_frames.has_animation(animation)
-		layer.visible = has_animation
+		layer.visible = has_animation and (shows_blob() or not is_shadow_layer(layer))
 		if not has_animation:
 			continue
 		layer.speed_scale = speed
