@@ -84,3 +84,36 @@ func test_pitch_read_from_active_camera() -> void:
 	camera.make_current()
 	assert_float(_sprite.get_camera_pitch()).is_equal_approx(deg_to_rad(35.0), 0.0001)
 	camera.free()
+
+
+func test_has_state_checks_any_layer() -> void:
+	assert_bool(_sprite.has_state(&"walk")).is_true()
+	assert_bool(_sprite.has_state(&"attack")).is_true()
+	assert_bool(_sprite.has_state(&"fly")).is_false()
+
+
+func test_new_state_starts_from_first_frame() -> void:
+	_sprite.set_state(&"walk")
+	_sprite.refresh()
+	var body := _sprite.get_layers()[0]
+	body.set_frame_and_progress(3, 0.5)
+	_sprite.set_state(&"idle")
+	_sprite.refresh()
+	assert_int(body.frame).is_equal(0)
+
+
+func test_view_change_keeps_frame() -> void:
+	_sprite.set_state(&"walk")
+	_sprite.refresh()
+	var body := _sprite.get_layers()[0]
+	body.set_frame_and_progress(3, 0.5)
+	_sprite.camera_yaw_override = PI / 2.0
+	_sprite.refresh()
+	assert_str(String(body.animation)).is_equal("walk_left")
+	assert_int(body.frame).is_equal(3)
+
+
+func test_speed_applies_to_layers() -> void:
+	_sprite.set_state(&"walk", 0.25)
+	_sprite.refresh()
+	assert_float(_sprite.get_layers()[0].speed_scale).is_equal(0.25)

@@ -21,6 +21,10 @@ var camera_yaw_override: Variant = null
 var camera_pitch_override: Variant = null
 
 var state: StringName = &"idle"
+## Playback speed for every layer (heavy wind-ups play slower).
+var speed: float = 1.0
+
+var _restart: bool = false
 
 
 func get_layers() -> Array[AnimatedSprite3D]:
@@ -60,8 +64,23 @@ func get_animation_name() -> StringName:
 	return StringName("%s_%s" % [state, view])
 
 
-func set_state(new_state: StringName) -> void:
+## Changing state starts the new animation from its first frame; a view
+## change (camera turn) keeps the frame so walk cycles do not hitch.
+func set_state(new_state: StringName, new_speed: float = 1.0) -> void:
+	if new_state != state:
+		_restart = true
 	state = new_state
+	speed = new_speed
+
+
+## True when any layer has art for [param query_state] (e.g. unarmed has no
+## "attack"), so callers can fall back to another state.
+func has_state(query_state: StringName) -> bool:
+	var probe := StringName("%s_down" % query_state)
+	for layer in get_layers():
+		if layer.sprite_frames != null and layer.sprite_frames.has_animation(probe):
+			return true
+	return false
 
 
 func _process(_delta: float) -> void:
@@ -72,15 +91,21 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	scale.y = get_height_scale(get_camera_pitch())
 	var animation := get_animation_name()
+	var restart := _restart
+	_restart = false
 	for layer in get_layers():
 		var has_animation := layer.sprite_frames != null and layer.sprite_frames.has_animation(animation)
 		layer.visible = has_animation
 		if not has_animation:
 			continue
-		if layer.animation != animation:
+		layer.speed_scale = speed
+		if restart:
+			layer.play(animation)
+			layer.set_frame_and_progress(0, 0.0)
+		elif layer.animation != animation:
 			var frame := layer.frame
 			var progress := layer.frame_progress
 			layer.play(animation)
 			layer.set_frame_and_progress(frame % layer.sprite_frames.get_frame_count(animation), progress)
-		elif not layer.is_playing():
+		elif not layer.is_playing() and layer.sprite_frames.get_animation_loop(animation):
 			layer.play(animation)

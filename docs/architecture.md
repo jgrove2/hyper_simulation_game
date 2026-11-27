@@ -51,8 +51,12 @@ flowchart LR
     end
 
     subgraph Attacker["Any attacking entity"]
+        Attack["MeleeAttackComponent<br/>tap = light, hold = heavy,<br/>locks facing"]
         Weapon["WeaponComponent"]
         StaminaA["StaminaComponent"]
+        Hitbox["HitboxComponent<br/>radius + arc query"]
+        Attack -- "perform_attack at strike" --> Weapon
+        Attack -- "strike(hit, aim)" --> Hitbox
         Weapon -- "spends / drains" --> StaminaA
     end
 
@@ -68,11 +72,11 @@ flowchart LR
 
     WeaponData -- equipped in --> Weapon
     Weapon -- "build_hit / perform_attack<br/>(abilities modify hit)" --> HitData
-    HitData -- "receive_hit" --> Hurtbox
+    Hitbox -- "receive_hit (each target)" --> Hurtbox
     Hurtbox -- uses --> Calc
     StatusEffectData -- "create_instance → StatusEffect" --> Effects
 
-    Hurtbox -. "stunned / knocked_back" .-> Later["Movement, animation, AI (later)"]
+    Hurtbox -. "stunned / knocked_back" .-> Later["Movement, AI (later)"]
     Health -. "health_changed / died" .-> HUD["HUD (later)"]
     StaminaA -. "stamina_changed / exhausted" .-> HUD
 ```
@@ -91,19 +95,23 @@ flowchart TB
         Glue["human.gd (per physics step)"]
         Move["MovementComponent<br/>camera-relative"]
         Face["FacingComponent<br/>N/W/S/E + aim vector"]
-        Sprite["DirectionalSprite<br/>Shadow / Body / Head layers"]
+        Sprite["DirectionalSprite<br/>Shadow / SwordBack / Body /<br/>SwordFront / Head / Swing / Red"]
         Ring["FacingIndicator<br/>ring + nub (data toggles)"]
-        Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists)"]
+        Atk["MeleeAttackComponent + HitboxComponent"]
+        Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists default)"]
         Glue -- "move(input, view yaw)" --> Move
         Glue -- "face_towards(aim or walk dir)" --> Face
-        Glue -- "set_state(idle/walk)" --> Sprite
+        Glue -- "update(attack held)" --> Atk
+        Atk -- "locks while swinging" --> Face
+        Glue -- "set_state(attack/hurt/walk/idle/death)" --> Sprite
+        Core -- "weapon_changed → sprite set" --> Glue
         Move -- "exhausted multiplier" --> Core
         Sprite -- "view = facing vs camera yaw" --> Face
         Ring -- aim_vector --> Face
     end
     Data["HumanData (.tres)<br/>walk speed, health, stamina, ring"] -- apply_data --> Human
-    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_aim / get_view_yaw" --> Glue
-    PC["PlayerController<br/>WASD / left stick, mouse / right stick aim<br/>+ CameraRig yaw"] -- is a --> Ctrl
+    Ctrl{{"HumanController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
+    PC["PlayerController<br/>WASD / left stick, mouse / right stick aim,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
     AI["AI controller (later)"] -. is a .-> Ctrl
     Player["Player (player.tscn) =<br/>Human + PlayerController + player_data.tres"] --> Human
     Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
@@ -111,6 +119,8 @@ flowchart TB
     Zoo["Zoo (zoo.gd)"] -- "spawns at %PlayerSpawn" --> Player
     Zoo -- "spawns, wires to PlayerController" --> Rig
     Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
+    Zoo -- "revives after delay" --> Dummy["TrainingDummy<br/>(Human, no controller)"]
+    Pickup["WeaponPickup<br/>(sword)"] -- "equip on touch" --> Player
     Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
 ```
 
@@ -119,11 +129,19 @@ flowchart TB
 `entities/human/human.tscn` + `human.gd` · `CharacterBody3D`
 
 - Holds every shared component: Health, Stamina, StatusEffects, Hurtbox,
-  Weapon (fists), Movement, Facing, DirectionalSprite, FacingIndicator, and
-  a capsule (0.25 × 1.3 m).
-- Each physics step asks `controller` for move input and view yaw, moves,
-  faces the movement direction and sets the sprite to idle or walk. No
-  controller = stands still. Dead humans stop.
+  Hitbox, Weapon (fists when nothing is equipped), MeleeAttack, Movement,
+  Facing, DirectionalSprite, FacingIndicator, and a capsule (0.25 × 1.3 m).
+- Each physics step asks `controller` for move input, aim, the attack button
+  and view yaw; moves; faces the aim (or the walking direction); feeds the
+  button to MeleeAttackComponent; picks the sprite state: attack > hurt
+  (for `hurt_duration` after a hit) > walk > idle. Sets without attack art
+  (unarmed) keep walking or idling while they swing. No controller = stands
+  still. Dead humans stop and play `death`.
+- The sprite set follows the equipped weapon: `apply_sprite_set(set)` loads
+  `<frames_path>/<set>_<layer>.tres` into every layer (node `SwordFront` →
+  `sword_front`); layers with no file are emptied and hidden.
+- `revive()` cancels any attack, clears status effects, refills health and
+  stamina (training dummy, retries).
 - `apply_data()` pushes `data` into the components on ready.
 
 ### HumanData
@@ -131,7 +149,9 @@ flowchart TB
 `entities/human/human_data.gd` · `Resource`
 
 - `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s), `max_health`,
-  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`, `sprite_pixel_size`.
+  `max_stamina`, `stamina_regen_per_second`, `show_facing_indicator`,
+  `sprite_pixel_size`, `frames_path` (folder of `<set>_<layer>.tres`),
+  `hurt_duration` (0.25 s).
 - `entities/human/generic_human.tres` (ring off) and
   `entities/player/player_data.tres` (ring on).
 
@@ -142,14 +162,17 @@ flowchart TB
 - `HumanController` (`Node`): the brain slot. `get_move_input()` (x right,
   y down the screen, 0..1), `get_aim()` (ground direction to face, or null
   to face where it walks) and `get_view_yaw()`. The base class stands still
-  with no aim. `move_override` and `aim_override` drive any controller from
-  tests or scripts.
+  with no aim. `is_attack_held()` reports the attack button (tap = light,
+  hold = heavy; MeleeAttackComponent decides). `move_override`,
+  `aim_override` and `attack_override` drive any controller from tests or
+  scripts.
 - `PlayerController`: reads `move_left/right/forward/back` (WASD, left stick)
   and uses its `camera_rig`'s snapped yaw. Aim comes from whichever device
   was used last: the right stick (`aim_*`, past `stick_deadzone` 0.3,
   camera-relative like movement) or the mouse (the point under the cursor on
   the ground plane at the body's height, via static `aim_from_screen`).
-  Until either is touched the player faces where they walk.
+  Until either is touched the player faces where they walk. Attack is the
+  `attack` action (left mouse button, right trigger).
 - An AI controller for NPCs and enemies plugs into the same slot.
 
 ### Player
@@ -202,6 +225,13 @@ Nothing else is player-specific.
   `"<state>_<view>"` (e.g. `walk_left`) on all layers, keeping frames in
   sync, and hides layers that lack that animation (sword swing while
   walking). View comes from `facing` and the active camera's yaw.
+- `set_state(state, speed)`: a new state restarts from frame 0 (so a swing
+  always starts at its wind-up); a camera turn keeps the frame. `speed`
+  sets every layer's `speed_scale` (heavy wind-ups play slowly). One-shot
+  animations (attack, hurt, death) are not looped. `has_state(state)` tells
+  callers whether any layer has art for it.
+- Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Swing,
+  Red (blood on hurt and death).
 - Layer settings: Y billboard, nearest filter, `pixel_size` from
   `HumanData.sprite_pixel_size` (0.06, about 1.3 m tall, crates are 1 m),
   `offset` (0, 12) puts the feet on the ground, `render_priority` orders
@@ -235,6 +265,10 @@ Nothing else is player-specific.
 - `world/zoo/zoo.gd` (`Zoo`) instantiates the player and camera rig at
   `%PlayerSpawn`, gives the rig to the PlayerController and points the
   DeathScreen at the player's health.
+- The player starts with fists. A sword `WeaponPickup` lies 2 m north of the
+  spawn and a `%TrainingDummy` (a Human with `training_dummy_data.tres`,
+  150 health, no controller) stands 5 m north. The dummy revives
+  `dummy_respawn_delay` (3 s) after dying.
 
 ### Character art
 
@@ -287,7 +321,11 @@ Menus never change scenes themselves. They emit signals, and when their
    equipped `WeaponData` (or `unarmed` fists).
 2. Each `ItemAbility` on the weapon gets `modify_hit(hit)`; the bleed ability
    appends its `BleedEffectData` to `hit.status_effects`.
-3. A hitbox (not built yet) finds targets in `hit_radius` and calls
+0. `MeleeAttackComponent` turns the attack button into a light (tap) or
+   heavy (hold) attack, locks facing, and at the strike moment calls
+   `perform_attack` and then `HitboxComponent.strike` along the locked aim.
+3. `HitboxComponent` finds every hurtbox within `hit_radius` and
+   `hit_arc_degrees` of the aim (several at once, never its own) and calls
    `HurtboxComponent.receive_hit(hit)` on each.
 4. The hurtbox resolves armor with `DamageCalculator`, sends the result to
    `HealthComponent.take_damage`, applies status effects, and emits
@@ -406,7 +444,13 @@ past-tense signals.
   `heavy_damage_multiplier`, light/heavy stun and knockback, `hit_radius`.
 - Stamina: light/heavy cost, `unskilled_stamina_multiplier` (default 2×),
   `required_skill` (empty means anyone is skilled, as with fists).
-- Timing: `heavy_windup`. Parry: `parry_mode` (`PERFECT_ONLY` for fists),
+- Swing shape: `hit_arc_degrees` (120 for the sword, 90 fists and dagger, 60
+  spear).
+- Timing: `light_strike_time` (press to strike, 0.14 s for the sword),
+  `light_recovery`, `heavy_windup` (0.6 s), `heavy_recovery`.
+- Visuals: `sprite_set` (`unarmed`, `sword`; dagger and spear borrow the
+  sword art until theirs exists).
+- Parry: `parry_mode` (`PERFECT_ONLY` for fists),
   `parry_window`, `perfect_parry_window`. Parry logic itself isn't built yet.
 - v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`
   (bleed), `generic_dagger.tres` (bleed), `generic_spear.tres` (pierce).
@@ -428,9 +472,42 @@ past-tense signals.
 - Doesn't find targets or play animations. Dual wielding will be two
   WeaponComponents (main hand and off hand).
 
+### MeleeAttackComponent
+
+`components/attack/melee_attack_component.gd` · `Node`
+
+- `update(held, delta)` each physics step. Phases: READY → CHARGING (button
+  down) → WINDUP → RECOVERY → READY.
+- Release before `hold_threshold` (0.2 s) = light: wind-up of
+  `light_strike_time`, thrown almost at once. Still held at the threshold =
+  heavy: wind-up of `heavy_windup`, then it lands even if released. One
+  press, one attack; holding through recovery does not repeat. No combos.
+- Facing is locked from the start of the wind-up to the end of recovery
+  (move but not turn), and the strike uses the locked `aim_vector`.
+- At the strike: `WeaponComponent.perform_attack` (pays stamina), then
+  `HitboxComponent.strike`. Exhausted wielders swing slower
+  (`StaminaComponent.get_attack_speed_multiplier`).
+- `get_animation_speed()`: the heavy wind-up stretches the opening frames
+  of the light swing (`light_strike_time / heavy_windup`), so heavy reuses
+  the light animation with different timing.
+- Signals `attack_started(kind)`, `struck(kind, targets)`,
+  `attack_finished`. `cancel()` drops the attack (death, weapon swap).
+
+### HitboxComponent
+
+`components/hitbox/hitbox_component.gd` · `Node3D` (at 0.65 m, chest height)
+
+- `strike(hit, direction, radius, arc_degrees)`: a one-off sphere query
+  against physics layer 3 (`hurtboxes`), keeps hurtboxes whose origin is in
+  the front arc, skips `own_hurtbox`, nearest first, and calls
+  `receive_hit` on each. Emits `hit_landed(target, damage)`.
+- No lingering Area3D: the query runs only at the strike moment, so tests
+  and timing stay simple. Static `is_in_arc` is the arc test.
+
 ### HurtboxComponent
 
-`components/hurtbox/hurtbox_component.gd` · `Area3D`
+`components/hurtbox/hurtbox_component.gd` · `Area3D` on layer 3
+(`hurtboxes`), mask 0, not monitoring
 
 - `receive_hit(hit) -> float`: armor via `DamageCalculator`, damage to
   `health`, effects to `status_effects`, then `knocked_back`, `stunned`,
@@ -506,7 +583,16 @@ button so keyboard and gamepad work without a mouse.
 - 40×40 ground with collision, sun, sky, four crates for reference,
   `%PlayerSpawn`, a controls hint label, and instances of PauseMenu and
   DeathScreen (wired together). `zoo.gd` spawns the player and camera rig.
+- A sword pickup and a training dummy (see Zoo spawn).
 - Zones and enemies come later.
+
+### WeaponPickup
+
+`world/pickups/weapon_pickup.tscn` · `Area3D` (mask: bodies)
+
+- A living Human touching it equips `weapon` and the pickup frees itself
+  (`picked_up(by, weapon)`). Placeholder look: a spinning grey blade built
+  in code and a name label.
 
 ## Input actions
 
@@ -515,9 +601,12 @@ Set in `project.godot` by `tools/configure_project.gd`:
 - `pause`: Esc, gamepad Start.
 - `move_forward/back/left/right`: WASD, left stick.
 - `aim_up/down/left/right`: right stick (the mouse aims without an action).
+- `attack`: left mouse button, right trigger. Tap = light, hold = heavy.
 - `camera_rotate_left/right`: Q/E, D-pad left/right.
 - `zoom_in/out`: mouse wheel, D-pad up/down.
 - Built-in `ui_*` actions drive menu navigation.
+
+Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
 
 ## Tests
 
@@ -531,7 +620,11 @@ Set in `project.godot` by `tools/configure_project.gd`:
   sprite and controllers; `tests/unit/entities/` covers the camera rig and
   the Human as an NPC and as the player; `tests/unit/tools/`.
 - `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
-  facing, death screen.
+  facing, aim, picking up the sword, hitting the training dummy and its
+  revival, death screen.
+- `tests/unit/components/` also has the hitbox (arc, reach, layers, own
+  hurtbox) and melee attack (tap/hold, locking, stamina, exhaustion,
+  cancel); `tests/unit/world/` the weapon pickup.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.
 - Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in
@@ -539,11 +632,11 @@ Set in `project.godot` by `tools/configure_project.gd`:
 
 ## Next components (planned order)
 
-0. HUD (health and stamina circles), sword equip swapping the sprite set to
-   `sword_*` layers, and an AI controller so a generic human enemy can use
-   the Human scene.
-1. HitboxComponent: finds hurtboxes in a weapon's `hit_radius` during a
-   swing (one swing can hit several).
+0. HUD (health and stamina circles) and an AI controller so a generic
+   human enemy can use the Human scene.
+1. Hit feel: knockback and stun reactions (the hurtbox already emits them),
+   screen shake and a hit pause on heavy impacts; walk_attack art while
+   moving.
 2. Block and parry: shield full block with stamina drain, weapon/fist parry
    windows, parry stun.
 3. Dodge (sidestep) with weight-based distance.

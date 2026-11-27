@@ -136,3 +136,91 @@ func test_locked_facing_ignores_aim() -> void:
 	_step(human, 2)
 	assert_int(human.facing.facing).is_equal(FacingComponent.Direction.SOUTH)
 	human.free()
+
+
+const SWORD := preload("res://items/weapons/generic_sword.tres")
+
+
+func _brain(human: Human) -> HumanController:
+	var brain := HumanController.new()
+	human.add_child(brain)
+	human.controller = brain
+	return brain
+
+
+func test_starts_unarmed_with_unarmed_frames() -> void:
+	var human := _spawn(HUMAN)
+	assert_str(String(human.sprite_set)).is_equal("unarmed")
+	assert_object(human.get_node("DirectionalSprite/Swing").sprite_frames).is_null()
+	human.free()
+
+
+func test_equipping_sword_swaps_sprite_set() -> void:
+	var human := _spawn(HUMAN)
+	human.weapon.equip(SWORD)
+	assert_str(String(human.sprite_set)).is_equal("sword")
+	assert_object(human.get_node("DirectionalSprite/Swing").sprite_frames).is_not_null()
+	assert_object(human.get_node("DirectionalSprite/SwordFront").sprite_frames).is_not_null()
+	human.weapon.unequip()
+	assert_str(String(human.sprite_set)).is_equal("unarmed")
+	human.free()
+
+
+func test_sword_attack_plays_attack_animation_and_locks_facing() -> void:
+	var human := _spawn(HUMAN)
+	human.weapon.equip(SWORD)
+	var brain := _brain(human)
+	brain.attack_override = true
+	_step(human, 1)
+	brain.attack_override = false
+	_step(human, 2)
+	assert_bool(human.attack.is_attacking()).is_true()
+	assert_str(String(human.sprite.state)).is_equal("attack")
+	assert_bool(human.facing.locked).is_true()
+	human.free()
+
+
+func test_unarmed_attack_keeps_idle_animation() -> void:
+	var human := _spawn(HUMAN)
+	var brain := _brain(human)
+	brain.attack_override = true
+	_step(human, 1)
+	brain.attack_override = false
+	_step(human, 2)
+	assert_bool(human.attack.is_attacking()).is_true()
+	assert_str(String(human.sprite.state)).is_equal("idle")
+	human.free()
+
+
+func test_sword_hits_human_in_front() -> void:
+	var attacker := _spawn(HUMAN)
+	attacker.weapon.equip(SWORD)
+	attacker.weapon.known_skills = [&"swords"]
+	var target := _spawn(HUMAN)
+	target.global_position = Vector3(0, 0, -1)
+	target.health.injury_ratio = 0.0
+	var brain := _brain(attacker)
+	brain.aim_override = Vector3.FORWARD
+	await get_tree().physics_frame
+	brain.attack_override = true
+	_step(attacker, 1)
+	brain.attack_override = false
+	_step(attacker, 20)
+	assert_float(target.health.current_health).is_less(target.health.max_health)
+	assert_float(attacker.health.current_health).is_equal(attacker.health.max_health)
+	assert_str(String(target.sprite.state)).is_equal("idle")
+	target._physics_process(1.0 / 60.0)
+	assert_str(String(target.sprite.state)).is_equal("hurt")
+	attacker.free()
+	target.free()
+
+
+func test_death_plays_death_and_revive_restores() -> void:
+	var human := _spawn(HUMAN)
+	human.health.take_damage(10000.0)
+	assert_str(String(human.sprite.state)).is_equal("death")
+	human.revive()
+	assert_bool(human.health.is_dead()).is_false()
+	assert_float(human.health.current_health).is_equal(human.health.max_health)
+	assert_str(String(human.sprite.state)).is_equal("idle")
+	human.free()

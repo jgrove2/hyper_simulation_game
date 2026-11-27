@@ -29,6 +29,11 @@ func _fists() -> WeaponData:
 	w.light_stamina_cost = 6.0
 	w.heavy_stamina_cost = 15.0
 	w.hit_radius = 0.9
+	w.hit_arc_degrees = 90.0
+	w.light_strike_time = 0.1
+	w.light_recovery = 0.3
+	w.heavy_windup = 0.45
+	w.heavy_recovery = 0.4
 	w.parry_mode = WeaponData.ParryMode.PERFECT_ONLY
 	w.perfect_parry_window = 0.08
 	return w
@@ -44,6 +49,7 @@ func _sword() -> WeaponData:
 	w.light_stamina_cost = 12.0
 	w.heavy_stamina_cost = 28.0
 	w.hit_radius = 1.4
+	w.sprite_set = &"sword"
 	w.required_skill = &"swords"
 	w.abilities = [_bleed_ability(2.0, 8.0)]
 	return w
@@ -60,6 +66,11 @@ func _dagger() -> WeaponData:
 	w.heavy_stamina_cost = 18.0
 	w.heavy_windup = 0.4
 	w.hit_radius = 1.0
+	w.hit_arc_degrees = 90.0
+	w.light_strike_time = 0.1
+	w.light_recovery = 0.3
+	w.heavy_recovery = 0.4
+	w.sprite_set = &"sword"  # placeholder until dagger art exists
 	w.required_skill = &"daggers"
 	w.parry_window = 0.18
 	w.perfect_parry_window = 0.07
@@ -80,6 +91,11 @@ func _spear() -> WeaponData:
 	w.heavy_stamina_cost = 30.0
 	w.heavy_windup = 0.75
 	w.hit_radius = 2.0
+	w.hit_arc_degrees = 60.0
+	w.light_strike_time = 0.18
+	w.light_recovery = 0.5
+	w.heavy_recovery = 0.6
+	w.sprite_set = &"sword"  # placeholder until spear art exists
 	w.required_skill = &"spears"
 	w.parry_window = 0.2
 	return w

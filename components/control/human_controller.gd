@@ -11,6 +11,8 @@ extends Node
 var move_override: Variant = null
 ## Set to a Vector3 to force the aim (tests, cutscenes). Null = normal aim.
 var aim_override: Variant = null
+## Set to a bool to force the attack button (tests, scripts). Null = normal.
+var attack_override: Variant = null
 
 
 ## Desired movement: x = right, y = down the screen, length 0..1.
@@ -30,6 +32,14 @@ func get_aim() -> Variant:
 	return _read_aim()
 
 
+## Whether the attack button is down. Tap = light, hold = heavy; the
+## MeleeAttackComponent works out which.
+func is_attack_held() -> bool:
+	if attack_override != null:
+		return attack_override
+	return _read_attack_held()
+
+
 func get_view_yaw() -> float:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return camera.global_rotation.y if camera != null else 0.0
@@ -42,3 +52,7 @@ func _read_move_input() -> Vector2:
 
 func _read_aim() -> Variant:
 	return null
+
+
+func _read_attack_held() -> bool:
+	return false

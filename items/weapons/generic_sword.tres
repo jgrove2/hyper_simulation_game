@@ -22,6 +22,7 @@ hit_radius = 1.4
 light_stamina_cost = 12.0
 heavy_stamina_cost = 28.0
 required_skill = &"swords"
+sprite_set = &"sword"
 id = &"generic_sword"
 display_name = "Sword"
 description = "A plain arming sword. Deep cuts bleed."

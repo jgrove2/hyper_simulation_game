@@ -24,6 +24,8 @@ enum ParryMode {
 @export var heavy_knockback: float = 3.0
 ## Radius (meters) the swing deals damage in. Can hit several enemies.
 @export var hit_radius: float = 1.2
+## Width of the swing in front of the wielder, in degrees.
+@export_range(10.0, 360.0) var hit_arc_degrees: float = 120.0
 
 @export_group("Stamina")
 @export var light_stamina_cost: float = 10.0
@@ -34,8 +36,20 @@ enum ParryMode {
 @export var required_skill: StringName = &""
 
 @export_group("Timing")
-## Seconds a heavy attack winds up before it lands.
+## Seconds from a light attack starting to its strike. Short: thrown at once.
+@export var light_strike_time: float = 0.14
+## Seconds after a light strike before the next attack.
+@export var light_recovery: float = 0.4
+## Seconds a heavy attack winds up before it lands (from the moment the hold
+## turns into a heavy).
 @export var heavy_windup: float = 0.6
+## Seconds after a heavy strike before the next attack.
+@export var heavy_recovery: float = 0.5
+
+@export_group("Visuals")
+## Sprite set the wielder switches to: frames/<sprite_set>_<layer>.tres.
+## Sets without swing art (unarmed) attack without a swing animation.
+@export var sprite_set: StringName = &"unarmed"
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT

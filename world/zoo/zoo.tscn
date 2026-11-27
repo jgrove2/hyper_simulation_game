@@ -1,10 +1,14 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="PackedScene" path="res://ui/menus/pause_menu/pause_menu.tscn" id="1_pause"]
 [ext_resource type="PackedScene" path="res://ui/menus/death_screen/death_screen.tscn" id="2_death"]
 [ext_resource type="Script" path="res://world/zoo/zoo.gd" id="3_zoo"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="4_player"]
 [ext_resource type="PackedScene" path="res://entities/camera/camera_rig.tscn" id="5_rig"]
+[ext_resource type="PackedScene" path="res://entities/human/human.tscn" id="6_human"]
+[ext_resource type="Resource" path="res://world/zoo/training_dummy_data.tres" id="7_dummy_data"]
+[ext_resource type="PackedScene" path="res://world/pickups/weapon_pickup.tscn" id="8_pickup"]
+[ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -56,6 +60,15 @@ shape = SubResource("BoxShape3D_ground")
 [node name="PlayerSpawn" type="Marker3D" parent="."]
 unique_name_in_owner = true
 
+[node name="SwordPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+weapon = ExtResource("9_sword")
+
+[node name="TrainingDummy" parent="." instance=ExtResource("6_human")]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+data = ExtResource("7_dummy_data")
+
 [node name="Props" type="Node3D" parent="."]
 
 [node name="Crate1" type="StaticBody3D" parent="Props"]
@@ -103,9 +116,9 @@ shape = SubResource("BoxShape3D_crate")
 [node name="PlaceholderLabel" type="Label" parent="Hud"]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 816.0
-offset_bottom = 42.0
-text = "Game Zoo (placeholder). WASD / left stick to move, mouse / right stick to aim, Q/E to rotate, wheel to zoom, Esc to pause."
+offset_right = 1200.0
+offset_bottom = 68.0
+text = "Game Zoo. WASD / left stick: move. Mouse / right stick: aim. Left click / RT: attack (hold for heavy).\nQ/E: rotate camera. Wheel: zoom. Esc: pause. A sword lies just north of the spawn; the training dummy is behind it."
 
 [node name="PauseMenu" parent="." instance=ExtResource("1_pause")]
 

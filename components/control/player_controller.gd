@@ -49,6 +49,10 @@ func _read_move_input() -> Vector2:
 	return Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 
 
+func _read_attack_held() -> bool:
+	return Input.is_action_pressed(&"attack")
+
+
 func _read_aim() -> Variant:
 	var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	if stick.length() >= stick_deadzone:

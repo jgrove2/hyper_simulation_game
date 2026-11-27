@@ -55,6 +55,36 @@ func test_aim_turns_player_and_ring_while_walking() -> void:
 	assert_bool(zoo.player.movement.is_moving).is_true()
 
 
+func test_player_starts_with_fists_and_picks_up_sword() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := runner.scene() as Zoo
+	assert_object(zoo.player.weapon.weapon).is_null()
+	zoo.player.controller.move_override = Vector2.UP
+	await runner.simulate_frames(60, 20)
+	assert_str(String(zoo.player.weapon.get_active_weapon().id)).is_equal("generic_sword")
+	assert_str(String(zoo.player.sprite_set)).is_equal("sword")
+
+
+func test_player_sword_hits_training_dummy_which_revives() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := runner.scene() as Zoo
+	zoo.dummy_respawn_delay = 0.1
+	var dummy := zoo.training_dummy
+	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
+	zoo.player.global_position = dummy.global_position + Vector3(0, 0, 1)
+	var brain := zoo.player.controller
+	brain.aim_override = Vector3.FORWARD
+	brain.attack_override = true
+	await runner.simulate_frames(2)
+	brain.attack_override = false
+	await runner.simulate_frames(20, 20)
+	assert_float(dummy.health.current_health).is_less(dummy.health.max_health)
+	dummy.health.take_damage(10000.0)
+	assert_bool(dummy.health.is_dead()).is_true()
+	await runner.simulate_frames(20, 20)
+	assert_bool(dummy.health.is_dead()).is_false()
+
+
 func test_player_death_shows_death_screen() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Zoo
