@@ -296,13 +296,16 @@ Nothing else is player-specific.
 - Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Swing,
   Red (blood on hurt and death).
 - Shadows: `shadow_mode` (set from `HumanData.shadow_mode`). `CAST`
-  (default): every layer but Shadow casts a real shadow cut out of its
-  opaque pixels and the drawn blob is hidden. `BLOB`: only the drawn blob
-  under the feet. `BOTH`. Casting layers use
-  `ALPHA_CUT_OPAQUE_PREPASS`: opaque pixels go through the depth pre-pass so
-  they cast, and stacked layers on one plane still draw in
-  `render_priority` order. A plain discard cut makes the layers z-fight
-  (the face disappears). In the shadow pass the Y-billboard turns to face
+  (default): real shadows cut out of the sprite's opaque pixels, drawn blob
+  hidden. `BLOB`: only the drawn blob under the feet. `BOTH`.
+- How casting works: visible layers are always plain transparent sprites
+  (drawn back to front by `render_priority`) and never cast. Each layer has
+  a hidden child twin, `ShadowCaster`, with the same frames, a discard alpha
+  cut and `SHADOWS_ONLY`, synced to the layer's animation and frame on every
+  refresh. The twin never draws in the colour pass, so it cannot hide or
+  z-fight the layers. (Casting from the visible layers with the opaque
+  pre-pass cut made coplanar layers hide each other: the sword in the hand
+  facing right vanished.) In the shadow pass the Y-billboard turns to face
   the sun, so shadows never go edge-on. Needs a light with shadows on.
 - `flash(color, duration)` tints every layer (hit feedback for art without
   a hurt animation); `stop_flash()`, `is_flashing()`.
@@ -333,6 +336,9 @@ Nothing else is player-specific.
   mouse wheel (D-pad up/down) zooms 6 to 14 m with easing.
 - `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
   the press, not halfway through the ease.
+- The ease runs on `current_yaw`, an unwrapped float, never on a value read
+  back from `rotation.y`: the transform wraps that into -180..180, so easing
+  from 270 to 360 used to sweep the long way round through 0.
 
 ### Zoo spawn
 
@@ -350,11 +356,16 @@ Nothing else is player-specific.
 
 - `sheets/<set>_<anim>_<layer>.png`: 64×64 frames, rows down, left, right,
   up. Sets `unarmed`, `sword`. Animations idle (12 frames), walk (6), run
-  (8), hurt (5), death (7), and for the sword set attack, walk_attack,
+  (8), hurt (5), death (7); idle facing up has only 4, and for the sword set attack, walk_attack,
   run_attack (8). Layers shadow, sword_back, body, sword_front, head, swing,
   red (hit flash).
 - `frames/<set>_<layer>.tres`: SpriteFrames built by
-  `tools/build_character_frames.gd` (rerun after changing sheets).
+  `tools/build_character_frames.gd` (rerun after changing sheets). Rows can
+  be shorter than their sheet (idle facing up has 4 drawn frames of 12), so
+  the builder keeps, per row, only the columns that are drawn in at least
+  one layer of that set and animation. Every layer of a set keeps the same
+  frame counts, and no frame is blank. Blank frames used to make the
+  character vanish when it faced away from the camera.
 - `previews/`: the pack's composited sheets, ignored by Godot
   (`.gdignore`), for reference only.
 - Imports keep pixels crisp: lossless, no 3D VRAM compression.

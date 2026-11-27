@@ -26,6 +26,9 @@ const LOOPING: Array[String] = ["idle", "walk", "run"]
 
 func _init() -> void:
 	var by_target := {}
+	# First pass: load sheets and group the layers of each set + animation.
+	var groups := {}
+	var sheets := []
 	for file in DirAccess.get_files_at(ROOT + "sheets"):
 		if not file.ends_with(".png"):
 			continue
@@ -33,11 +36,24 @@ func _init() -> void:
 		if parsed.is_empty():
 			push_warning("Skipping unrecognised sheet " + file)
 			continue
+		var sheet: Texture2D = load(ROOT + "sheets/" + file)
+		var group: String = "%s_%s" % [parsed.set, parsed.anim]
+		if not groups.has(group):
+			groups[group] = []
+		groups[group].append(sheet.get_image())
+		sheets.append([parsed, sheet, group])
+	# Columns used per row, shared by every layer of the group so layers keep
+	# the same frame count.
+	var used := {}
+	for group in groups:
+		used[group] = used_columns(groups[group])
+	for entry in sheets:
+		var parsed: Dictionary = entry[0]
 		var key: String = "%s_%s" % [parsed.set, parsed.layer]
 		if not by_target.has(key):
 			by_target[key] = SpriteFrames.new()
 			by_target[key].remove_animation(&"default")
-		add_sheet(by_target[key], parsed.anim, load(ROOT + "sheets/" + file))
+		add_sheet(by_target[key], parsed.anim, entry[1], used[entry[2]])
 	for key in by_target:
 		var path: String = ROOT + "frames/%s.tres" % key
 		ResourceSaver.save(by_target[key], path)
@@ -58,15 +74,41 @@ static func parse_sheet_name(base: String) -> Dictionary:
 	return {}
 
 
-static func add_sheet(frames: SpriteFrames, anim: String, sheet: Texture2D) -> void:
-	var columns := sheet.get_width() / FRAME_SIZE
+## For each row, the columns that are not blank in at least one of
+## [param images] (all layers of one set + animation). Rows can be shorter
+## than the sheet: idle facing up has 4 of 12 frames, and the blank cells
+## made the character vanish two thirds of the time.
+static func used_columns(images: Array) -> Array:
+	var rows := []
+	for row in VIEWS.size():
+		var cols: Array[int] = []
+		var width: int = images[0].get_width() / FRAME_SIZE
+		for col in width:
+			for image: Image in images:
+				if not is_blank(image, Rect2i(col * FRAME_SIZE, row * FRAME_SIZE, FRAME_SIZE, FRAME_SIZE)):
+					cols.append(col)
+					break
+		rows.append(cols)
+	return rows
+
+
+## Adds "<anim>_<view>" animations from [param sheet]. [param columns] lists
+## the columns to use per row (from [method used_columns]); empty = all.
+static func add_sheet(frames: SpriteFrames, anim: String, sheet: Texture2D, columns: Array = []) -> void:
+	var width := sheet.get_width() / FRAME_SIZE
 	for row in VIEWS.size():
 		var anim_name := StringName("%s_%s" % [anim, VIEWS[row]])
 		frames.add_animation(anim_name)
 		frames.set_animation_speed(anim_name, FPS[anim])
 		frames.set_animation_loop(anim_name, LOOPING.has(anim))
-		for col in columns:
+		var row_cols: Array = columns[row] if row < columns.size() else range(width)
+		for col in row_cols:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = sheet
 			atlas.region = Rect2(col * FRAME_SIZE, row * FRAME_SIZE, FRAME_SIZE, FRAME_SIZE)
 			frames.add_frame(anim_name, atlas)
+
+
+## True when every pixel of [param rect] is fully transparent.
+static func is_blank(image: Image, rect: Rect2i) -> bool:
+	return image.get_region(rect).is_invisible()

@@ -56,3 +56,27 @@ func test_follows_target_with_lag() -> void:
 	var x := _rig.global_position.x
 	assert_float(x).is_greater(3.0)
 	assert_float(x).is_less(10.0)
+
+
+func test_eased_rotation_takes_the_short_way_past_180() -> void:
+	# Three quick left turns put the target at 270 degrees, which the
+	# transform reports as -90. The fourth turn must ease from 270 to 360,
+	# never sweeping back through 0.
+	_rig.rotate_step(1)
+	_rig.rotate_step(1)
+	_rig.rotate_step(1)
+	_rig.rotate_duration = 0.2
+	_rig.rotate_step(1)
+	for i in 12:
+		await get_tree().process_frame
+		assert_float(_rig.current_yaw).is_between(3.0 * PI / 2.0 - 0.001, 2.0 * PI + 0.001)
+	await get_tree().create_timer(0.3).timeout
+	assert_float(_rig.current_yaw).is_equal_approx(2.0 * PI, 0.001)
+
+
+func test_eased_rotation_right_from_zero_goes_to_minus_90() -> void:
+	_rig.rotate_duration = 0.2
+	_rig.rotate_step(-1)
+	for i in 6:
+		await get_tree().process_frame
+		assert_float(_rig.current_yaw).is_between(-PI / 2.0 - 0.001, 0.001)

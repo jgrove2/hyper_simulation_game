@@ -26,6 +26,10 @@ signal rotated(yaw_steps: int)
 ## Rotation target in 90-degree steps (any integer; 1 = +90 degrees).
 var yaw_steps: int = 0
 var target_zoom: float = 10.0
+## Unwrapped yaw the rig is showing right now. Kept separately because
+## reading rotation.y back from the transform wraps it into -PI..PI, which
+## made a tween from the wrapped value spin the long way round.
+var current_yaw: float = 0.0
 
 var _yaw_tween: Tween
 
@@ -77,12 +81,17 @@ func rotate_step(direction: int) -> void:
 	if _yaw_tween != null:
 		_yaw_tween.kill()
 	if rotate_duration <= 0.0 or not is_inside_tree():
-		rotation.y = get_target_yaw()
+		_set_yaw(get_target_yaw())
 	else:
 		_yaw_tween = create_tween()
-		_yaw_tween.tween_property(self, "rotation:y", get_target_yaw(), rotate_duration) \
+		_yaw_tween.tween_method(_set_yaw, current_yaw, get_target_yaw(), rotate_duration) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	rotated.emit(yaw_steps)
+
+
+func _set_yaw(yaw: float) -> void:
+	current_yaw = yaw
+	rotation.y = yaw
 
 
 func zoom_by(amount: float) -> void:

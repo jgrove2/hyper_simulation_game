@@ -127,27 +127,47 @@ func _with_shadow_layer() -> AnimatedSprite3D:
 	return shadow
 
 
-func test_cast_mode_casts_cutout_and_hides_blob() -> void:
+func test_cast_mode_uses_shadow_only_twins_and_hides_blob() -> void:
 	var shadow := _with_shadow_layer()
 	_sprite.shadow_mode = DirectionalSprite.ShadowMode.CAST
 	var body := _sprite.get_layers()[0]
-	assert_int(body.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-	assert_int(body.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS)
+	# The visible layer stays a plain transparent sprite that casts nothing.
+	assert_int(body.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_int(body.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_DISABLED)
+	var caster := _sprite.get_caster(body)
+	assert_object(caster).is_not_null()
+	assert_int(caster.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	assert_int(caster.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_DISCARD)
 	assert_bool(shadow.visible).is_false()
-	assert_int(shadow.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_object(_sprite.get_caster(shadow)).is_null()
+	# Twins are not layers.
+	assert_int(_sprite.get_layers().size()).is_equal(3)
+
+
+func test_caster_follows_layer_frame() -> void:
+	_sprite.shadow_mode = DirectionalSprite.ShadowMode.CAST
+	_sprite.set_state(&"walk")
+	_sprite.refresh()
+	var body := _sprite.get_layers()[0]
+	body.set_frame_and_progress(3, 0.0)
+	_sprite.camera_yaw_override = PI / 2.0
+	_sprite.refresh()
+	var caster := _sprite.get_caster(body)
+	assert_str(String(caster.animation)).is_equal(String(body.animation))
+	assert_int(caster.frame).is_equal(body.frame)
+	assert_object(caster.sprite_frames).is_same(body.sprite_frames)
 
 
 func test_blob_mode_shows_blob_and_casts_nothing() -> void:
 	var shadow := _with_shadow_layer()
 	_sprite.shadow_mode = DirectionalSprite.ShadowMode.BLOB
 	var body := _sprite.get_layers()[0]
-	assert_int(body.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	assert_int(body.alpha_cut).is_equal(SpriteBase3D.ALPHA_CUT_DISABLED)
+	assert_object(_sprite.get_caster(body)).is_null()
 	assert_bool(shadow.visible).is_true()
 
 
 func test_both_mode() -> void:
 	var shadow := _with_shadow_layer()
 	_sprite.shadow_mode = DirectionalSprite.ShadowMode.BOTH
-	assert_int(_sprite.get_layers()[0].cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_object(_sprite.get_caster(_sprite.get_layers()[0])).is_not_null()
 	assert_bool(shadow.visible).is_true()

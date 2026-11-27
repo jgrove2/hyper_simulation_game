@@ -31,6 +31,8 @@ enum ShadowMode {
 			apply_shadow_mode()
 ## Name of the layer holding the drawn blob shadow.
 @export var shadow_layer_name: StringName = &"Shadow"
+
+const CASTER_NAME := "ShadowCaster"
 @export_range(0.0, 1.0) var foreshortening_compensation: float = 1.0
 ## Overrides the camera yaw; otherwise the viewport's active camera is used.
 var camera_yaw_override: Variant = null
@@ -49,19 +51,56 @@ func _ready() -> void:
 	apply_shadow_mode()
 
 
-## Casting layers use the opaque pre-pass alpha cut: fully opaque pixels go
-## through the depth pre-pass, so the sprite casts a cutout shadow, while
-## stacked layers on the same plane still draw in render_priority order (a
-## plain discard cut makes them z-fight).
+## Visible layers are always plain transparent sprites, drawn back to front
+## by render_priority, and never cast. Shadows come from a hidden twin under
+## each layer (CASTER_NAME): same frames, discard alpha cut, shadows only.
+## The twin never draws in the colour pass, so it can't hide or z-fight the
+## visible layers. (An earlier version cast from the visible layers with the
+## opaque pre-pass cut: coplanar layers then hid each other, e.g. the sword
+## in the hand facing right.)
 func apply_shadow_mode() -> void:
 	var cast := shadow_mode != ShadowMode.BLOB
 	for layer in get_layers():
-		if is_shadow_layer(layer):
-			layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			continue
-		layer.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS if cast else SpriteBase3D.ALPHA_CUT_DISABLED
-		layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		layer.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var caster := get_caster(layer)
+		if cast and not is_shadow_layer(layer):
+			if caster == null:
+				caster = _make_caster(layer)
+		elif caster != null:
+			caster.free()
 	refresh()
+
+
+## The shadow-only twin of [param layer], or null.
+func get_caster(layer: AnimatedSprite3D) -> AnimatedSprite3D:
+	return layer.get_node_or_null(NodePath(CASTER_NAME)) as AnimatedSprite3D
+
+
+func _make_caster(layer: AnimatedSprite3D) -> AnimatedSprite3D:
+	var caster := AnimatedSprite3D.new()
+	caster.name = CASTER_NAME
+	caster.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	layer.add_child(caster)
+	_sync_caster(layer, caster)
+	return caster
+
+
+## Copies the layer's look and current frame onto its caster. The caster is
+## a child of the layer, so it inherits position, scale and visibility.
+func _sync_caster(layer: AnimatedSprite3D, caster: AnimatedSprite3D) -> void:
+	caster.billboard = layer.billboard
+	caster.texture_filter = layer.texture_filter
+	caster.pixel_size = layer.pixel_size
+	caster.offset = layer.offset
+	if caster.sprite_frames != layer.sprite_frames:
+		caster.sprite_frames = layer.sprite_frames
+	if layer.sprite_frames == null or not layer.sprite_frames.has_animation(layer.animation):
+		return
+	if caster.animation != layer.animation:
+		caster.animation = layer.animation
+	caster.frame = layer.frame
 
 
 func is_shadow_layer(layer: AnimatedSprite3D) -> bool:
@@ -176,3 +215,6 @@ func refresh() -> void:
 			layer.set_frame_and_progress(frame % layer.sprite_frames.get_frame_count(animation), progress)
 		elif not layer.is_playing() and layer.sprite_frames.get_animation_loop(animation):
 			layer.play(animation)
+		var caster := get_caster(layer)
+		if caster != null:
+			_sync_caster(layer, caster)
