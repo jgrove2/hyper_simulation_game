@@ -28,6 +28,9 @@ extends Resource
 ## CAST = real cutout shadows from the sprite (needs a light with shadows),
 ## BLOB = the drawn shadow under the feet, BOTH = both.
 @export var shadow_mode: DirectionalSprite.ShadowMode = DirectionalSprite.ShadowMode.CAST
+## Playback speed of the idle animation (1 = the sheet's frame rate; humans
+## are drawn at 8 fps, the warthog at 6). Lower = a slower, calmer idle.
+@export_range(0.1, 2.0, 0.05) var idle_animation_speed: float = 0.5
 ## Seconds the hurt reaction lasts after a hit: the hurt animation if the art
 ## has one, otherwise a red flash.
 @export var hurt_duration: float = 0.25

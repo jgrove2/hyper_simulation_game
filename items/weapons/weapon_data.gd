@@ -50,6 +50,8 @@ enum ParryMode {
 ## Sprite set the wielder switches to: frames/<sprite_set>_<layer>.tres.
 ## Sets without swing art (unarmed) attack without a swing animation.
 @export var sprite_set: StringName = &"unarmed"
+## Ground swoosh drawn over the hit area. Null = no swoosh (fists).
+@export var slash_effect: SlashEffectData
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT

@@ -1,10 +1,17 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_8naj1"]
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_hn4pf"]
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_hn4pf"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_44jcb"]
+[ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="3_31ihu"]
+
+[sub_resource type="Resource" id="Resource_63iww"]
+script = ExtResource("3_31ihu")
+color = Color(0.96, 0.84, 0.58, 0.85)
+band_width = 0.5
+heavy_color = Color(1, 0.78, 0.4, 0.95)
 
 [resource]
-script = ExtResource("2_hn4pf")
+script = ExtResource("2_44jcb")
 base_damage = 12.0
 damage_type = 1
 armor_penetration = 6.0
@@ -18,6 +25,7 @@ light_recovery = 0.5
 heavy_windup = 0.75
 heavy_recovery = 0.6
 sprite_set = &"sword"
+slash_effect = SubResource("Resource_63iww")
 parry_window = 0.2
 id = &"generic_spear"
 display_name = "Spear"

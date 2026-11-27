@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://entities/human/human.gd" id="1_human"]
 [ext_resource type="Resource" path="res://entities/human/generic_human.tres" id="16_data"]
@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://components/visuals/facing_indicator.gd" id="15_indicator"]
 [ext_resource type="Script" path="res://components/hitbox/hitbox_component.gd" id="17_hitbox"]
 [ext_resource type="Script" path="res://components/attack/melee_attack_component.gd" id="18_attack"]
+[ext_resource type="Script" path="res://components/visuals/slash_effect_component.gd" id="19_slash"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.25
@@ -111,15 +112,8 @@ texture_filter = 0
 sprite_frames = ExtResource("14_head")
 animation = &"idle_down"
 
-[node name="Swing" type="AnimatedSprite3D" parent="DirectionalSprite"]
-render_priority = 5
-offset = Vector2(0, 12)
-pixel_size = 0.06
-billboard = 2
-texture_filter = 0
-
 [node name="Red" type="AnimatedSprite3D" parent="DirectionalSprite"]
-render_priority = 6
+render_priority = 5
 offset = Vector2(0, 12)
 pixel_size = 0.06
 billboard = 2
@@ -140,3 +134,9 @@ weapon = NodePath("../WeaponComponent")
 hitbox = NodePath("../HitboxComponent")
 facing = NodePath("../FacingComponent")
 stamina = NodePath("../StaminaComponent")
+
+[node name="SlashEffectComponent" type="Node3D" parent="." node_paths=PackedStringArray("attack", "weapon", "facing")]
+script = ExtResource("19_slash")
+attack = NodePath("../MeleeAttackComponent")
+weapon = NodePath("../WeaponComponent")
+facing = NodePath("../FacingComponent")

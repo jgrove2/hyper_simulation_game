@@ -163,7 +163,7 @@ func _brain(human: Human) -> EntityController:
 func test_starts_unarmed_with_unarmed_frames() -> void:
 	var human := _spawn(HUMAN)
 	assert_str(String(human.sprite_set)).is_equal("unarmed")
-	assert_object(human.get_node("DirectionalSprite/Swing").sprite_frames).is_null()
+	assert_object(human.get_node("DirectionalSprite/SwordFront").sprite_frames).is_null()
 	human.free()
 
 
@@ -171,7 +171,6 @@ func test_equipping_sword_swaps_sprite_set() -> void:
 	var human := _spawn(HUMAN)
 	human.weapon.equip(SWORD)
 	assert_str(String(human.sprite_set)).is_equal("sword")
-	assert_object(human.get_node("DirectionalSprite/Swing").sprite_frames).is_not_null()
 	assert_object(human.get_node("DirectionalSprite/SwordFront").sprite_frames).is_not_null()
 	human.weapon.unequip()
 	assert_str(String(human.sprite_set)).is_equal("unarmed")
@@ -235,4 +234,29 @@ func test_death_plays_death_and_revive_restores() -> void:
 	assert_bool(human.health.is_dead()).is_false()
 	assert_float(human.health.current_health).is_equal(human.health.max_health)
 	assert_str(String(human.sprite.state)).is_equal("idle")
+	human.free()
+
+
+func test_npc_sword_swing_draws_ground_slash() -> void:
+	var human := _spawn(HUMAN)
+	human.weapon.equip(SWORD)
+	var brain := _brain(human)
+	brain.aim_override = Vector3.LEFT
+	brain.attack_override = true
+	_step(human, 1)
+	brain.attack_override = false
+	_step(human, 1)
+	var slash := human.get_node("SlashEffectComponent") as SlashEffectComponent
+	assert_bool(slash.active).is_true()
+	assert_float(slash.rotation.y).is_equal_approx(FacingComponent.yaw_of(Vector3.LEFT), 0.001)
+	assert_bool(human.has_node("DirectionalSprite/Swing")).is_false()
+	human.free()
+
+
+func test_idle_plays_slower_from_data() -> void:
+	var human := _spawn(HUMAN)
+	_step(human, 1)
+	assert_str(String(human.sprite.state)).is_equal("idle")
+	assert_float(human.data.idle_animation_speed).is_less(1.0)
+	assert_float(human.sprite.speed).is_equal_approx(human.data.idle_animation_speed, 0.001)
 	human.free()

@@ -4,7 +4,9 @@ extends SceneTree
 ## Input: assets/characters/generic_human/sheets/<set>_<anim>_<layer>.png
 ##   set   = unarmed | sword
 ##   anim  = idle, walk, run, hurt, death, attack, walk_attack, run_attack
-##   layer = shadow, sword_back, body, sword_front, head, swing, red
+##   layer = shadow, sword_back, body, sword_front, head, red
+## Sheets for retired layers (IGNORED_LAYERS: the old in-sprite swing
+## swoosh, now drawn on the ground by SlashEffectComponent) are skipped.
 ## Each sheet: 64x64 frames, rows down, left, right, up; columns = frames.
 ## Output: frames/<set>_<layer>.tres, one SpriteFrames per layer holding every
 ## animation that layer has, named "<anim>_<view>" (e.g. walk_left).
@@ -15,7 +17,8 @@ const ROOT := "res://assets/characters/generic_human/"
 const FRAME_SIZE := 64
 const VIEWS: Array[String] = ["down", "left", "right", "up"]
 const SETS: Array[String] = ["unarmed", "sword"]
-const LAYERS: Array[String] = ["shadow", "sword_back", "sword_front", "body", "head", "swing", "red"]
+const LAYERS: Array[String] = ["shadow", "sword_back", "sword_front", "body", "head", "red"]
+const IGNORED_LAYERS: Array[String] = ["swing"]
 ## Frames per second per animation; looping ones are listed in LOOPING.
 const FPS := {
 	"idle": 8.0, "walk": 10.0, "run": 12.0, "hurt": 12.0, "death": 10.0,
@@ -31,6 +34,8 @@ func _init() -> void:
 	var sheets := []
 	for file in DirAccess.get_files_at(ROOT + "sheets"):
 		if not file.ends_with(".png"):
+			continue
+		if IGNORED_LAYERS.any(func(layer: String) -> bool: return file.get_basename().ends_with("_" + layer)):
 			continue
 		var parsed := parse_sheet_name(file.get_basename())
 		if parsed.is_empty():

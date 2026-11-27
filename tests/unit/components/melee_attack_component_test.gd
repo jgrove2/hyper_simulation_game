@@ -128,3 +128,16 @@ func test_cancel_unlocks_without_striking() -> void:
 	_run(false, 1.0)
 	assert_array(_struck).is_empty()
 	assert_int(_finished).is_equal(1)
+
+
+func test_strike_in_reports_time_to_the_strike() -> void:
+	var times := []
+	_attack.strike_in.connect(func(s: float) -> void: times.append(s))
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	assert_array(times).has_size(1)
+	assert_float(times[0]).is_equal_approx(SWORD.light_strike_time, 0.001)
+	_run(false, 2.0)
+	_run(true, _attack.hold_threshold + 3 * STEP)
+	assert_array(times).has_size(2)
+	assert_float(times[1]).is_equal_approx(SWORD.heavy_windup, 0.001)

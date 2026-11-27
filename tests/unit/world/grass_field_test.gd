@@ -120,3 +120,15 @@ func test_material_uses_grass_shader_and_pixel_grid() -> void:
 	assert_object(material).is_not_null()
 	assert_float(material.get_shader_parameter(&"pixels_per_metre")).is_equal_approx(1.0 / _grass.pixel_size, 0.001)
 	assert_int(_grass.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+func test_stamp_trample_sector_only_in_front_within_radius() -> void:
+	_grass.stamp_trample_sector(Vector3.ZERO, Vector3.FORWARD, 1.5, 90.0)
+	assert_float(_grass.get_trample_at(Vector3(0, 0, -1.2))).is_greater(0.5)
+	assert_float(_grass.get_trample_at(Vector3(0, 0, 1.2))).is_equal(0.0)
+	assert_float(_grass.get_trample_at(Vector3(1.2, 0, 0.0))).is_equal(0.0)
+	assert_float(_grass.get_trample_at(Vector3(0, 0, -3.0))).is_equal(0.0)
+
+
+func test_grass_field_joins_its_group() -> void:
+	assert_bool(_grass.is_in_group(&"grass_field")).is_true()

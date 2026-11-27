@@ -115,14 +115,16 @@ flowchart TB
         Glue["human.gd (per physics step)"]
         Move["MovementComponent<br/>camera-relative"]
         Face["FacingComponent<br/>N/W/S/E + aim vector"]
-        Sprite["DirectionalSprite<br/>Shadow / SwordBack / Body /<br/>SwordFront / Head / Swing / Red"]
+        Sprite["DirectionalSprite<br/>Shadow / SwordBack / Body /<br/>SwordFront / Head / Red"]
         Ring["FacingIndicator<br/>ring + nub (data toggles)"]
         Atk["MeleeAttackComponent + HitboxComponent"]
+        Slash["SlashEffectComponent<br/>ground swoosh + heavy telegraph"]
         Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists default)"]
         Glue -- "move(input, view yaw)" --> Move
         Glue -- "face_towards(aim or walk dir)" --> Face
         Glue -- "update(attack held)" --> Atk
         Atk -- "locks while swinging" --> Face
+        Atk -- "attack_started / strike_in /<br/>struck / attack_finished" --> Slash
         Glue -- "set_state(attack/hurt/walk/idle/death)" --> Sprite
         Core -- "weapon_changed → sprite set" --> Glue
         Move -- "exhausted multiplier" --> Core
@@ -156,7 +158,8 @@ flowchart TB
 - Each physics step asks `controller` for move input, aim and view yaw;
   moves; faces the aim (or the walking direction); runs the
   `_update_actions(delta)` hook; picks the sprite state hurt > walk > idle,
-  falling back to idle when the art lacks a state. No controller = stands
+  falling back to idle when the art lacks a state. Idle plays at
+  `data.idle_animation_speed` (`get_idle_speed()`). No controller = stands
   still. Dead creatures stop and play `death`; `revive()` brings them back.
 - Hits: the hurt animation for `hurt_duration` if the art has one,
   otherwise a `hurt_flash_color` tint through `DirectionalSprite.flash()`.
@@ -173,7 +176,9 @@ flowchart TB
   `max_health`, `max_stamina`, `stamina_regen_per_second`, `sprite_frames`,
   `sprite_pixel_size` (0.06), `sprite_offset` ((0, 12): feet 12 px below
   the frame centre), `shadow_mode`, `hurt_duration` (0.25 s),
-  `hurt_flash_color`.
+  `hurt_flash_color`, `idle_animation_speed` (0.5: idle plays at half the
+  sheet's frame rate, so humans idle at 4 fps instead of 8 and the warthog
+  at 3 instead of 6; tune per creature in its .tres).
 
 ### Warthog
 
@@ -197,8 +202,8 @@ flowchart TB
 `entities/human/human.tscn` + `human.gd` · extends `Creature`
 
 - Adds Hitbox, Weapon (fists when nothing is equipped), MeleeAttack and
-  FacingIndicator, with layered sprites (Shadow, SwordBack, Body,
-  SwordFront, Head, Swing, Red) and a capsule (0.25 × 1.3 m).
+  FacingIndicator and SlashEffectComponent, with layered sprites (Shadow,
+  SwordBack, Body, SwordFront, Head, Red) and a capsule (0.25 × 1.3 m).
 - `_update_actions` feeds the controller's attack button to
   MeleeAttackComponent; the sprite state becomes attack > hurt > walk >
   idle. Sets without attack art (unarmed) keep walking or idling while they
@@ -293,8 +298,9 @@ Nothing else is player-specific.
   sets every layer's `speed_scale` (heavy wind-ups play slowly). One-shot
   animations (attack, hurt, death) are not looped. `has_state(state)` tells
   callers whether any layer has art for it.
-- Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Swing,
-  Red (blood on hurt and death).
+- Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Red
+  (blood on hurt and death). The old in-sprite `Swing` swoosh layer is gone;
+  swings are drawn on the ground by SlashEffectComponent.
 - Shadows: `shadow_mode` (set from `HumanData.shadow_mode`). `CAST`
   (default): real shadows cut out of the sprite's opaque pixels, drawn blob
   hidden. `BLOB`: only the drawn blob under the feet. `BOTH`.
@@ -357,8 +363,9 @@ Nothing else is player-specific.
 - `sheets/<set>_<anim>_<layer>.png`: 64×64 frames, rows down, left, right,
   up. Sets `unarmed`, `sword`. Animations idle (12 frames), walk (6), run
   (8), hurt (5), death (7); idle facing up has only 4, and for the sword set attack, walk_attack,
-  run_attack (8). Layers shadow, sword_back, body, sword_front, head, swing,
-  red (hit flash).
+  run_attack (8). Layers shadow, sword_back, body, sword_front, head, red
+  (hit flash). The pack's `swing` sheets stay in `sheets/` but the builder
+  skips them (`IGNORED_LAYERS`).
 - `frames/<set>_<layer>.tres`: SpriteFrames built by
   `tools/build_character_frames.gd` (rerun after changing sheets). Rows can
   be shorter than their sheet (idle facing up has 4 drawn frames of 12), so
@@ -416,111 +423,87 @@ Menus never change scenes themselves. They emit signals, and when their
    `HealthComponent.take_damage`, applies status effects, and emits
    `knocked_back`, `stunned` and `hit_received`.
 
-## Planned: ground slash effect (design only, not built)
+## Ground slash effect
 
-**Problem.** The swing swoosh is the `Swing` sprite layer: a billboard
-standing in the sprite's plane. Seen from 35° above it doesn't line up with
-the swing, and its lower part sinks into the ground.
+Every human swing with slash data (player or NPC) draws its swoosh flat on
+the ground, over exactly the area the hitbox tests (`hit_radius`,
+`hit_arc_degrees`), turned to the locked attack aim. It replaced the
+in-sprite `Swing` layer, which stood up in the sprite's plane and sank into
+the ground. Justin's calls: right to left only (one-handed swing), tinted
+per weapon, the old swoosh removed, an outline during heavy wind-ups, and
+swings flatten the grass.
 
-**Goal.** Every human sword attack (player or NPC, any weapon with slash
-data) draws its swoosh flat on the ground. The swoosh covers the area the
-hitbox actually tests (`hit_radius`, `hit_arc_degrees`), turned to the
-locked attack aim, so what you see is what can hit.
+```mermaid
+flowchart LR
+    Atk["MeleeAttackComponent"] -- "attack_started(kind)" --> Slash["SlashEffectComponent<br/>(Node3D at the feet)"]
+    Atk -- "strike_in(seconds)" --> Slash
+    Atk -- "struck → sweep ≥ half, telegraph off" --> Slash
+    Atk -- "attack_finished / cancel → hide" --> Slash
+    Weapon["WeaponComponent → WeaponData.slash_effect<br/>(SlashEffectData)"] --> Slash
+    Face["FacingComponent.aim_vector (locked)"] --> Slash
+    Slash -- "Sweep + Telegraph meshes<br/>slash_effect.gdshader" --> Ground(("ground"))
+    Slash -- "stamp_trample_sector on strike<br/>(grass_field group)" --> Grass["GrassField"]
+```
 
-### Pieces
+### SlashEffectData
 
-- `SlashEffectData` (`items/weapons/slash_effect_data.gd`, `Resource`),
-  referenced from `WeaponData.slash_effect`; null means no swoosh (fists,
-  bites):
-  - look: `color`, `inner_radius` (about 0.3 m, so it starts in front of
-    the body), `band_width` (thickness of the bright edge), optional
-    `texture` (pixel art strip); and
-  - timing: `sweep_lead` (seconds the sweep starts before the strike),
-    `sweep_time`, `fade_time`; and
-  - heavy overrides: `heavy_width_scale`, `heavy_color`,
-    `heavy_sweep_time`, and `heavy_telegraph`, a faint outline of the
-    hit area during the wind-up.
-- `SlashEffectComponent` (`components/visuals/slash_effect_component.gd`,
-  `Node3D` at the feet), in `human.tscn` so every Human has it. It exports
-  `attack` (MeleeAttackComponent), `weapon` and `facing`, and draws only;
-  it never decides hits.
-- `slash_effect.gdshader`: unshaded, alpha blend, no depth writes.
-- The swoosh mesh: a flat ring sector (annulus slice) in XZ, from
-  `inner_radius` to `hit_radius` over `hit_arc_degrees`, built once per
-  weapon shape and cached. It is turned to `FacingComponent.yaw_of(aim)`.
+`items/weapons/slash_effect_data.gd` · `Resource`, on `WeaponData.slash_effect`
+(null = no swoosh, e.g. fists).
 
-### Driving it from the attack
+- Look: `color` (the weapon's tint), `inner_radius` (0.3 m, starts in front
+  of the body), `band_width` (thickness in from the hit radius), `trail`
+  (tail length as a fraction of the arc).
+- Timing: `sweep_time` (0.14 s), `fade_time` (0.15 s).
+- Heavy: `heavy_width_scale` (1.6×), `heavy_color`, `heavy_sweep_time`
+  (0.2 s), `heavy_telegraph` (on), `telegraph_color`.
+- `flatten_grass` (on).
+- v0 tints: sword pale steel (warm gold on heavies), dagger red (bleed),
+  spear bronze. Set in `tools/generate_v0_weapons.gd`.
 
-- `attack_started(kind)` (exists): read the locked `aim_vector` and the
-  active weapon's radius, arc and slash data, then place and turn the
-  mesh. Heavy with a telegraph: show the faint outline for the wind-up.
-- One new signal on MeleeAttackComponent, `strike_in(seconds)`, sent when
-  the wind-up length is known (light: `light_strike_time`; heavy:
-  `heavy_windup`, slowed when exhausted). The sweep starts `sweep_lead`
-  before the strike, so the edge crosses the aim line on the strike frame.
-- `struck(kind, targets)` (exists): make sure the sweep is at least half
-  done, then fade. Later hook: a short flash where a target was hit.
-- `attack_finished` / `cancel()` (death, weapon swap): drop the effect
-  at once.
-- The shader gets one `progress` uniform (0 to 1). It draws the swept part
-  of the sector with a bright leading edge and a fading tail, from one arc
-  edge to the other. The direction is a data flag; see question 1.
+### SlashEffectComponent
 
-### Light vs heavy
+`components/visuals/slash_effect_component.gd` · `Node3D`, in `human.tscn`
+(exports `attack`, `weapon`, `facing`). Draws only; never decides hits.
 
-- Light: a thin, quick sweep (about 0.15 s) along the outer edge, then a
-  short fade.
-- Heavy: an optional telegraph outline during the wind-up (useful later for
-  reading enemy heavies), then a wider, brighter, slightly slower sweep.
-  The sprite keeps the slowed swing animation it uses now.
+- Children `Sweep` and `Telegraph`: MeshInstance3Ds sharing a cached flat
+  ring sector (`get_sector_mesh(inner, outer, arc)`, `segments` 24) from
+  `inner_radius` to `hit_radius`, lifted `lift` (2.5 cm).
+- `attack_started`: reads the weapon's slash data, turns to
+  `FacingComponent.yaw_of(aim)` and sets the shader values. Heavy with
+  `heavy_telegraph` shows the telegraph for the wind-up.
+- `strike_in(seconds)`: new signal on MeleeAttackComponent, the real time
+  to the strike (slower when exhausted). The sweep starts half a sweep
+  before it, so the edge crosses the aim line on the strike frame.
+- `struck`: hides the telegraph, makes sure the sweep is at least half
+  done, and stamps the grass. Then the sweep finishes and fades.
+- `attack_finished` (finish, cancel, weapon swap, death): hides at once.
+  With the v0 timings the fade always ends before recovery does.
+- `advance(delta)` runs from `_process`; tests call it directly.
 
-### Rendering on the ground
+### slash_effect.gdshader
 
-- Lift the mesh 2 to 3 cm above the ground, with no depth writes and a
-  small positive `render_priority`, so it can't z-fight the ground or the
-  grass.
-- Grass tufts stand up through it, so the swoosh reads as cutting through
-  the grass. If that looks too busy, the option is to stamp the trample
-  map along the arc on the strike (`GrassField.stamp_trample`), which
-  flattens the grass the blade passed through.
-- Pixel-art look: the shader snaps its local position to the sprite pixel
-  grid (0.06 m) and uses nearest filtering, so the arc edge steps in whole
-  pixels like the grass and characters.
+`components/visuals/slash_effect.gdshader`: unshaded, alpha blend, no depth
+writes, no shadows.
+
+- Works in the component's local XZ (forward = -Z). Each fragment snaps to
+  the 0.06 m sprite pixel grid first, so every edge steps in whole pixels.
+  `t` runs 0 at the wielder's right edge to 1 at the left, so the sweep goes
+  right to left.
+- Mode 0, sweep: band of `band_width` at the outer edge, drawn from the
+  leading edge (`progress`) back over `trail`, in three flat steps (white-ish
+  edge, body, tail); `fade` scales it out.
+- Mode 1, telegraph: a one-pixel outline of the whole hit area, plus a faint
+  fill that grows outward with wind-up progress.
+- Grass tufts draw over it (depth tested), and the strike flattens the grass
+  in the hit area, so the swoosh reads as cutting through it.
 - Not a Godot `Decal`: decals don't exist in the Compatibility renderer and
-  would also project onto grass blades.
-- The `Swing` sprite layer is hidden when the weapon has slash data; see
-  question 3.
+  would project onto grass blades too.
 
-### Tests
+### Later
 
-- Mesh: every vertex lies between the inner radius and `hit_radius`, and
-  within ±arc/2 of forward; the vertex count matches the segment setting.
-- Placement: after `attack_started`, the yaw equals the locked aim and the
-  height is the lift; aiming somewhere else mid-swing doesn't move it.
-- Timing: with fake signals and stepped time, `progress` is 0 before the
-  lead, about 0.5 at the strike and 1 after the sweep; hidden after the
-  fade.
-- Light vs heavy use their own widths and times; the heavy telegraph shows
-  only during the wind-up.
-- A cancelled attack hides it at once.
-- A weapon without slash data (fists) shows nothing.
-- An NPC Human attacking (driven through `attack_override`) shows the
-  same effect, proving it is not player-only.
-- Integration: the player swings at the training dummy and the swoosh
-  sector covers the dummy's position exactly when the hitbox reports a
-  hit. Screenshot checks from all four camera rotations.
-
-### Questions for Justin
-
-1. Sweep direction: always right to left (right-handed swing), alternate
-   between swings, or follow the art?
-2. Style: plain white or pale arc, or tinted per weapon (a bleed sword with
-   a red tint)?
-3. Drop the in-sprite `Swing` layer once the ground swoosh exists, or keep
-   both?
-4. Show a ground telegraph during heavy wind-ups (for everyone, or only
-   enemies)?
-5. Should a swing flatten the grass it passes through?
+- A short flash where a target was hit (`struck` already lists targets).
+- Real pixel-art strips for the sweep (a `texture` on SlashEffectData).
+- Thrusts for the spear instead of a sweep, once spear art exists.
 
 ## Folder layout
 
@@ -643,7 +626,8 @@ past-tense signals.
 - Timing: `light_strike_time` (press to strike, 0.14 s for the sword),
   `light_recovery`, `heavy_windup` (0.6 s), `heavy_recovery`.
 - Visuals: `sprite_set` (`unarmed`, `sword`; dagger and spear borrow the
-  sword art until theirs exists).
+  sword art until theirs exists) and `slash_effect` (ground swoosh, see
+  Ground slash effect; null for fists).
 - Parry: `parry_mode` (`PERFECT_ONLY` for fists),
   `parry_window`, `perfect_parry_window`. Parry logic itself isn't built yet.
 - v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`
@@ -684,8 +668,8 @@ past-tense signals.
 - `get_animation_speed()`: the heavy wind-up stretches the opening frames
   of the light swing (`light_strike_time / heavy_windup`), so heavy reuses
   the light animation with different timing.
-- Signals `attack_started(kind)`, `struck(kind, targets)`,
-  `attack_finished`. `cancel()` drops the attack (death, weapon swap).
+- Signals `attack_started(kind)`, `strike_in(seconds)` (real time to the
+  strike, for effects), `struck(kind, targets)`, `attack_finished`. `cancel()` drops the attack (death, weapon swap).
 
 ### HitboxComponent
 
@@ -802,7 +786,10 @@ images and whole-pixel bending. The details are inferred and adjustable.
 - Trample map (R8): every `trample_interval`, nodes in the
   `grass_trampler` group (every Human joins it) stamp a `trample_radius`
   disc. Stamped grass is shorter and leans; it stands back up over
-  `trample_recovery_time` (1.5 s).
+  `trample_recovery_time` (1.5 s). `stamp_trample_sector(origin, aim,
+  radius, arc)` flattens a swing's hit area (called by
+  SlashEffectComponent); the field joins the `grass_field` group so effects
+  can find it. `map_to_world(pixel)` is the inverse of `world_to_map`.
 - Wind: a seamless noise texture scrolls across the field and sways the
   tops. The root and every offset are rounded to the sprite pixel grid
   (`pixel_size` 0.06, the characters' size), so blades move a whole pixel
@@ -859,6 +846,11 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
   brain: data, frames, standing still, hit flash, death, any controller can
   drive it); `tests/unit/world/` the weapon pickup and the grass field (mesh layout,
   bounds, density levels, blockers, trampling and recovery).
+- `tests/unit/components/slash_effect_component_test.gd`: sector mesh fits
+  the hit area, turns to the locked aim, sweep half done on the strike then
+  fades, heavy telegraph and wider band, cancel hides, fists draw nothing,
+  grass flattened only in the hit area. `human_test` checks an NPC swing
+  draws it and that idle plays at the data's slower speed.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.
 - Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in
@@ -868,7 +860,7 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
 
 0. HUD (health and stamina circles) and an AI controller so a generic
    human enemy can use the Human scene.
-1. Ground slash effect (planned above), then hit feel: knockback and stun reactions (the hurtbox already emits them),
+1. Hit feel: knockback and stun reactions (the hurtbox already emits them),
    screen shake and a hit pause on heavy impacts; walk_attack art while
    moving.
 2. Block and parry: shield full block with stamina drain, weapon/fist parry

@@ -1,23 +1,30 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_i0uu2"]
-[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_iu00e"]
-[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_22u3p"]
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_5p34a"]
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_iu00e"]
+[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_22u3p"]
+[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_5p34a"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_nnh2e"]
+[ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_mlbpn"]
 
-[sub_resource type="Resource" id="Resource_nnh2e"]
-script = ExtResource("2_iu00e")
+[sub_resource type="Resource" id="Resource_3opis"]
+script = ExtResource("2_22u3p")
 damage_per_second = 3.0
 total_damage = 9.0
 id = &"bleed"
 display_name = "Bleed"
 
-[sub_resource type="Resource" id="Resource_mlbpn"]
-script = ExtResource("3_22u3p")
-effect = SubResource("Resource_nnh2e")
+[sub_resource type="Resource" id="Resource_ne2ph"]
+script = ExtResource("3_5p34a")
+effect = SubResource("Resource_3opis")
+
+[sub_resource type="Resource" id="Resource_juw3m"]
+script = ExtResource("5_mlbpn")
+color = Color(1, 0.72, 0.72, 0.85)
+band_width = 0.3
+heavy_color = Color(1, 0.5, 0.5, 0.95)
 
 [resource]
-script = ExtResource("4_5p34a")
+script = ExtResource("4_nnh2e")
 base_damage = 8.0
 hit_radius = 1.0
 hit_arc_degrees = 90.0
@@ -29,10 +36,11 @@ light_recovery = 0.3
 heavy_windup = 0.4
 heavy_recovery = 0.4
 sprite_set = &"sword"
+slash_effect = SubResource("Resource_juw3m")
 parry_window = 0.18
 perfect_parry_window = 0.07
 id = &"generic_dagger"
 display_name = "Dagger"
 description = "Short and quick. Opens bleeding wounds."
 weight = 1.0
-abilities = Array[ExtResource("1_i0uu2")]([SubResource("Resource_mlbpn")])
+abilities = Array[ExtResource("1_iu00e")]([SubResource("Resource_ne2ph")])

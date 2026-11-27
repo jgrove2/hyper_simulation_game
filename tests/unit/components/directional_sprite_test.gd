@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
 
 const BODY := preload("res://assets/characters/generic_human/frames/unarmed_body.tres")
-const SWING := preload("res://assets/characters/generic_human/frames/sword_swing.tres")
 
 var _facing: FacingComponent
 var _sprite: DirectionalSprite
@@ -17,7 +16,11 @@ func before_test() -> void:
 	var body := AnimatedSprite3D.new()
 	body.sprite_frames = BODY
 	var swing := AnimatedSprite3D.new()
-	swing.sprite_frames = SWING
+	# A layer with art for one state only (like a weapon layer).
+	var only_attack := SpriteFrames.new()
+	only_attack.add_animation(&"attack_down")
+	only_attack.add_frame(&"attack_down", BODY.get_frame_texture(&"idle_down", 0))
+	swing.sprite_frames = only_attack
 	_sprite.add_child(body)
 	_sprite.add_child(swing)
 	add_child(_sprite)

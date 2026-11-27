@@ -21,6 +21,15 @@ func _bleed_ability(dps: float, total: float) -> ApplyStatusOnHitAbility:
 	return ability
 
 
+## Ground swoosh tinted [param tint] (light) and [param heavy_tint].
+func _slash(tint: Color, heavy_tint: Color, band_width: float) -> SlashEffectData:
+	var slash := SlashEffectData.new()
+	slash.color = tint
+	slash.heavy_color = heavy_tint
+	slash.band_width = band_width
+	return slash
+
+
 func _fists() -> WeaponData:
 	var w := WeaponData.new()
 	w.id = &"fists"
@@ -50,6 +59,7 @@ func _sword() -> WeaponData:
 	w.heavy_stamina_cost = 28.0
 	w.hit_radius = 1.4
 	w.sprite_set = &"sword"
+	w.slash_effect = _slash(Color(0.86, 0.93, 1.0, 0.85), Color(1.0, 0.96, 0.82, 0.95), 0.45)
 	w.required_skill = &"swords"
 	w.abilities = [_bleed_ability(2.0, 8.0)]
 	return w
@@ -71,6 +81,7 @@ func _dagger() -> WeaponData:
 	w.light_recovery = 0.3
 	w.heavy_recovery = 0.4
 	w.sprite_set = &"sword"  # placeholder until dagger art exists
+	w.slash_effect = _slash(Color(1.0, 0.72, 0.72, 0.85), Color(1.0, 0.5, 0.5, 0.95), 0.3)
 	w.required_skill = &"daggers"
 	w.parry_window = 0.18
 	w.perfect_parry_window = 0.07
@@ -96,6 +107,7 @@ func _spear() -> WeaponData:
 	w.light_recovery = 0.5
 	w.heavy_recovery = 0.6
 	w.sprite_set = &"sword"  # placeholder until spear art exists
+	w.slash_effect = _slash(Color(0.96, 0.84, 0.58, 0.85), Color(1.0, 0.78, 0.4, 0.95), 0.5)
 	w.required_skill = &"spears"
 	w.parry_window = 0.2
 	return w

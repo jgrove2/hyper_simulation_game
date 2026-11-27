@@ -36,7 +36,7 @@ func test_idle_facing_up_has_no_blank_frames() -> void:
 func test_layers_of_a_set_share_frame_counts() -> void:
 	for set_name in ["unarmed", "sword"]:
 		var body: SpriteFrames = load(FRAMES_DIR + set_name + "_body.tres")
-		for layer in ["shadow", "head", "sword_back", "sword_front", "swing", "red"]:
+		for layer in ["shadow", "head", "sword_back", "sword_front", "red"]:
 			var path: String = FRAMES_DIR + set_name + "_" + layer + ".tres"
 			if not ResourceLoader.exists(path):
 				continue

@@ -58,7 +58,12 @@ func revive() -> void:
 	stamina.reset()
 	_hurt_left = 0.0
 	sprite.stop_flash()
-	sprite.set_state(&"idle")
+	sprite.set_state(&"idle", get_idle_speed())
+
+
+## Idle animation speed from the data (1 when there is no data).
+func get_idle_speed() -> float:
+	return data.idle_animation_speed if data != null else 1.0
 
 
 func is_hurt() -> bool:
@@ -107,7 +112,7 @@ func _update_sprite_state() -> void:
 	elif movement.is_moving and sprite.has_state(&"walk"):
 		sprite.set_state(&"walk")
 	else:
-		sprite.set_state(&"idle")
+		sprite.set_state(&"idle", get_idle_speed())
 
 
 func _on_hit_received(_hit: HitData, _damage: float) -> void:

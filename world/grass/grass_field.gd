@@ -59,6 +59,7 @@ var _material: ShaderMaterial
 
 
 func _ready() -> void:
+	add_to_group(&"grass_field")
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rebuild()
 
@@ -225,6 +226,30 @@ func stamp_trample(world: Vector3) -> void:
 				continue
 			if Vector2(x - centre.x, y - centre.y).length() <= trample_radius * map_resolution + 0.5:
 				trample_image.set_pixel(x, y, Color(1, 0, 0))
+
+
+## Flattens the grass inside a ring sector: within [param radius] of
+## [param origin] and [param arc_degrees] wide around [param aim] (a sword
+## swing's hit area).
+func stamp_trample_sector(origin: Vector3, aim: Vector3, radius: float, arc_degrees: float) -> void:
+	var texel := 1.0 / map_resolution
+	var reach := radius + texel / 2.0
+	var a := world_to_map(origin - Vector3(reach, 0.0, reach))
+	var b := world_to_map(origin + Vector3(reach, 0.0, reach))
+	for y in range(maxi(a.y, 0), mini(b.y + 1, trample_image.get_height())):
+		for x in range(maxi(a.x, 0), mini(b.x + 1, trample_image.get_width())):
+			var centre := map_to_world(Vector2i(x, y))
+			var offset := Vector3(centre.x - origin.x, 0.0, centre.z - origin.z)
+			if offset.length() <= reach and HitboxComponent.is_in_arc(Vector3.ZERO, aim, offset, arc_degrees):
+				trample_image.set_pixel(x, y, Color(1, 0, 0))
+	if _trample_texture != null:
+		_trample_texture.update(trample_image)
+
+
+## Centre of map pixel [param p] in world space (y = this node's height).
+func map_to_world(p: Vector2i) -> Vector3:
+	var local := Vector3((p.x + 0.5) / map_resolution - size.x / 2.0, 0.0, (p.y + 0.5) / map_resolution - size.y / 2.0)
+	return to_global(local) if is_inside_tree() else local
 
 
 ## Lets flattened grass recover by [param delta] seconds.

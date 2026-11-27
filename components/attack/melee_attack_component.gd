@@ -12,6 +12,9 @@ extends Node
 ## Timings come from the active WeaponData and slow down when exhausted.
 
 signal attack_started(kind: WeaponComponent.AttackKind)
+## Real seconds from now until the strike (after attack_started; slowed
+## when exhausted). Lets effects time themselves to the strike.
+signal strike_in(seconds: float)
 signal struck(kind: WeaponComponent.AttackKind, targets: Array[HurtboxComponent])
 signal attack_finished
 
@@ -108,6 +111,7 @@ func _start(new_kind: WeaponComponent.AttackKind) -> void:
 	if facing != null:
 		facing.locked = true
 	attack_started.emit(kind)
+	strike_in.emit(phase_length / maxf(_speed_multiplier(), 0.001))
 	if phase_length <= 0.0:
 		_strike()
 
