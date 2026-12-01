@@ -66,3 +66,27 @@ func test_retry_reloads_current_map() -> void:
 	routed.free()
 	SceneRouter.current_map = null
 	SceneRouter.navigation_enabled = true
+
+
+func test_waits_for_the_ragdoll_at_most_max_wait() -> void:
+	var ragdoll: RagdollComponent = auto_free(RagdollComponent.new())
+	_death.ragdoll = ragdoll
+	_health.take_damage(1000.0)
+	assert_bool(_death.visible).is_false()
+	assert_bool(get_tree().paused).is_false()
+	_death._process(1.0)
+	assert_bool(_death.visible).is_false()
+	_death._process(1.1)
+	assert_bool(_death.visible).is_true()
+	assert_bool(get_tree().paused).is_true()
+
+
+func test_shows_as_soon_as_the_ragdoll_settles() -> void:
+	var ragdoll: RagdollComponent = auto_free(RagdollComponent.new())
+	_death.ragdoll = ragdoll
+	_health.take_damage(1000.0)
+	_death._process(0.1)
+	assert_bool(_death.visible).is_false()
+	ragdoll._settled = true
+	_death._process(0.1)
+	assert_bool(_death.visible).is_true()

@@ -1,0 +1,131 @@
+[gd_resource type="Resource" script_class="RagdollProfile" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://components/ragdoll/ragdoll_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://components/ragdoll/ragdoll_bone.gd" id="2_bone"]
+
+[sub_resource type="Resource" id="Hips"]
+script = ExtResource("2_bone")
+bone_name = &"Hips"
+mass = 11.0
+shape = 1
+size = Vector3(0.26, 0.16, 0.18)
+offset = Vector3(0, 0.02, 0)
+
+[sub_resource type="Resource" id="Chest"]
+script = ExtResource("2_bone")
+bone_name = &"Chest"
+mass = 15.0
+shape = 1
+size = Vector3(0.3, 0.26, 0.19)
+offset = Vector3(0, 0.11, 0)
+joint = 1
+swing_span = 30.0
+twist_span = 25.0
+
+[sub_resource type="Resource" id="Head"]
+script = ExtResource("2_bone")
+bone_name = &"Head"
+mass = 5.0
+shape = 0
+radius = 0.1
+length = 0.22
+offset = Vector3(0, 0.09, 0)
+joint = 1
+swing_span = 40.0
+twist_span = 40.0
+
+[sub_resource type="Resource" id="LeftUpperArm"]
+script = ExtResource("2_bone")
+bone_name = &"LeftUpperArm"
+mass = 2.0
+radius = 0.05
+length = 0.24
+offset = Vector3(0, 0.112, 0)
+joint = 1
+swing_span = 85.0
+twist_span = 40.0
+
+[sub_resource type="Resource" id="LeftLowerArm"]
+script = ExtResource("2_bone")
+bone_name = &"LeftLowerArm"
+mass = 1.8
+radius = 0.045
+length = 0.32
+offset = Vector3(0, 0.15, 0)
+joint = 2
+hinge_axis = Vector3(0, -1, 0)
+hinge_lower = 0.0
+hinge_upper = 135.0
+
+[sub_resource type="Resource" id="RightUpperArm"]
+script = ExtResource("2_bone")
+bone_name = &"RightUpperArm"
+mass = 2.0
+radius = 0.05
+length = 0.24
+offset = Vector3(0, 0.112, 0)
+joint = 1
+swing_span = 85.0
+twist_span = 40.0
+
+[sub_resource type="Resource" id="RightLowerArm"]
+script = ExtResource("2_bone")
+bone_name = &"RightLowerArm"
+mass = 1.8
+radius = 0.045
+length = 0.32
+offset = Vector3(0, 0.15, 0)
+joint = 2
+hinge_axis = Vector3(0, 1, 0)
+hinge_lower = 0.0
+hinge_upper = 135.0
+
+[sub_resource type="Resource" id="LeftUpperLeg"]
+script = ExtResource("2_bone")
+bone_name = &"LeftUpperLeg"
+mass = 6.0
+radius = 0.075
+length = 0.38
+offset = Vector3(0, 0.18, 0)
+joint = 1
+swing_span = 50.0
+twist_span = 20.0
+
+[sub_resource type="Resource" id="LeftLowerLeg"]
+script = ExtResource("2_bone")
+bone_name = &"LeftLowerLeg"
+mass = 4.0
+radius = 0.06
+length = 0.42
+offset = Vector3(0, 0.18, 0)
+joint = 2
+hinge_axis = Vector3(1, 0, 0)
+hinge_lower = 0.0
+hinge_upper = 130.0
+
+[sub_resource type="Resource" id="RightUpperLeg"]
+script = ExtResource("2_bone")
+bone_name = &"RightUpperLeg"
+mass = 6.0
+radius = 0.075
+length = 0.38
+offset = Vector3(0, 0.18, 0)
+joint = 1
+swing_span = 50.0
+twist_span = 20.0
+
+[sub_resource type="Resource" id="RightLowerLeg"]
+script = ExtResource("2_bone")
+bone_name = &"RightLowerLeg"
+mass = 4.0
+radius = 0.06
+length = 0.42
+offset = Vector3(0, 0.18, 0)
+joint = 2
+hinge_axis = Vector3(1, 0, 0)
+hinge_lower = 0.0
+hinge_upper = 130.0
+
+[resource]
+script = ExtResource("1_profile")
+bones = Array[ExtResource("2_bone")]([SubResource("Hips"), SubResource("Chest"), SubResource("Head"), SubResource("LeftUpperArm"), SubResource("LeftLowerArm"), SubResource("RightUpperArm"), SubResource("RightLowerArm"), SubResource("LeftUpperLeg"), SubResource("LeftLowerLeg"), SubResource("RightUpperLeg"), SubResource("RightLowerLeg")])

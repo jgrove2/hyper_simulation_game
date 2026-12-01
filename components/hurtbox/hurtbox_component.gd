@@ -6,6 +6,8 @@ extends Area3D
 ## status effects, and announces stuns and knockback for movement/animation
 ## to react to. Blocking and parrying will hook in here before damage.
 
+## A hit is about to be applied (before damage, so before any death it causes).
+signal hit_incoming(hit: HitData)
 signal hit_received(hit: HitData, damage_dealt: float)
 signal stunned(duration: float)
 signal knocked_back(strength: float, source: Node)
@@ -20,6 +22,7 @@ signal knocked_back(strength: float, source: Node)
 func receive_hit(hit: HitData) -> float:
 	if hit == null or (health != null and health.is_dead()):
 		return 0.0
+	hit_incoming.emit(hit)
 	var damage := DamageCalculator.resolve(hit, armor)
 	var dealt := health.take_damage(damage) if health != null else 0.0
 	if status_effects != null:
