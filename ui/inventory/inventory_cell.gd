@@ -1,11 +1,14 @@
 class_name InventoryCell
 extends PanelContainer
-## One square of the inventory grid or one equipment slot: an item icon and
-## a stack count. Click selects, double-click (or ui_accept) uses / equips,
-## dragging moves the item to another cell, onto an equipment slot, or off
-## the panel into the world. The screen does the actual moves: the
-## InventoryScreen, or the ContainerScreen (two bags side by side), which sets
-## [member source] so a drop knows which bag the item came from.
+## One square of a bag grid or one equipment slot: an item icon and a stack
+## count. It knows nothing of the screen it is in: a click (or focus) asks
+## for it to be selected through [signal select_requested], a double-click or
+## ui_accept emits [signal activated], and dragging it hands over an
+## InventoryDragData. The screen decides what a drop onto it does by
+## forwarding drops with [method Control.set_drag_forwarding].
+
+signal select_requested(cell: InventoryCell)
+signal activated(cell: InventoryCell)
 
 enum Kind { BAG, EQUIPMENT }
 
@@ -14,12 +17,10 @@ const SIZE := Vector2(48, 48)
 var kind: Kind = Kind.BAG
 ## Bag cell index, or the EquipmentComponent.Slot for equipment slots.
 var index: int = 0
-## The screen that owns the cell (InventoryScreen or ContainerScreen). It
-## answers select_cell, activate_cell, get_cell_item, can_drop and
-## handle_drop.
-var screen: Node
-## The bag this cell shows, when a screen shows more than one. Optional.
+## The bag this cell shows. Null for equipment slots.
 var source: InventoryComponent
+## The item shown, or null.
+var item: ItemData
 
 var _icon: TextureRect
 var _count: Label
@@ -60,16 +61,41 @@ func _init() -> void:
 	_count.add_theme_color_override(&"font_outline_color", Color.BLACK)
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_count)
-	focus_entered.connect(
-		func() -> void:
-			if screen != null:
-				screen.select_cell(self)
-	)
+	focus_entered.connect(func() -> void: select_requested.emit(self))
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		grab_focus()
+		select_requested.emit(self)
+		if click.double_click:
+			activated.emit(self)
+			accept_event()
+	elif event.is_action_pressed(&"ui_accept"):
+		activated.emit(self)
+		accept_event()
+
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if item == null:
+		return null
+	var preview := TextureRect.new()
+	preview.texture = _icon.texture
+	preview.texture_filter = _icon.texture_filter
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.size = SIZE
+	preview.position = -SIZE * 0.5
+	var holder := Control.new()
+	holder.add_child(preview)
+	set_drag_preview(holder)
+	return get_payload()
 
 
 ## Shows [param item] (null = empty) with [param count] (shown when > 1).
 ## [param caption] is drawn faintly in an empty cell (slot names).
-func show_item(item: ItemData, count: int = 1, caption: String = "") -> void:
+func show_item(shown: ItemData, count: int = 1, caption: String = "") -> void:
+	item = shown
 	_icon.texture = ItemIcons.get_icon(item)
 	_count.text = str(count) if item != null and count > 1 else ""
 	_caption.text = caption if item == null else ""
@@ -88,42 +114,6 @@ func set_selected(selected: bool) -> void:
 	_style.border_color = Color(1.0, 0.85, 0.4) if selected else Color(0.3, 0.28, 0.36)
 
 
-func get_payload() -> Dictionary:
-	return {"inventory_drag": true, "kind": kind, "index": index, "source": source}
-
-
-func _gui_input(event: InputEvent) -> void:
-	if screen == null:
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		grab_focus()
-		screen.select_cell(self)
-		if event.double_click:
-			screen.activate_cell(self)
-			accept_event()
-	elif event.is_action_pressed(&"ui_accept"):
-		screen.activate_cell(self)
-		accept_event()
-
-
-func _get_drag_data(_at_position: Vector2) -> Variant:
-	if screen == null or screen.get_cell_item(self) == null:
-		return null
-	var preview := TextureRect.new()
-	preview.texture = _icon.texture
-	preview.texture_filter = _icon.texture_filter
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.size = SIZE
-	preview.position = -SIZE * 0.5
-	var holder := Control.new()
-	holder.add_child(preview)
-	set_drag_preview(holder)
-	return get_payload()
-
-
-func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
-	return screen != null and screen.can_drop(data, self)
-
-
-func _drop_data(_at_position: Vector2, data: Variant) -> void:
-	screen.handle_drop(data, self)
+## What dragging this cell hands over.
+func get_payload() -> InventoryDragData:
+	return InventoryDragData.new(kind, index, source)

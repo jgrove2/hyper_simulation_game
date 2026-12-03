@@ -16,8 +16,14 @@ const SHAKE_PIXELS := 5.0
 @export var max_lines: int = 6
 
 var _list: VBoxContainer
-## Oldest first: {item, count, age, label}. item is null for "Bag full".
-var _lines: Array[Dictionary] = []
+## Oldest first.
+var _lines: Array[FeedLine] = []
+
+
+## Sideways shake of the "Bag full" line [param age] seconds in, pixels.
+static func shake_offset(age: float) -> float:
+	var left := 1.0 - age / SHAKE_TIME
+	return roundf(sin(age * 60.0 + 1.0) * SHAKE_PIXELS * left) if left > 0.0 else 0.0
 
 
 func _ready() -> void:
@@ -27,7 +33,7 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	margin.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for side in ["right", "bottom"]:
+	for side: String in ["right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
 	_list = VBoxContainer.new()
@@ -44,30 +50,20 @@ func _process(delta: float) -> void:
 
 
 func update(delta: float) -> void:
-	for line in _lines.duplicate():
+	for line: FeedLine in _lines.duplicate():
 		line.age += delta
-		var left: float = show_time + fade_time - line.age
+		var left := show_time + fade_time - line.age
 		if left <= 0.0:
 			_remove(line)
 		else:
-			(line.label as Label).modulate.a = (
-				clampf(left / fade_time, 0.0, 1.0) if fade_time > 0.0 else 1.0
-			)
+			line.label.modulate.a = clampf(left / fade_time, 0.0, 1.0) if fade_time > 0.0 else 1.0
 			if line.item == null:
-				(line.label as Label).position.x = (
-					_list.size.x - (line.label as Label).size.x + shake_offset(line.age)
-				)
+				line.label.position.x = _list.size.x - line.label.size.x + shake_offset(line.age)
 
 
 ## The bag refused something.
 func show_full() -> void:
 	add_line(null, 1)
-
-
-## Sideways shake of the "Bag full" line [param age] seconds in, pixels.
-static func shake_offset(age: float) -> float:
-	var left := 1.0 - age / SHAKE_TIME
-	return roundf(sin(age * 60.0 + 1.0) * SHAKE_PIXELS * left) if left > 0.0 else 0.0
 
 
 ## Reports [param count] of [param item] as taken.
@@ -88,7 +84,10 @@ func add_line(item: ItemData, count: int) -> void:
 	label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.8))
 	label.add_theme_constant_override(&"outline_size", 4)
 	_list.add_child(label)
-	var line := {item = item, count = count, age = 0.0, label = label}
+	var line := FeedLine.new()
+	line.item = item
+	line.count = count
+	line.label = label
 	_lines.append(line)
 	_write(line)
 	while _lines.size() > maxi(max_lines, 1):
@@ -99,21 +98,30 @@ func add_line(item: ItemData, count: int) -> void:
 func get_lines() -> Array[String]:
 	var texts: Array[String] = []
 	for line in _lines:
-		texts.append((line.label as Label).text)
+		texts.append(line.label.text)
 	return texts
 
 
-func _write(line: Dictionary) -> void:
-	(line.label as Label).modulate.a = 1.0
+func _write(line: FeedLine) -> void:
+	line.label.modulate.a = 1.0
 	if line.item == null:
-		(line.label as Label).text = "Bag full"
+		line.label.text = "Bag full"
 		return
-	var text: String = "+ " + (line.item as ItemData).display_name
-	(line.label as Label).text = text if line.count <= 1 else "%s x%d" % [text, line.count]
+	var text := "+ " + line.item.display_name
+	line.label.text = text if line.count <= 1 else "%s x%d" % [text, line.count]
 
 
-func _remove(line: Dictionary) -> void:
-	# erase() compares dictionaries by value; these differ in their label.
+func _remove(line: FeedLine) -> void:
 	_lines.erase(line)
 	_list.remove_child(line.label)
-	(line.label as Label).queue_free()
+	line.label.queue_free()
+
+
+## One line of the feed.
+class FeedLine:
+	## Null for "Bag full".
+	var item: ItemData
+	var count: int = 1
+	## Seconds since the line last changed.
+	var age: float = 0.0
+	var label: Label

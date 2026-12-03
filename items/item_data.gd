@@ -14,10 +14,34 @@ extends Resource
 @export var weight: float = 0.0
 @export var stackable: bool = false
 @export var max_stack: int = 1
-## 3D model shown when the item lies in the world (ItemPickup). Weapons leave
-## this empty and use [member WeaponData.model_scene]. Null = a placeholder.
+## 3D model shown when the item lies in the world (ItemPickup) and rendered
+## for its icon. Weapons and shields may leave it empty: they fall back to
+## their held model (see [method get_world_model]). Null = a placeholder.
 @export var model: PackedScene
 ## Taken on touch by a creature that already carries some of it. For currency
 ## and stackable consumables; gear always needs the interact button.
 @export var auto_pickup: bool = false
 @export var abilities: Array[ItemAbility] = []
+
+
+## The scene that shows this item on the ground and in its icon, or null.
+func get_world_model() -> PackedScene:
+	return model
+
+
+## The lines the inventory and loot menus show under the item's name:
+## description, what kind of item it is, and its weight.
+func get_details() -> String:
+	var lines: Array[String] = []
+	if not description.is_empty():
+		lines.append(description)
+	var summary := _get_summary()
+	if not summary.is_empty():
+		lines.append(summary)
+	lines.append("Weight %.1f" % weight)
+	return "\n".join(lines)
+
+
+## One line on what the item does ("Weapon, damage 12"). Empty = none.
+func _get_summary() -> String:
+	return ""

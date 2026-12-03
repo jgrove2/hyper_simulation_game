@@ -2,8 +2,8 @@ class_name ChatBubble
 extends Control
 ## A hand-drawn speech bubble that floats over a point in the 3D world.
 ##
-## Reusable: pickups use it for their "pickup" prompt and item menu; NPC
-## dialogue and other prompts can use it the same way. It is screen-space UI
+## Reusable for NPC dialogue and other world prompts (nothing in the game
+## shows one yet; loot uses the flatter LootTag). It is screen-space UI
 ## (drawn over the scene, never through the pixel pipeline), so it stays
 ## crisp next to the live-pixelated characters.
 ##
@@ -73,6 +73,19 @@ func _process(_delta: float) -> void:
 		_relayout()
 	if visible:
 		update_screen_position()
+
+
+func _draw() -> void:
+	if _outline.size() < 3:
+		return
+	draw_colored_polygon(_outline, fill_color)
+	var closed := _outline.duplicate()
+	closed.append(_outline[0])
+	draw_polyline(closed, outline_color, line_width, false)
+	# Round the corners of the thick line so it reads as a marker stroke.
+	var dot := line_width * 0.5
+	for point in _outline:
+		draw_circle(point, dot, outline_color, true, -1.0, false)
 
 
 ## Anchors the tail to [param node] (plus [param offset], world space).
@@ -209,41 +222,6 @@ func make_label(text: String, size: int = font_size, color: Color = text_color) 
 	label.add_theme_font_size_override(&"font_size", size)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
-
-
-## A small black key cap with a white letter ("F"), for button hints.
-static func make_key_cap(key: String, size: int = 13) -> Control:
-	var cap := PanelContainer.new()
-	cap.name = "KeyCap"
-	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color.BLACK
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 5
-	style.content_margin_right = 5
-	style.content_margin_top = 0
-	style.content_margin_bottom = 1
-	cap.add_theme_stylebox_override(&"panel", style)
-	var label := Label.new()
-	label.text = key
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override(&"font_color", Color.WHITE)
-	label.add_theme_font_size_override(&"font_size", size)
-	cap.add_child(label)
-	return cap
-
-
-func _draw() -> void:
-	if _outline.size() < 3:
-		return
-	draw_colored_polygon(_outline, fill_color)
-	var closed := _outline.duplicate()
-	closed.append(_outline[0])
-	draw_polyline(closed, outline_color, line_width, false)
-	# Round the corners of the thick line so it reads as a marker stroke.
-	var dot := line_width * 0.5
-	for point in _outline:
-		draw_circle(point, dot, outline_color, true, -1.0, false)
 
 
 ## Sizes the oval around the content and rebuilds the outline.

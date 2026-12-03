@@ -8,6 +8,18 @@ const TEXT_COLOR := Color(0.08, 0.08, 0.1)
 var _label: Label
 
 
+## The label of the first key bound to [param action] ("F", "Tab"), or
+## the action's name when no key is bound.
+static func label_for(action: StringName) -> String:
+	if InputMap.has_action(action):
+		for event in InputMap.action_get_events(action):
+			var key := event as InputEventKey
+			if key != null:
+				var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+				return OS.get_keycode_string(code)
+	return String(action).capitalize()
+
+
 func _init() -> void:
 	name = "KeyCap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -22,6 +34,14 @@ func _init() -> void:
 	add_child(_label)
 
 
+func _draw() -> void:
+	var cap := Rect2(Vector2(3, 3), size - Vector2(6, 6))
+	var style := StyleBoxFlat.new()
+	style.bg_color = CAP_COLOR
+	style.set_corner_radius_all(3)
+	draw_style_box(style, cap)
+
+
 func set_key(key: String) -> void:
 	_label.text = key
 	# Longer names ("Space") widen the cap.
@@ -30,11 +50,3 @@ func set_key(key: String) -> void:
 
 func get_key() -> String:
 	return _label.text
-
-
-func _draw() -> void:
-	var cap := Rect2(Vector2(3, 3), size - Vector2(6, 6))
-	var style := StyleBoxFlat.new()
-	style.bg_color = CAP_COLOR
-	style.set_corner_radius_all(3)
-	draw_style_box(style, cap)

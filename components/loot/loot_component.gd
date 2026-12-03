@@ -32,7 +32,7 @@ signal loot_requested(target: LootableComponent)
 @export var reach: float = 1.8
 ## Metres added to a container's score per radian away from the facing.
 @export var facing_weight: float = 0.4
-## Input action that opens (shown in the prompt).
+## Input action that opens (its key is shown in the prompt).
 @export var action: StringName = &"interact"
 
 var target: LootableComponent
@@ -49,14 +49,14 @@ func _ready() -> void:
 	process_physics_priority = -1
 
 
+func _physics_process(_delta: float) -> void:
+	update()
+
+
 ## Pausing (the loot menu opening) or losing the window forgets the press.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		cancel()
-
-
-func _physics_process(_delta: float) -> void:
-	update()
 
 
 ## One step: choose the target and act on interact.
@@ -121,25 +121,14 @@ func choose_target() -> LootableComponent:
 	return best
 
 
-## Lower is better: ground distance plus the penalty for facing away.
+## Lower is better: see [ReachScore].
 func score(point: Vector3) -> float:
-	var offset := point - body.global_position
-	offset.y = 0.0
-	var dist := offset.length()
 	var look := facing.aim_vector if facing != null else Vector3.ZERO
-	if look == Vector3.ZERO or dist < 0.05:
-		return dist
-	return dist + facing_weight * look.angle_to(offset)
+	return ReachScore.score(body.global_position, point, look, facing_weight)
 
 
 func ground_distance(point: Vector3) -> float:
-	var offset := point - body.global_position
-	return Vector2(offset.x, offset.z).length()
-
-
-## The interact key's label, e.g. "F".
-func get_key_label() -> String:
-	return PickupComponent.key_label(action)
+	return ReachScore.ground_distance(body.global_position, point)
 
 
 func _can_act() -> bool:

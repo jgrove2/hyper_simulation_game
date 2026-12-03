@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://ui/inventory/inventory_screen.gd" id="1_inventory"]
-[ext_resource type="Script" path="res://ui/inventory/world_drop_area.gd" id="2_drop"]
+[ext_resource type="Script" path="res://ui/inventory/bag_grid.gd" id="2_grid"]
 [ext_resource type="Script" path="res://ui/inventory/player_preview.gd" id="3_preview"]
 
 [sub_resource type="StyleBoxFlat" id="PanelStyle"]
@@ -28,7 +28,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.6)
-script = ExtResource("2_drop")
 
 [node name="Center" type="CenterContainer" parent="."]
 anchors_preset = 15
@@ -120,6 +119,7 @@ layout_mode = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 8
+script = ExtResource("2_grid")
 
 [node name="Details" type="HBoxContainer" parent="Center/Panel/Margin/Columns/Bag"]
 layout_mode = 2

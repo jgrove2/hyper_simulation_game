@@ -21,15 +21,58 @@ extends CanvasLayer
 @export var spacing: float = 2.0
 ## How close to an item (pixels) the mouse counts as over it.
 @export var hover_radius: float = 26.0
+
 ## Set to a Vector2 to force the mouse position (tests). Null = normal.
 var mouse_override: Variant = null
 
 var _root: Control
 ## ItemPickup instance id -> LootTag.
-var _tags: Dictionary = {}
+var _tags: Dictionary[int, LootTag] = {}
 var _pool: Array[LootTag] = []
 ## Leader lines drawn this frame: [tag bottom, item, colour].
-var _leaders: Array = []
+var _leaders: Array[Array] = []
+
+
+## Moves rects up until none overlap each other or [param fixed]. Lowest on
+## screen first, so the nearest items' tags stay put. Returns the new rects
+## in the same order.
+static func resolve_overlaps(
+	rects: Array[Rect2], fixed: Array[Rect2] = [], gap: float = 0.0
+) -> Array[Rect2]:
+	var order := range(rects.size())
+	order.sort_custom(
+		func(a: int, b: int) -> bool:
+			return (
+				rects[a].position.y > rects[b].position.y
+				if rects[a].position.y != rects[b].position.y
+				else a < b
+			)
+	)
+	var placed: Array[Rect2] = fixed.duplicate()
+	var result: Array[Rect2] = rects.duplicate()
+	for index: int in order:
+		var rect := rects[index]
+		var moved := true
+		while moved:
+			moved = false
+			for other in placed:
+				if rect.grow(gap * 0.5).intersects(other.grow(gap * 0.5)):
+					rect.position.y = other.position.y - rect.size.y - gap
+					moved = true
+		placed.append(rect)
+		result[index] = rect
+	return result
+
+
+## Screen point [param height] metres over [param pickup], or
+## LootTag.OFF_SCREEN when there is no camera or it is behind it.
+static func item_anchor(camera: Camera3D, pickup: ItemPickup, height: float) -> Vector2:
+	if camera == null or not is_instance_valid(pickup) or not pickup.is_inside_tree():
+		return LootTag.OFF_SCREEN
+	var point := pickup.global_position + Vector3.UP * height
+	if camera.is_position_behind(point):
+		return LootTag.OFF_SCREEN
+	return camera.unproject_position(point)
 
 
 func _ready() -> void:
@@ -50,7 +93,7 @@ func _process(_delta: float) -> void:
 func update() -> void:
 	if pickups == null or pickups.body == null:
 		return
-	var seen := {}
+	var seen: Dictionary[int, bool] = {}
 	for node in get_tree().get_nodes_in_group(&"item_pickup"):
 		var pickup := node as ItemPickup
 		if pickup == null or pickup.item == null or pickup.is_queued_for_deletion():
@@ -76,8 +119,8 @@ func update() -> void:
 func wants_tag(pickup: ItemPickup) -> bool:
 	if not pickups.revealing or _has_prompt(pickup):
 		return false
-	var offset := pickup.global_position - pickups.body.global_position
-	return Vector2(offset.x, offset.z).length() <= nearby_distance
+	var distance := ReachScore.ground_distance(pickups.body.global_position, pickup.global_position)
+	return distance <= nearby_distance
 
 
 ## The tag naming [param pickup], or null.
@@ -126,48 +169,6 @@ func layout() -> void:
 			)
 
 
-## Moves rects up until none overlap each other or [param fixed]. Lowest on
-## screen first, so the nearest items' tags stay put. Returns the new rects
-## in the same order.
-static func resolve_overlaps(
-	rects: Array[Rect2], fixed: Array[Rect2] = [], gap: float = 0.0
-) -> Array[Rect2]:
-	var order := range(rects.size())
-	order.sort_custom(
-		func(a: int, b: int) -> bool:
-			return (
-				rects[a].position.y > rects[b].position.y
-				if rects[a].position.y != rects[b].position.y
-				else a < b
-			)
-	)
-	var placed: Array[Rect2] = fixed.duplicate()
-	var result: Array[Rect2] = rects.duplicate()
-	for index: int in order:
-		var rect := rects[index]
-		var moved := true
-		while moved:
-			moved = false
-			for other in placed:
-				if rect.grow(gap * 0.5).intersects(other.grow(gap * 0.5)):
-					rect.position.y = other.position.y - rect.size.y - gap
-					moved = true
-		placed.append(rect)
-		result[index] = rect
-	return result
-
-
-## Screen point [param height] metres over [param pickup], or
-## LootTag.OFF_SCREEN when there is no camera or it is behind it.
-static func item_anchor(camera: Camera3D, pickup: ItemPickup, height: float) -> Vector2:
-	if camera == null or not is_instance_valid(pickup) or not pickup.is_inside_tree():
-		return LootTag.OFF_SCREEN
-	var point := pickup.global_position + Vector3.UP * height
-	if camera.is_position_behind(point):
-		return LootTag.OFF_SCREEN
-	return camera.unproject_position(point)
-
-
 ## The item under [param mouse]: its tag, else the nearest item on screen.
 func find_hovered(mouse: Vector2) -> ItemPickup:
 	if prompt != null and prompt.is_shown() and prompt.get_tag_rect().has_point(mouse):
@@ -214,7 +215,7 @@ func _take_tag() -> LootTag:
 
 
 func _free_tag(key: int) -> void:
-	var tag: LootTag = _tags[key]
+	var tag := _tags[key]
 	_tags.erase(key)
 	tag.show_pickup(null)
 	_pool.append(tag)

@@ -28,6 +28,12 @@ func _ready() -> void:
 	refresh()
 
 
+func _process(_delta: float) -> void:
+	if not is_shown() or not is_instance_valid(pickups.focused):
+		return
+	update_position()
+
+
 func _input(event: InputEvent) -> void:
 	if pickups == null or not pickups.revealing:
 		return
@@ -38,12 +44,6 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	_highlight(null)
-
-
-func _process(_delta: float) -> void:
-	if not is_shown() or not is_instance_valid(pickups.focused):
-		return
-	update_position()
 
 
 ## Rebuilds the tag and the outline from the PickupComponent's state.
@@ -58,7 +58,7 @@ func refresh() -> void:
 	tag.show_pickup(focused)
 	var total := pickups.nearby.size()
 	tag.set_focus_style(
-		pickups.get_key_label(), "%d/%d" % [pickups.get_focus_number(), total] if total > 1 else ""
+		KeyCap.label_for(pickups.action), "%d/%d" % [pickups.get_focus_number(), total] if total > 1 else ""
 	)
 	tag.visible = true
 	update_position()

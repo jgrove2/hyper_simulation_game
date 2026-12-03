@@ -60,7 +60,7 @@ func refresh() -> void:
 	panel.visible = target != null
 	if target == null:
 		return
-	key_cap.set_key(loot.get_key_label())
+	key_cap.set_key(KeyCap.label_for(loot.action))
 	label.text = (
 		"%s %s%s"
 		% [target.verb, target.get_display_name(), " (empty)" if target.is_empty() else ""]

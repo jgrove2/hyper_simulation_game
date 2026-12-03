@@ -1,5 +1,5 @@
 class_name InventoryScreen
-extends CanvasLayer
+extends ItemScreen
 ## The inventory overlay, a fixed-size panel: equipment slots around a live
 ## preview of the player on the left, the bag as a grid of icon cells on the
 ## right, and the selected item's details with Use/Equip and Drop below.
@@ -17,8 +17,6 @@ extends CanvasLayer
 signal opened
 signal closed
 
-## Blocked while this is open. Optional.
-@export var pause_menu: PauseMenu
 ## Spawned for dropped items.
 @export var pickup_scene: PackedScene = preload("res://entities/pickups/item_pickup.tscn")
 ## Dropped items appear this far in front of the owner and this high, then
@@ -29,67 +27,42 @@ signal closed
 ## the owner, under its parent.
 @export var drop_parent: Node
 
-var owner_creature: Node3D
 var inventory: InventoryComponent
 var equipment: EquipmentComponent
 ## Bag cells, by index.
-var cells: Array[InventoryCell] = []
+var cells: Array[InventoryCell]:
+	get:
+		return grid.cells
 ## Equipment slot cells, by EquipmentComponent.Slot.
-var slot_cells: Dictionary = {}
-## The selected cell (bag or equipment), or null.
-var selected: InventoryCell
+var slot_cells: Dictionary[EquipmentComponent.Slot, InventoryCell] = {}
 
-var _pause_was_allowed: bool = true
-
-@onready var grid: GridContainer = %Grid
+@onready var grid: BagGrid = %Grid
 @onready var weight_label: Label = %WeightLabel
-@onready var name_label: Label = %NameLabel
-@onready var description_label: Label = %DescriptionLabel
 @onready var use_button: Button = %UseButton
 @onready var drop_button: Button = %DropButton
 @onready var preview: PlayerPreview = %Preview
-@onready var world_drop: WorldDropArea = $Dim
+## The dimmed backdrop: letting go of a dragged item here drops it.
+@onready var _world_drop_area: Control = $Dim
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	hide()
-	world_drop.screen = self
-	for slot in EquipmentComponent.Slot.values():
+	super()
+	grid.cell_created.connect(_connect_cell)
+	_world_drop_area.set_drag_forwarding(
+		Callable(),
+		func(_at: Vector2, data: Variant) -> bool: return can_drop_to_world(data),
+		func(_at: Vector2, data: Variant) -> void: drop_payload_to_world(data)
+	)
+	for slot: EquipmentComponent.Slot in EquipmentComponent.Slot.values():
 		var cell := InventoryCell.new()
 		cell.kind = InventoryCell.Kind.EQUIPMENT
 		cell.index = slot
-		cell.screen = self
 		cell.name = "Slot" + String(EquipmentComponent.Slot.keys()[slot]).to_pascal_case()
 		slot_cells[slot] = cell
-		_slot_parent(slot).add_child(cell)
+		_get_slot_parent(slot).add_child(cell)
+		_connect_cell(cell)
 	use_button.pressed.connect(use_selected)
 	drop_button.pressed.connect(drop_selected)
-	refresh()
-
-
-## Shows [param creature]'s InventoryComponent and EquipmentComponent.
-func bind(creature: Node3D) -> void:
-	if inventory != null and inventory.changed.is_connected(refresh):
-		inventory.changed.disconnect(refresh)
-	if equipment != null and equipment.equipment_changed.is_connected(_on_equipment_changed):
-		equipment.equipment_changed.disconnect(_on_equipment_changed)
-	owner_creature = creature
-	inventory = (
-		creature.get_node_or_null(^"InventoryComponent") as InventoryComponent
-		if creature != null
-		else null
-	)
-	equipment = (
-		creature.get_node_or_null(^"EquipmentComponent") as EquipmentComponent
-		if creature != null
-		else null
-	)
-	if inventory != null:
-		inventory.changed.connect(refresh)
-	if equipment != null:
-		equipment.equipment_changed.connect(_on_equipment_changed)
-	selected = null
 	refresh()
 
 
@@ -102,8 +75,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 
-func is_open() -> bool:
-	return visible
+## Shows [param creature]'s InventoryComponent and EquipmentComponent.
+func bind(creature: Node3D) -> void:
+	if inventory != null and inventory.changed.is_connected(refresh):
+		inventory.changed.disconnect(refresh)
+	if equipment != null and equipment.equipment_changed.is_connected(_on_equipment_changed):
+		equipment.equipment_changed.disconnect(_on_equipment_changed)
+	owner_creature = creature
+	inventory = null
+	equipment = null
+	if creature != null:
+		inventory = creature.get_node_or_null(^"InventoryComponent") as InventoryComponent
+		equipment = creature.get_node_or_null(^"EquipmentComponent") as EquipmentComponent
+	if inventory != null:
+		inventory.changed.connect(refresh)
+	if equipment != null:
+		equipment.equipment_changed.connect(_on_equipment_changed)
+	selected = null
+	refresh()
 
 
 func toggle() -> void:
@@ -114,19 +103,11 @@ func toggle() -> void:
 
 
 func open() -> void:
-	if is_open() or inventory == null:
+	if is_open() or inventory == null or _is_blocked():
 		return
-	if pause_menu != null and (pause_menu.is_open() or not pause_menu.can_pause):
-		return
-	var health := owner_creature.get_node_or_null(^"HealthComponent") as HealthComponent
-	if health != null and health.is_dead():
-		return
-	if pause_menu != null:
-		_pause_was_allowed = pause_menu.can_pause
-		pause_menu.can_pause = false
+	_pause_game()
 	refresh()
 	show()
-	get_tree().paused = true
 	if owner_creature is VoidCreature:
 		preview.show_creature(owner_creature as VoidCreature)
 	if not cells.is_empty():
@@ -140,43 +121,15 @@ func close() -> void:
 		return
 	hide()
 	preview.clear()
-	get_tree().paused = false
-	if pause_menu != null:
-		pause_menu.can_pause = _pause_was_allowed
+	_resume_game()
 	closed.emit()
-
-
-# --- Selection and actions ---------------------------------------------------
-
-
-func select_cell(cell: InventoryCell) -> void:
-	if selected != null and is_instance_valid(selected):
-		selected.set_selected(false)
-	selected = cell
-	if selected != null:
-		selected.set_selected(true)
-	_refresh_details()
 
 
 ## Selects bag cell [param index].
 func select_index(index: int) -> void:
-	if index >= 0 and index < cells.size():
-		select_cell(cells[index])
-
-
-## The bag stack of the selected cell, or null (also for equipment slots).
-func get_selected_stack() -> ItemStack:
-	if selected == null or selected.kind != InventoryCell.Kind.BAG or inventory == null:
-		return null
-	return inventory.get_slot(selected.index)
-
-
-## The item shown in [param cell], or null.
-func get_cell_item(cell: InventoryCell) -> ItemData:
-	if cell.kind == InventoryCell.Kind.BAG:
-		var stack := inventory.get_slot(cell.index) if inventory != null else null
-		return stack.item if stack != null else null
-	return equipment.get_equipped(cell.index) if equipment != null else null
+	var cell := grid.get_cell(index)
+	if cell != null:
+		select_cell(cell)
 
 
 ## Double-click / Enter: use or equip a bag item, take off a worn one.
@@ -188,12 +141,15 @@ func activate_cell(cell: InventoryCell) -> void:
 		use_selected()
 
 
-## Uses (consumable) or equips (weapon, armour) the selected bag item.
+## Uses (consumable) or equips (weapon, armour) the selected bag item, or
+## takes off the selected worn one.
 func use_selected() -> bool:
-	var stack := get_selected_stack()
+	if selected == null:
+		return false
+	if selected.kind == InventoryCell.Kind.EQUIPMENT:
+		return unequip_slot(selected.index) != null
+	var stack := inventory.get_slot(selected.index) if inventory != null else null
 	if stack == null:
-		if selected != null and selected.kind == InventoryCell.Kind.EQUIPMENT:
-			return unequip_slot(selected.index) != null
 		return false
 	if stack.item is ConsumableData:
 		return inventory.use_slot(selected.index)
@@ -217,82 +173,44 @@ func unequip_slot(slot: EquipmentComponent.Slot) -> ItemData:
 	return equipment.unequip(slot)
 
 
-# --- Drag and drop -------------------------------------------------------------
-
-
-static func is_payload(data: Variant) -> bool:
-	return data is Dictionary and (data as Dictionary).get("inventory_drag", false)
-
-
 ## Whether [param data] may be dropped on [param target].
 func can_drop(data: Variant, target: InventoryCell) -> bool:
-	if not is_payload(data):
+	if not data is InventoryDragData or _get_dragged_item(data) == null:
 		return false
-	var item := _payload_item(data)
-	if item == null:
-		return false
+	var drag := data as InventoryDragData
 	if target.kind == InventoryCell.Kind.BAG:
 		return true
 	# Onto an equipment slot: only from the bag, and only what fits there.
-	return data.kind == InventoryCell.Kind.BAG and EquipmentComponent.slot_for(item) == target.index
+	return drag.is_from_bag() and EquipmentComponent.slot_for(_get_dragged_item(drag)) == target.index
 
 
 func handle_drop(data: Variant, target: InventoryCell) -> bool:
 	if not can_drop(data, target):
 		return false
-	var from_bag: bool = data.kind == InventoryCell.Kind.BAG
+	var drag := data as InventoryDragData
 	var ok := false
-	if target.kind == InventoryCell.Kind.BAG:
-		if from_bag:
-			ok = inventory.move_slot(data.index, target.index)
-		else:
-			ok = equipment.unequip_to(data.index, target.index) != null
+	if target.kind == InventoryCell.Kind.EQUIPMENT:
+		ok = equipment.equip_from_slot(drag.index)
+	elif drag.is_from_bag():
+		ok = inventory.move_slot(drag.index, target.index)
 	else:
-		ok = equipment.equip_from_slot(data.index)
+		ok = equipment.unequip_to(drag.index, target.index) != null
 	select_cell(target)
 	return ok
 
 
 func can_drop_to_world(data: Variant) -> bool:
-	return is_payload(data) and _payload_item(data) != null and owner_creature != null
+	return data is InventoryDragData and _get_dragged_item(data) != null and owner_creature != null
 
 
 ## Drops a dragged bag stack (all of it) or worn item into the world.
 func drop_payload_to_world(data: Variant) -> ItemPickup:
 	if not can_drop_to_world(data):
 		return null
-	if data.kind == InventoryCell.Kind.BAG:
-		var stack := inventory.get_slot(data.index)
-		return _drop_from_bag(data.index, stack.count)
-	return _drop_from_slot(data.index)
-
-
-func _payload_item(data: Variant) -> ItemData:
-	if data.kind == InventoryCell.Kind.BAG:
-		var stack := inventory.get_slot(data.index) if inventory != null else null
-		return stack.item if stack != null else null
-	return equipment.get_equipped(data.index) if equipment != null else null
-
-
-func _drop_from_bag(index: int, amount: int) -> ItemPickup:
-	var stack := inventory.get_slot(index) if inventory != null else null
-	if stack == null or owner_creature == null:
-		return null
-	var item := stack.item
-	var taken := inventory.remove_from_slot(index, amount)
-	if taken == 0:
-		return null
-	return spawn_pickup(item, taken)
-
-
-func _drop_from_slot(slot: EquipmentComponent.Slot) -> ItemPickup:
-	if equipment == null or owner_creature == null:
-		return null
-	var item := equipment.unequip(slot)
-	if item == null:
-		return null
-	inventory.remove_item(item, 1)
-	return spawn_pickup(item, 1)
+	var drag := data as InventoryDragData
+	if drag.is_from_bag():
+		return _drop_from_bag(drag.index, inventory.get_slot(drag.index).count)
+	return _drop_from_slot(drag.index)
 
 
 ## Tosses [param count] of [param item] out in front of the owner as an
@@ -320,85 +238,31 @@ func spawn_pickup(item: ItemData, count: int) -> ItemPickup:
 	return pickup
 
 
-# --- Drawing -------------------------------------------------------------------
-
-
 func refresh() -> void:
 	if not is_node_ready():
 		return
-	_sync_cells()
-	if inventory != null:
-		for i in cells.size():
-			var stack := inventory.get_slot(i)
-			cells[i].show_item(
-				stack.item if stack != null else null, stack.count if stack != null else 0
-			)
-		weight_label.text = (
-			"Weight %.1f / %.1f%s"
-			% [
-				inventory.get_total_weight(),
-				inventory.carry_capacity,
-				"  (overloaded: slower stamina)" if inventory.is_overloaded() else ""
-			]
-		)
-	else:
-		weight_label.text = ""
+	grid.bag = inventory
+	weight_label.text = _weight_text(inventory, "overloaded: slower stamina")
 	for slot in slot_cells:
-		var item: ItemData = equipment.get_equipped(slot) if equipment != null else null
-		(slot_cells[slot] as InventoryCell).show_item(item, 1, _slot_caption(slot))
+		var item := equipment.get_equipped(slot) if equipment != null else null
+		slot_cells[slot].show_item(item, 1, _get_slot_caption(slot))
 	_refresh_details()
 
 
-func _sync_cells() -> void:
-	var wanted := inventory.get_slot_count() if inventory != null else 0
-	while cells.size() < wanted:
-		var cell := InventoryCell.new()
-		cell.kind = InventoryCell.Kind.BAG
-		cell.index = cells.size()
-		cell.screen = self
-		cell.name = "Cell%d" % cell.index
-		grid.add_child(cell)
-		cells.append(cell)
-	while cells.size() > wanted:
-		var cell: InventoryCell = cells.pop_back()
-		if selected == cell:
-			selected = null
-		cell.queue_free()
+func _get_hint() -> String:
+	return "Drag items between the bag and your slots. Drag one off the panel to drop it."
 
 
 func _refresh_details() -> void:
+	super()
 	if not is_node_ready():
 		return
-	var item: ItemData = (
-		get_cell_item(selected) if selected != null and is_instance_valid(selected) else null
-	)
+	var item := get_cell_item(selected) if is_instance_valid(selected) else null
 	use_button.disabled = true
 	use_button.text = "Use"
 	drop_button.disabled = item == null
 	if item == null:
-		name_label.text = ""
-		description_label.text = (
-			"Drag items between the bag and your slots. Drag one off the panel to drop it."
-		)
 		return
-	name_label.text = item.display_name
-	var lines: Array[String] = []
-	if item.description != "":
-		lines.append(item.description)
-	if item is EquipmentData:
-		lines.append(
-			(
-				"%s, armor %.0f"
-				% [
-					EquipmentComponent.slot_name((item as EquipmentData).slot),
-					(item as EquipmentData).armor
-				]
-			)
-		)
-	elif item is WeaponData:
-		lines.append("Weapon, damage %.0f" % (item as WeaponData).base_damage)
-	lines.append("Weight %.1f" % item.weight)
-	description_label.text = "\n".join(lines)
 	if selected.kind == InventoryCell.Kind.EQUIPMENT:
 		use_button.text = "Unequip"
 		use_button.disabled = false
@@ -410,7 +274,35 @@ func _refresh_details() -> void:
 		use_button.disabled = false
 
 
-func _slot_parent(slot: int) -> Control:
+func _get_dragged_item(drag: InventoryDragData) -> ItemData:
+	if drag.is_from_bag():
+		var stack := inventory.get_slot(drag.index) if inventory != null else null
+		return stack.item if stack != null else null
+	return equipment.get_equipped(drag.index) if equipment != null else null
+
+
+func _drop_from_bag(index: int, amount: int) -> ItemPickup:
+	var stack := inventory.get_slot(index) if inventory != null else null
+	if stack == null or owner_creature == null:
+		return null
+	var item := stack.item
+	var taken := inventory.remove_from_slot(index, amount)
+	if taken == 0:
+		return null
+	return spawn_pickup(item, taken)
+
+
+func _drop_from_slot(slot: EquipmentComponent.Slot) -> ItemPickup:
+	if equipment == null or owner_creature == null:
+		return null
+	var item := equipment.unequip(slot)
+	if item == null:
+		return null
+	inventory.remove_item(item, 1)
+	return spawn_pickup(item, 1)
+
+
+func _get_slot_parent(slot: EquipmentComponent.Slot) -> Control:
 	match slot:
 		EquipmentComponent.Slot.MAIN_HAND, \
 		EquipmentComponent.Slot.OFF_HAND, \
@@ -420,7 +312,7 @@ func _slot_parent(slot: int) -> Control:
 			return %LeftSlots
 
 
-static func _slot_caption(slot: int) -> String:
+func _get_slot_caption(slot: EquipmentComponent.Slot) -> String:
 	match slot:
 		EquipmentComponent.Slot.MAIN_HAND:
 			return "Main"

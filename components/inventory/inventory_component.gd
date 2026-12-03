@@ -39,7 +39,7 @@ signal weight_changed(total: float, capacity: float)
 @export var grid_columns: int = 8
 
 ## One entry per cell: an ItemStack, or null for an empty cell.
-var _slots: Array = []
+var _slots: Array[ItemStack] = []
 
 
 func _init() -> void:
@@ -74,11 +74,6 @@ func get_slot(index: int) -> ItemStack:
 	if index < 0 or index >= _slots.size():
 		return null
 	return _slots[index]
-
-
-## Cell index of [param stack], or -1.
-func find_slot(stack: ItemStack) -> int:
-	return _slots.find(stack)
 
 
 func is_empty() -> bool:
@@ -181,7 +176,7 @@ func remove_item(item: ItemData, amount: int = 1) -> int:
 	for i in range(_slots.size() - 1, -1, -1):
 		if removed >= amount:
 			break
-		var stack: ItemStack = _slots[i]
+		var stack := _slots[i]
 		if stack == null or not stack.holds(item):
 			continue
 		var take := mini(stack.count, amount - removed)
@@ -195,16 +190,14 @@ func remove_item(item: ItemData, amount: int = 1) -> int:
 	return removed
 
 
-## Uses one of [param item] if it is a consumable the inventory holds.
-## Returns whether it was used up.
+## Uses one of [param item] if it is a consumable the inventory holds,
+## taking it from the last cell that has it. Returns whether it was used up.
 func use_item(item: ItemData) -> bool:
-	if not item is ConsumableData or not has_item(item):
-		return false
-	if not (item as ConsumableData).consume(user):
-		return false
-	remove_item(item, 1)
-	item_used.emit(item)
-	return true
+	for index in range(_slots.size() - 1, -1, -1):
+		var stack := _slots[index]
+		if stack != null and stack.holds(item):
+			return use_slot(index)
+	return false
 
 
 ## Uses one item from cell [param index] (consumables only).

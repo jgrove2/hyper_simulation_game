@@ -27,11 +27,11 @@ signal main_menu_pressed
 ## Pause menu to disable while this screen is up.
 @export var pause_menu: PauseMenu
 
-@onready var retry_button: Button = %RetryButton
-@onready var main_menu_button: Button = %MainMenuButton
-
 var _waiting: bool = false
 var _wait_left: float = 0.0
+
+@onready var retry_button: Button = %RetryButton
+@onready var main_menu_button: Button = %MainMenuButton
 
 
 func _ready() -> void:

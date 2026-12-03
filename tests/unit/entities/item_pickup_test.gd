@@ -152,7 +152,7 @@ func test_consumables_show_their_models() -> void:
 		)
 		assert_object(mesh.mesh).is_instanceof(ArrayMesh)
 		# The box fits the model and the model is centred in it.
-		var bounds := ItemPickup.mesh_bounds(pickup.get_model())
+		var bounds := PickupModel.mesh_bounds(pickup.get_model())
 		assert_vector(pickup.get_box_size()).is_equal_approx(
 			bounds.size.max(Vector3.ONE * ItemPickup.MIN_MODEL_THICKNESS), Vector3.ONE * 0.001
 		)
@@ -164,7 +164,7 @@ func test_consumables_show_their_models() -> void:
 
 
 func test_weapons_show_their_model_scene_and_others_a_placeholder() -> void:
-	assert_object(ItemPickup.get_model_scene(SWORD)).is_same(SWORD.model_scene)
+	assert_object(SWORD.get_world_model()).is_same(SWORD.model_scene)
 	var sword := _spawn(SWORD, 1, Vector3(10, 0, 0))
 	(
 		assert_object(
@@ -178,7 +178,7 @@ func test_weapons_show_their_model_scene_and_others_a_placeholder() -> void:
 		)
 		. is_instanceof(ArrayMesh)
 	)
-	assert_object(ItemPickup.get_model_scene(CAP)).is_null()
+	assert_object(CAP.get_world_model()).is_null()
 	var cap := _spawn(CAP, 1, Vector3(10, 0, 0))
 	assert_object((cap.get_model().get_child(0) as MeshInstance3D).mesh).is_instanceof(BoxMesh)
 
@@ -776,8 +776,8 @@ func test_dead_player_cannot_pick_up() -> void:
 func test_input_actions_are_mapped() -> void:
 	assert_bool(InputMap.has_action(&"interact")).is_true()
 	assert_bool(InputMap.has_action(&"inventory")).is_true()
-	assert_str(PickupComponent.key_label(&"cycle_pickup")).is_equal("Tab")
-	assert_str(PickupComponent.key_label(&"show_pickups")).is_equal("Ctrl")
+	assert_str(KeyCap.label_for(&"cycle_pickup")).is_equal("Tab")
+	assert_str(KeyCap.label_for(&"show_pickups")).is_equal("Ctrl")
 	assert_int(InputMap.action_get_events(&"show_pickups").size()).is_equal(1)
-	assert_str(PickupComponent.key_label(&"interact")).is_equal("F")
-	assert_str(_pickups.get_key_label()).is_equal("F")
+	assert_str(KeyCap.label_for(&"interact")).is_equal("F")
+	assert_str(KeyCap.label_for(_pickups.action)).is_equal("F")
