@@ -6,7 +6,7 @@ extends Resource
 ## low-poly blob in the void skin material, hung on the head bone and
 ## painted with the void's skin shade.
 ##
-## Meshes are built by tools/build_void_body_shapes.py in the void model's
+## Meshes are built by tools/blender/build_void_body_shapes.py in the void model's
 ## own space at rest pose, so they sit on the head with no offsets.
 
 enum Region { TOP, FACE }

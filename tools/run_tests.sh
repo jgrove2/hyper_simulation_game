@@ -5,4 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GODOT_BIN:?Set GODOT_BIN to your Godot 4.6 binary}"
 "$GODOT_BIN" --headless --import --path . >/dev/null 2>&1 || true
-addons/gdUnit4/runtest.sh --godot_binary "$GODOT_BIN" --headless --ignoreHeadlessMode -a "${1:-res://tests}"
+# -c: run every test even after a failure (the command line runner otherwise
+# stops a suite at its first failing test and hides the rest).
+addons/gdUnit4/runtest.sh --godot_binary "$GODOT_BIN" --headless --ignoreHeadlessMode -c -a "${1:-res://tests}"

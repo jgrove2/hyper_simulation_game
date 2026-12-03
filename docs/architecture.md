@@ -144,7 +144,7 @@ flowchart TB
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
     Spawner -- "wolf.tres → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
-    GLB["void_creature.glb<br/>(tools/rig_void_creature.py)"] --> Model
+    GLB["void_creature.glb<br/>(tools/blender/rig_void_creature.py)"] --> Model
 ```
 
 ### Creature
@@ -200,7 +200,7 @@ drawn by a `PixelModel`
   flashes when hit and tumbles in one piece (BODY ragdoll) when killed. In the
   `animal` group. The zoo places it side-on (its FacingComponent's
   `facing` = EAST; FacingComponent now starts `aim_vector` from `facing`).
-- Model: `assets/creatures/wolf/wolf.glb` (low-poly, fur in vertex
+- Model: `assets/characters/wolf/wolf.glb` (low-poly, fur in vertex
   colours, no rig yet), from the wolf thread's `wolf_v2_1555.glb`. The toon
   shader multiplies albedo by vertex colours when the imported material
   has `vertex_color_use_as_albedo`. `sprite_pixel_size` 0.01875 gives the
@@ -230,7 +230,7 @@ The player and every humanoid NPC use it.
 
 `entities/void_creature/void_data.gd` · extends `CreatureData`
 
-- `ragdoll_profile` defaults to `assets/characters/humanoid_ragdoll.tres`.
+- `ragdoll_profile` defaults to `assets/characters/shared/humanoid_ragdoll.tres`.
 - Everything in CreatureData plus `show_facing_indicator` and
   `model_scene` (defaults to `void_creature.glb`), `locomotion` (the idle
   and jog AnimationLibrary), `jog_animation_speed` (2.4 m/s, the ground
@@ -358,7 +358,7 @@ and `pixel_display.gdshader`
 
 `assets/characters/void_creature/void_creature.glb`, source in
 `source/void_creature_rigged.blend` (`.gdignore`d), built by
-`tools/rig_void_creature.py`.
+`tools/blender/rig_void_creature.py`.
 
 - From the T-pose model in the project files (1.8 m), scaled to 1.5 m.
   Two meshes, `Body` (skin, eyes) and `Shorts` (leather, waistband), both
@@ -368,7 +368,7 @@ and `pixel_display.gdshader`
   `LeftHandMiddle1/4`, `LeftUpLeg/Leg/Foot/ToeBase`, the Right side, and the
   `_End` leaves). Godot imports `:` as `_` (`mixamorig_Hips`), the same as
   for Mixamo downloads. The import (`void_creature.glb.import`) runs it
-  through `assets/characters/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
+  through `assets/characters/shared/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
   so in Godot it is the standard humanoid `%GeneralSkeleton` (`Hips`,
   `Chest`, `UpperChest`, `LeftUpperArm`, ...); the leaf bones keep their
   `mixamorig_` names.
@@ -386,12 +386,12 @@ uses).
   bone map plays them (Godot retargeting fixes rest-pose and size
   differences).
 - Universal Animation Library 2 (Quaternius, CC0; source pack and zip in
-  `source/ual2/`): `animations/ual2/UAL2_Standard.glb` (no root motion) is
-  imported through `assets/characters/ue_mannequin_bone_map.tres` (UE
+  `source/ual2/`): `animations/ual2/ual2_standard.glb` (no root motion) is
+  imported through `assets/characters/shared/ue_mannequin_bone_map.tres` (UE
   mannequin names: pelvis, spine_01-03, clavicle, upperarm, ... to the
   humanoid profile; fingers unmapped and dropped), saving the raw clips it
-  needs to `ual2/<Clip>.res`. `tools/build_ual2_clips.gd` (run
-  `godot --headless --path . -s tools/build_ual2_clips.gd`) joins and slices
+  needs to `ual2/<clip>.res` (snake_case). `tools/godot/build_ual2_clips.gd` (run
+  `godot --headless --path . -s tools/godot/build_ual2_clips.gd`) joins and slices
   them into the combat clips: `sword_light_a` (Sword_Regular_A + _Rec),
   `sword_light_b` (B + _Rec), `sword_heavy` (Sword_Regular_C from 0.36 s, after
   the spin: blade drawn back over the shoulder, then a diagonal chop) and
@@ -710,7 +710,7 @@ flowchart LR
   (0.2 s), `heavy_telegraph` (on), `telegraph_color`.
 - `flatten_grass` (on).
 - v0 tints: sword pale steel (warm gold on heavies), dagger red,
-  spear bronze. Set in `tools/generate_v0_weapons.gd`.
+  spear bronze. Set in each weapon's `.tres`.
 
 ### SlashEffectComponent
 
@@ -773,8 +773,6 @@ res://
   game/                game.tscn, game.gd (Game: player, camera, HUD, loads a World)
   entities/            characters/ (Character, CharacterData, player/, void_brute/, wolf/),
                        creatures/ (Creature, wolf body), void_creature/, camera/, pickups/
-  assets/creatures/    wolf/ (wolf.glb)
-  assets/characters/   void_creature/ (rigged .glb, source .blend)
   items/               item_data.gd, abilities/, weapons/, equipment/, consumables/, loadout/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
   ui/inventory/        inventory_screen.tscn, item_screen.gd (shared base), bag_grid.gd, inventory_cell.gd
@@ -787,13 +785,20 @@ res://
   worlds/maps/         map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
   worlds/zoo/          zoo.tscn (a World), zoo_navigation_mesh.tres
   worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd)
-  assets/
-  tests/unit/  tests/integration/  tests/e2e/
-  tools/               run_tests.sh, Resource generators, configure_project.gd
+  assets/characters/   shared/ (bone maps, ragdoll profile), void_creature/ (rigged .glb,
+                       animations/, body_shapes/, source/), wolf/
+  assets/items/        weapons/ (sword/, dagger/), shields/ (shield/), consumables/, icons/
+  tests/unit/          mirrors the source folders (see Tests)
+  tests/integration/  tests/e2e/
+  tools/               run_tests.sh; blender/ (headless Blender builds and previews of the
+                       models); godot/ (headless SceneTree tools: UAL2 clips, zoo navigation)
   docs/architecture.md
 ```
 
-Naming follows the Godot GDScript style guide: `snake_case` files and
+Assets live under `assets/<type>/<owner>/` (characters by who they belong
+to, items by item type), with a `source/` folder (gdignored) for the Blender
+file each was built from. Naming follows the Godot GDScript style guide:
+`snake_case` files, folders and
 functions, `PascalCase` classes and nodes, `CONSTANT_CASE` constants,
 past-tense signals.
 
@@ -1090,8 +1095,7 @@ live-pixelated characters.
 - v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`,
   `generic_dagger.tres`, `generic_spear.tres` (pierce). No on-hit modifiers
   (bleed or other damage over time) for now; the old bleed code was removed.
-  Numbers are placeholders to tune. `tools/generate_v0_weapons.gd` created
-  them; edit them in the Inspector from now on.
+  Numbers are placeholders to tune in the Inspector.
 
 ### WeaponComponent
 
@@ -1343,7 +1347,7 @@ button so keyboard and gamepad work without a mouse.
   from the static colliders in the `navigation_source` group (Ground and
   Props, so the crates are obstacles; agent radius 0.5 m). Bake it again
   after moving a crate: `godot --headless --path . -s
-  tools/bake_zoo_navigation.gd`. The mesh floats 0.5 m over the ground; the
+  tools/godot/bake_zoo_navigation.gd`. The mesh floats 0.5 m over the ground; the
   NPC's agent has `path_height_offset` 0.5 for that.
 - Zones come later.
 
@@ -1430,20 +1434,20 @@ images and whole-pixel bending. The details are inferred and adjustable.
 
 ### Item icons
 
-`items/item_icons.gd`, `items/icons/`
+`items/item_icons.gd`, `assets/items/icons/`
 
 - `ItemIcons.get_icon(item)`, in order: `ItemData.icon` when set; else a
   render of the item's 3D model (`ItemData.get_world_model()`), made once per item id in a small transparent SubViewport
   (own World3D, orthographic three-quarter view; long blades laid on the
-  diagonal) and cached; else `items/icons/<id>.png`; else
-  `items/icons/unknown_item.png`. Renders are drawn smooth, PNGs with
+  diagonal) and cached; else `assets/items/icons/<id>.png`; else
+  `assets/items/icons/unknown_item.png`. Renders are drawn smooth, PNGs with
   nearest filtering. Used by the inventory; world labels can use it too.
 - The PNGs are 16 x 16 placeholder pixel art for items without a model yet
   (the armour pieces), plus the unknown icon.
 
 ## Input actions
 
-Set in `project.godot` by `tools/configure_project.gd`:
+Set in `project.godot` (Project Settings > Input Map):
 
 - `pause`: Esc, gamepad Start.
 - `move_forward/back/left/right`: WASD, left stick.
@@ -1464,70 +1468,26 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`, 4 `items`
 
 ## Tests
 
-- `tests/unit/components/`: one suite per component.
-- `tests/integration/melee_hit_pipeline_test.gd`: attacker and target built
-  from real components; sword hit deals direct damage only, spear vs armor, attacking
-  until death.
-- `tests/unit/ui/`: router, main menu, map select, pause menu, death screen,
-  inventory screen.
-- Inventory: `tests/unit/components/inventory_component_test.gd` (stacking,
-  removing, weight and stamina load, using consumables),
-  `equipment_component_test.gd` (main hand via WeaponComponent, swaps,
-  armor, weight, ability hooks), `tests/unit/world/item_pickup_test.gd`
-  (models, settling, scattering, splitting stacks, focus score, stickiness,
-  cycling, F, Ctrl to show, cancel, weapons into the bag, full bag,
-  auto-pickup).
-- Looting: `tests/unit/components/item_transfer_test.gd` (move, merge,
-  swap, quick move, take all, weight), `loot_component_test.gd`
-  (LootableComponent states and names; LootComponent reach, facing, F,
-  waiting for release, sharing F with items, Ctrl, the prompt),
-  `drop_on_death_component_test.gd` (the brute's sword falls from hand or
-  holster, shield too, armour into the bag, fists drop nothing, the sword
-  lands), `tests/unit/ui/container_screen_test.gd` (pausing, close keys,
-  drag both ways and within a bag, double-click, Take All, refusing other
-  menus) and `tests/integration/corpse_looting_test.gd` (kill the zoo's
-  NPC, sword on the ground, F opens the menu paused, items move both ways,
-  Esc resumes).
-- Chat bubble: `tests/unit/ui/chat_bubble_test.gd` (pop in/out, text and
-  custom content, grows with content, tail at the bottom, follows a node
-  and a camera, off screen behind the camera, pop animation) and
-  `tests/unit/ui/pickup_prompt_test.gd` (nothing shown unless Ctrl is held, tag over
-  the focused item, outline, Esc), `loot_labels_test.gd` (visibility, overlap,
-  pooling, hover, feed).
-- `tests/integration/zoo_scene_test.gd`: zoo scene wiring and pausing.
-- `tests/unit/components/` also covers facing, movement,
-  the PixelModel and controllers; `tests/unit/entities/` covers the camera rig and
-  the VoidCreature as an NPC and as the player.
-- `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
-  facing, aim, picking up the sword (into the bag), the split
-  potions, killing the NPC and the wolf (both stay dead and
-  ragdolled), the death screen after the player's ragdoll, dead input.
-  Its zoo has the NPC switched off.
-- NPC: `tests/unit/components/npc_controller_test.gd` (transitions, notice
-  and give-up distances, reach, light taps and pauses, exhaustion, aim, going
-  home), `tests/unit/entities/npc_test.gd` (scene, profile, spawner),
-  `tests/unit/items/loadout_test.gd`, and
-  `tests/integration/npc_in_zoo_test.gd` (baked navigation, walking round a
-  crate, a real fight, going home).
-- `tests/unit/components/ragdoll_component_test.gd`: bones from the profile,
-  death pose, impulse, settling and baking, joint limits, BODY mode, reset.
-- `tests/unit/components/` also has the hitbox (arc, reach, layers, own
-  hurtbox) and melee attack (tap/hold, locking, stamina, exhaustion,
-  cancel); `tests/unit/entities/wolf_test.gd` (a Creature without a
-  brain: data, PixelModel capture, vertex colours, hit flash, death); `tests/unit/world/` the grass field (mesh layout,
-  bounds, density levels, blockers, trampling and recovery).
-- `tests/unit/components/slash_effect_component_test.gd`: sector mesh fits
-  the hit area, turns to the locked aim, sweep half done on the strike then
-  fades, heavy telegraph and wider band, cancel hides, fists draw nothing,
-  grass flattened only in the hit area, raised height, heavy telegraph fills
-  with charge and waits for release, early release sweeps narrower. Melee
-  and weapon tests cover hold-forever, the charge cap, release at any point
-  and charge scaling. `void_creature_test` checks an NPC swing
-  draws it and that idle plays at the data's slower speed.
-- `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
+gdUnit4 suites, run headless with `GODOT_BIN=/path/to/godot tools/run_tests.sh
+[res://tests/...]` (or the gdUnit4 panel in the editor). The runner gets `-c`,
+so a failing test never hides the tests after it in its suite.
+
+- `tests/unit/` mirrors the source tree: the tests for `<folder>/<script>.gd`
+  are `tests/unit/<folder>/<script>_test.gd` (for example
+  `components/combat/parry_component.gd` ->
+  `tests/unit/components/combat/parry_component_test.gd`). One suite per
+  script; a scene is tested through its root script (`wolf.tscn` ->
+  `tests/unit/entities/creatures/wolf/wolf_test.gd`).
+- `tests/integration/`: several real systems together (`melee_hit_pipeline`,
+  `parry_duel`) or the real Game scene with the zoo (`zoo_scene`,
+  `player_in_zoo`, `npc_in_zoo`, `corpse_looting`).
+- `tests/e2e/menu_flow_test.gd`: main menu, map select, zoo, following the
   router's requests with real scenes.
-- Run: `GODOT_BIN=/path/to/godot tools/run_tests.sh` (or the gdUnit4 panel in
-  the editor).
+- Every suite starts with a `##` line saying what it covers, builds what it
+  needs in `before_test` (or per test) and frees it in `after_test` or with
+  `auto_free`, so each test stands alone and the order never matters. Tests
+  that change global state (the tree's pause, `Engine.time_scale`) put it
+  back in `after_test`.
 
 ## Next components (planned order)
 

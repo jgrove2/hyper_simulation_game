@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_nnh2e"]
 [ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_mlbpn"]
-[ext_resource type="PackedScene" path="res://assets/weapons/dagger/dagger.glb" id="6_model"]
-[ext_resource type="PackedScene" path="res://assets/weapons/dagger/dagger_sheath.glb" id="7_sheath"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/dagger/dagger.glb" id="6_model"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/dagger/dagger_sheath.glb" id="7_sheath"]
 [ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
 
 [sub_resource type="Resource" id="Resource_juw3m"]

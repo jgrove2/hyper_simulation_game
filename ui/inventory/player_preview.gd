@@ -93,7 +93,7 @@ func show_creature(creature: VoidCreature) -> void:
 	yaw = start_yaw
 	_apply_yaw()
 	# Start already turned (no swing round from the default facing).
-	body.model.yaw = FacingComponent.yaw_of(body.facing.aim_vector)
+	body.visual.yaw = FacingComponent.yaw_of(body.facing.aim_vector)
 	sync_weapon()
 
 

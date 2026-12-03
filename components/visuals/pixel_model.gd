@@ -346,10 +346,6 @@ static func pixel_snap_offset(point: Vector3, basis: Basis, size: float) -> Vect
 	return right * (roundf(x / size) * size - x) + up * (roundf(y / size) * size - y)
 
 
-func get_capture_texture() -> ViewportTexture:
-	return _capture.get_texture() if _capture != null else null
-
-
 func get_display() -> MeshInstance3D:
 	return _display
 

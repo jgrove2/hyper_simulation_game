@@ -7,12 +7,12 @@ extends RefCounted
 ##    PixelModel draws characters and held weapons: toon-shaded into a low-res
 ##    capture, then given a 1-texel outline by pixel_display.gdshader. Cached,
 ##    so the icon is always the real asset. Draw it with nearest filtering.
-## 3. res://items/icons/<id>.png (placeholder pixel art for items without a
+## 3. res://assets/items/icons/<id>.png (placeholder pixel art for items without a
 ##    model yet, e.g. armour).
-## 4. res://items/icons/unknown_item.png.
+## 4. res://assets/items/icons/unknown_item.png.
 
-const ICON_DIR := "res://items/icons/"
-const UNKNOWN := "res://items/icons/unknown_item.png"
+const ICON_DIR := "res://assets/items/icons/"
+const UNKNOWN := "res://assets/items/icons/unknown_item.png"
 ## Texels per side of rendered icons. A cell draws them 44 px wide: exactly
 ## two screen pixels per texel, so every texel is the same size.
 const RENDER_SIZE := 22
@@ -49,14 +49,6 @@ static func get_icon(item: ItemData) -> Texture2D:
 ## Whether [param texture] is a live render (not a pixel-art file).
 static func is_render(texture: Texture2D) -> bool:
 	return texture is ViewportTexture
-
-
-## Frees the renders (tests, or after models change in the editor).
-static func clear_cache() -> void:
-	_cache.clear()
-	if is_instance_valid(_host):
-		_host.queue_free()
-	_host = null
 
 
 static func _render(key: String, scene: PackedScene) -> Texture2D:

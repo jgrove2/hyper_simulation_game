@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_hm21d"]
 [ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_clb0b"]
-[ext_resource type="PackedScene" path="res://assets/weapons/sword/sword.glb" id="6_model"]
-[ext_resource type="PackedScene" path="res://assets/weapons/sword/sword_sheath.glb" id="7_sheath"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/sword/sword.glb" id="6_model"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/sword/sword_sheath.glb" id="7_sheath"]
 [ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
 
 [sub_resource type="Resource" id="Resource_84o5h"]

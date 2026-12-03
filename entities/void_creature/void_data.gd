@@ -44,4 +44,4 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 
 ## Every void has the humanoid skeleton, so they share its ragdoll.
 func _init() -> void:
-	ragdoll_profile = preload("res://assets/characters/humanoid_ragdoll.tres")
+	ragdoll_profile = preload("res://assets/characters/shared/humanoid_ragdoll.tres")

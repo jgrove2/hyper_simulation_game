@@ -2098,7 +2098,7 @@ _subresources={
 },
 "nodes": {
 "PATH:Skeleton3D": {
-"retarget/bone_map": Resource("res://assets/characters/humanoid_bone_map.tres"),
+"retarget/bone_map": Resource("res://assets/characters/shared/humanoid_bone_map.tres"),
 "retarget/remove_tracks/unmapped_bones": true
 }
 }
