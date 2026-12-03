@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
-## The NPC scene and its profile.
+## The shared Character scene made into an NPC by its CharacterData.
 
-const NPC := preload("res://entities/npc/npc.tscn")
-const BRUTE := preload("res://entities/npc/unique/void_brute.tres")
+const NPC := preload("res://entities/characters/character.tscn")
+const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
 
 
-func _npc(profile: NpcProfile) -> Npc:
-	var npc := NPC.instantiate() as Npc
-	npc.profile = profile
+func _npc(profile: CharacterData) -> Character:
+	var npc := NPC.instantiate() as Character
+	npc.character_data = profile
 	add_child(auto_free(npc))
 	return npc
 
@@ -76,21 +76,10 @@ func test_profile_body_can_be_applied_to_a_ready_creature() -> void:
 
 
 func test_empty_profile_keeps_the_scene_defaults() -> void:
-	var npc := _npc(NpcProfile.new())
+	var npc := _npc(CharacterData.new())
 	assert_object(npc.data).is_not_null()
 	assert_object(npc.weapon.weapon).is_null()
 	assert_bool(npc.inventory.is_empty()).is_true()
-
-
-func test_spawner_places_an_npc_made_from_the_profile() -> void:
-	var parent := auto_free(Node3D.new()) as Node3D
-	add_child(parent)
-	var npc := NpcSpawner.spawn(BRUTE, Transform3D(Basis.IDENTITY, Vector3(3, 0, 4)), parent)
-	assert_object(npc.get_parent()).is_same(parent)
-	assert_vector(npc.global_position).is_equal(Vector3(3, 0, 4))
-	assert_float(npc.health.max_health).is_equal(150.0)
-	(npc.controller as NpcController).tick(0.016)
-	assert_vector((npc.controller as NpcController).home_position).is_equal(Vector3(3, 0, 4))
 
 
 func test_two_npcs_share_a_profile_but_not_state() -> void:

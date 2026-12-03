@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## The VoidCreature entity on its own, as an NPC would use it, and as the player.
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 
 var _ground: StaticBody3D
@@ -31,8 +31,9 @@ func after_test() -> void:
 	_ground.free()
 
 
-func _spawn(scene: PackedScene, data: VoidData = null) -> VoidCreature:
-	var creature := scene.instantiate() as VoidCreature
+## [param scene] is a PackedScene or a CharacterData (both instantiate).
+func _spawn(scene: Resource, data: VoidData = null) -> VoidCreature:
+	var creature := scene.call(&"instantiate") as VoidCreature
 	if data != null:
 		creature.data = data
 	add_child(creature)

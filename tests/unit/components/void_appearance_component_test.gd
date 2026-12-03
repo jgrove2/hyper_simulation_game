@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Per-void looks: skin shade, eye colour and body shapes on the head.
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const CREST := preload("res://entities/void_creature/body_shapes/crest.tres")
 const BEARD := preload("res://entities/void_creature/body_shapes/full_beard.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")
@@ -23,8 +23,9 @@ func _look(
 	return look
 
 
-func _spawn(scene: PackedScene = VOID, look: VoidAppearance = null) -> VoidCreature:
-	var creature := scene.instantiate() as VoidCreature
+## [param scene] is a PackedScene or a CharacterData (both instantiate).
+func _spawn(scene: Resource = VOID, look: VoidAppearance = null) -> VoidCreature:
+	var creature := scene.call(&"instantiate") as VoidCreature
 	creature.appearance = look
 	add_child(creature)
 	return creature

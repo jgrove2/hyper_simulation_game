@@ -1,0 +1,40 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://game/game.gd" id="1_game"]
+[ext_resource type="Resource" path="res://entities/characters/player/player.tres" id="2_player"]
+[ext_resource type="PackedScene" path="res://worlds/zoo/zoo.tscn" id="3_zoo"]
+[ext_resource type="PackedScene" path="res://entities/camera/camera_rig.tscn" id="4_rig"]
+[ext_resource type="PackedScene" path="res://ui/hud/player_hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://ui/menus/pause_menu/pause_menu.tscn" id="6_pause"]
+[ext_resource type="PackedScene" path="res://ui/menus/death_screen/death_screen.tscn" id="7_death"]
+[ext_resource type="PackedScene" path="res://ui/inventory/inventory_screen.tscn" id="8_inventory"]
+[ext_resource type="PackedScene" path="res://ui/container/container_screen.tscn" id="9_container"]
+
+[node name="Game" type="Node3D"]
+script = ExtResource("1_game")
+player_data = ExtResource("2_player")
+default_world = ExtResource("3_zoo")
+camera_rig_scene = ExtResource("4_rig")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="HelpLabel" type="Label" parent="Hud"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 1200.0
+offset_bottom = 68.0
+text = "WASD / left stick: move. Mouse / right stick: aim. Left click / RT: attack (hold for heavy). Hold right click: block with a drawn weapon.
+Q/E: rotate camera. Wheel: zoom. Hold Ctrl: show loot. F: pick up / loot a body. Tab: next item. I: inventory. Esc: pause."
+
+[node name="PlayerHud" parent="." instance=ExtResource("5_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("6_pause")]
+
+[node name="DeathScreen" parent="." node_paths=PackedStringArray("pause_menu") instance=ExtResource("7_death")]
+pause_menu = NodePath("../PauseMenu")
+
+[node name="InventoryScreen" parent="." node_paths=PackedStringArray("pause_menu") instance=ExtResource("8_inventory")]
+pause_menu = NodePath("../PauseMenu")
+
+[node name="ContainerScreen" parent="." node_paths=PackedStringArray("pause_menu") instance=ExtResource("9_container")]
+pause_menu = NodePath("../PauseMenu")

@@ -27,7 +27,7 @@ func test_goto_map_select() -> void:
 
 func test_goto_map_remembers_map() -> void:
 	SceneRouter.goto_map(ZOO)
-	assert_str(SceneRouter.last_requested_path).is_equal(ZOO.scene_path)
+	assert_str(SceneRouter.last_requested_path).is_equal(SceneRouter.GAME_PATH)
 	assert_object(SceneRouter.current_map).is_same(ZOO)
 
 
@@ -35,7 +35,7 @@ func test_reload_current_map() -> void:
 	SceneRouter.goto_map(ZOO)
 	SceneRouter.last_requested_path = ""
 	SceneRouter.reload_current_map()
-	assert_str(SceneRouter.last_requested_path).is_equal(ZOO.scene_path)
+	assert_str(SceneRouter.last_requested_path).is_equal(SceneRouter.GAME_PATH)
 
 
 func test_reload_without_map_does_nothing() -> void:

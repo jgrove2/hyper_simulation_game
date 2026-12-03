@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Loadout: items go through the bag onto the body; the Resource is not changed.
 
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const DAGGER := preload("res://items/weapons/generic_dagger.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")

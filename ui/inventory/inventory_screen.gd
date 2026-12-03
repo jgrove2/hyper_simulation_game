@@ -25,6 +25,9 @@ signal closed
 ## are tossed forward and fall as physics objects.
 @export var drop_distance: float = 0.5
 @export var drop_height: float = 0.7
+## Where dropped items go (the Game sets the current world). Null = next to
+## the owner, under its parent.
+@export var drop_parent: Node
 
 var owner_creature: Node3D
 var inventory: InventoryComponent
@@ -298,7 +301,7 @@ func spawn_pickup(item: ItemData, count: int) -> ItemPickup:
 	var pickup := pickup_scene.instantiate() as ItemPickup
 	pickup.item = item
 	pickup.count = count
-	var world := owner_creature.get_parent()
+	var world := drop_parent if drop_parent != null else owner_creature.get_parent()
 	world.add_child(pickup)
 	var forward := -owner_creature.global_basis.z
 	forward = Vector3(forward.x, 0.0, forward.z).normalized()

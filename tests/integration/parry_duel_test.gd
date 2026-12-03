@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 ## physics space is only needed for the hitbox query.
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
-const BRUTE := preload("res://entities/npc/unique/void_brute.tres")
+const PLAYER := preload("res://entities/characters/player/player.tres")
+const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const STEP := 1.0 / 60.0
 
@@ -174,8 +174,10 @@ func _player(at: Vector3) -> VoidCreature:
 	return player
 
 
-func _brute(at: Vector3) -> Npc:
-	var brute: Npc = auto_free(NpcSpawner.spawn(BRUTE, Transform3D(Basis.IDENTITY, at), self))
+func _brute(at: Vector3) -> Character:
+	var brute: Character = auto_free(BRUTE.instantiate())
+	brute.position = at
+	add_child(brute)
 	_prepare(brute, at)
 	var brain := brute.controller as NpcController
 	brain.set_physics_process(false)

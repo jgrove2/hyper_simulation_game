@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## NpcController: the pure decisions, then a real NPC stepped by hand next to
 ## a stand-in target (no ground, no navigation, no engine physics).
 
-const NPC := preload("res://entities/npc/npc.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const NPC := preload("res://entities/characters/character.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const IDLE := NpcController.State.IDLE
 const ALERT := NpcController.State.ALERT
@@ -13,7 +13,7 @@ const RETURN := NpcController.State.RETURN
 const STEP := 1.0 / 60.0
 const REACH := 1.4
 
-var _npc: Npc
+var _npc: Character
 var _brain: NpcController
 var _target: Node3D
 var _kinds: Array = []
@@ -232,7 +232,7 @@ func test_lost_target_means_holster_and_walk_home() -> void:
 
 func test_ignores_everyone_but_the_player_group_and_the_dead() -> void:
 	_target.remove_from_group(&"player")
-	var other: Npc = auto_free(NPC.instantiate())
+	var other: Character = auto_free(NPC.instantiate())
 	add_child(other)
 	other.set_physics_process(false)
 	other.controller.set_physics_process(false)

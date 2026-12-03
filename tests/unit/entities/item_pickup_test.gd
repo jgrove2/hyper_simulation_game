@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## PickupComponent: focus, cycling, interact, show pickups, auto-pickup, a full bag.
 
 const PICKUP := preload("res://entities/pickups/item_pickup.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const SPEAR := preload("res://items/weapons/generic_spear.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")

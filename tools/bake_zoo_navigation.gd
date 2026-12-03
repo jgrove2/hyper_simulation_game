@@ -20,7 +20,7 @@ func _initialize() -> void:
 	mesh.agent_height = 1.5
 	mesh.agent_max_climb = 0.25
 	var zoo := (load(ZOO) as PackedScene).instantiate()
-	# Only the colliders matter; without its script the zoo spawns nothing.
+	# Only the colliders matter: spawners, pickups and the rest go.
 	zoo.set_script(null)
 	for child in zoo.get_children():
 		if not child.is_in_group(&"navigation_source"):
