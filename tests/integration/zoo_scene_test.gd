@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Loads the real zoo scene and checks its wiring.
 
-const ZOO_MAP := preload("res://world/maps/game_zoo.tres")
+const ZOO_MAP := preload("res://worlds/maps/game_zoo.tres")
 
 
 func test_zoo_map_points_at_existing_scene() -> void:
@@ -29,7 +29,7 @@ func test_pause_in_zoo() -> void:
 
 
 func test_zoo_has_grass_everywhere_but_under_crates() -> void:
-	var runner := scene_runner("res://world/zoo/zoo.tscn")
+	var runner := scene_runner("res://worlds/zoo/zoo.tscn")
 	var zoo := runner.scene() as Zoo
 	var grass := zoo.get_node("Grass") as GrassField
 	assert_vector(grass.size).is_equal(Vector2(40, 40))

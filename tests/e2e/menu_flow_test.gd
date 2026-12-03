@@ -21,7 +21,7 @@ func test_main_menu_to_zoo() -> void:
 	var select_runner := scene_runner(SceneRouter.last_requested_path)
 	var select := select_runner.scene() as MapSelect
 	select.get_map_buttons()[0].pressed.emit()
-	assert_str(SceneRouter.last_requested_path).is_equal("res://world/zoo/zoo.tscn")
+	assert_str(SceneRouter.last_requested_path).is_equal("res://worlds/zoo/zoo.tscn")
 
 	var zoo_runner := scene_runner(SceneRouter.last_requested_path)
 	assert_object(zoo_runner.scene().get_node_or_null("%PlayerSpawn")).is_not_null()

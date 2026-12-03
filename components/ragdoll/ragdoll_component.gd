@@ -179,13 +179,22 @@ func _is_still() -> bool:
 	var asleep := true
 	var still := _still_from.size() == bodies.size()
 	for i in bodies.size():
-		if not PhysicsServer3D.body_get_state(bodies[i].get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING):
+		if not PhysicsServer3D.body_get_state(
+			bodies[i].get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING
+		):
 			asleep = false
 		if still:
 			var from := _still_from[i]
 			var now := bodies[i].global_transform
-			still = now.origin.distance_to(from.origin) <= SETTLE_DISTANCE \
-					and now.basis.get_rotation_quaternion().angle_to(from.basis.get_rotation_quaternion()) <= SETTLE_TURN
+			still = (
+				now.origin.distance_to(from.origin) <= SETTLE_DISTANCE
+				and (
+					now.basis.get_rotation_quaternion().angle_to(
+						from.basis.get_rotation_quaternion()
+					)
+					<= SETTLE_TURN
+				)
+			)
 	if not still and not asleep:
 		_still_from.clear()
 		for node in bodies:
@@ -203,6 +212,7 @@ func _ignore_creatures() -> void:
 
 
 # --- BONES --------------------------------------------------------------------
+
 
 func _has_bones(skeleton: Skeleton3D) -> bool:
 	if profile != null:
@@ -308,6 +318,7 @@ func _parent_bone(index: int, skeleton: Skeleton3D) -> int:
 
 # --- BODY ---------------------------------------------------------------------
 
+
 func _start_body(impulse: Vector3) -> void:
 	_rigid = RigidBody3D.new()
 	_rigid.name = "Ragdoll"
@@ -329,8 +340,12 @@ func _start_body(impulse: Vector3) -> void:
 		var box := BoxShape3D.new()
 		box.size = bounds.size
 		shape.shape = box
-		_rigid_start = model.get_model_transform() * Transform3D(Basis.IDENTITY, bounds.get_center())
-		lengthwise = _rigid_start.basis.z if bounds.size.z >= bounds.size.x else _rigid_start.basis.x
+		_rigid_start = (
+			model.get_model_transform() * Transform3D(Basis.IDENTITY, bounds.get_center())
+		)
+		lengthwise = (
+			_rigid_start.basis.z if bounds.size.z >= bounds.size.x else _rigid_start.basis.x
+		)
 	else:
 		shape.shape = collision.shape if collision != null else SphereShape3D.new()
 		_rigid_start = collision.global_transform if collision != null else body.global_transform
@@ -349,4 +364,6 @@ func _start_body(impulse: Vector3) -> void:
 ## Moves the model with the tumbling body.
 func _sync_body() -> void:
 	if _rigid != null:
-		model.set_ragdoll_motion(_rigid.global_transform * _rigid_start.affine_inverse(), _rigid.global_position)
+		model.set_ragdoll_motion(
+			_rigid.global_transform * _rigid_start.affine_inverse(), _rigid.global_position
+		)

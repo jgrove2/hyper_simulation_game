@@ -37,7 +37,9 @@ func test_diagonal_input_is_not_faster() -> void:
 
 
 func test_analog_input_keeps_magnitude() -> void:
-	assert_float(MovementComponent.input_to_world(Vector2(0.5, 0), 0.0).length()).is_equal_approx(0.5, 0.001)
+	assert_float(MovementComponent.input_to_world(Vector2(0.5, 0), 0.0).length()).is_equal_approx(
+		0.5, 0.001
+	)
 
 
 func test_accelerates_to_full_speed() -> void:
@@ -56,7 +58,9 @@ func test_decelerates_to_stop() -> void:
 
 func test_exhaustion_slows_movement() -> void:
 	_stamina.try_spend(_stamina.max_stamina)
-	assert_float(_movement.get_max_speed()).is_equal_approx(4.0 * _stamina.exhausted_move_multiplier, 0.001)
+	assert_float(_movement.get_max_speed()).is_equal_approx(
+		4.0 * _stamina.exhausted_move_multiplier, 0.001
+	)
 
 
 func test_moving_signals() -> void:

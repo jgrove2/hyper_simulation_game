@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MapCatalog" format=3]
+
+[ext_resource type="Script" path="res://worlds/maps/map_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://worlds/maps/map_data.gd" id="2_mapdata"]
+[ext_resource type="Resource" path="res://worlds/maps/game_zoo.tres" id="3_zoo"]
+
+[resource]
+script = ExtResource("1_catalog")
+maps = Array[ExtResource("2_mapdata")]([ExtResource("3_zoo")])

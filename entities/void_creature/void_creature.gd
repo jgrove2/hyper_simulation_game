@@ -1,0 +1,176 @@
+class_name VoidCreature
+extends Creature
+## A void creature: the body of the player and of every humanoid NPC.
+##
+## Everything a Creature has, plus a hitbox, weapon (fists when nothing is
+## equipped), melee attack, parry, off hand (shield) and a facing ring. It is
+## drawn by a PixelModel: a
+## rigged 3D model (Mixamo-compatible skeleton) rendered as live pixel art
+## that turns freely to face the aim. Each step it feeds the controller's
+## attack button to the MeleeAttackComponent and the block button to the
+## ParryComponent (a press opens a parry window) and, with a shield, to the
+## OffHandComponent (holding blocks). While stunned it drops all of that.
+## Who is in control is the only difference between the player
+## (PlayerController) and an NPC.
+##
+## Idle and jog clips play as a blend steered by velocity relative to the
+## facing. WeaponVisualComponent shows the equipped weapon on the body or in
+## the hand; CombatAnimator plays attack and hit clips over the locomotion.
+## VoidAppearanceComponent shows the void's own skin shade, eye colour and
+## body shapes ([member appearance], else the data's).
+
+## This void's own look. Wins over VoidData.appearance, so one NPC can look
+## different from the rest of its kind (a spawner sets this). Null = use
+## the data's.
+@export var appearance: VoidAppearance:
+	set(value):
+		appearance = value
+		if is_node_ready():
+			_apply_appearance()
+
+@onready var weapon: WeaponComponent = $WeaponComponent
+@onready var facing_indicator: FacingIndicator = $FacingIndicator
+@onready var hitbox: HitboxComponent = $HitboxComponent
+@onready var attack: MeleeAttackComponent = $MeleeAttackComponent
+@onready var model: PixelModel = $Model
+@onready var off_hand: OffHandComponent = $OffHandComponent
+@onready var parry: ParryComponent = $ParryComponent
+@onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
+@onready var appearance_component: VoidAppearanceComponent = $VoidAppearanceComponent
+
+var _attack_was_held: bool = false
+## Attack input is ignored until the button is let go (it drew the weapon).
+var _attack_blocked: bool = false
+
+
+func _ready() -> void:
+	super()
+	weapon.weapon_changed.connect(_on_weapon_changed)
+	attack.struck.connect(_on_struck)
+	parry.parried.connect(_on_parried)
+
+
+func apply_data() -> void:
+	if data is VoidData:
+		var void_data := data as VoidData
+		facing_indicator.visible = void_data.show_facing_indicator
+		if model.locomotion != void_data.locomotion:
+			model.locomotion = void_data.locomotion
+		if model.actions != void_data.combat_animations:
+			model.actions = void_data.combat_animations
+		if void_data.model_scene != null and model.model_scene != void_data.model_scene:
+			model.model_scene = void_data.model_scene
+		model.locomotion_speed = void_data.jog_animation_speed
+	super()
+	if data is VoidData:
+		var void_data := data as VoidData
+		model.pixel_size = model.capture_size.y / float(void_data.capture_pixels)
+		model.emission_strength = void_data.eye_glow
+		model.glow_halo = void_data.eye_halo
+		model.soft_glow_radius = void_data.eye_soft_glow_radius
+		model.soft_glow = void_data.eye_soft_glow
+	_apply_appearance()
+
+
+## The look shown now: [member appearance], else the data's, else null.
+func get_appearance() -> VoidAppearance:
+	if appearance != null:
+		return appearance
+	return (data as VoidData).appearance if data is VoidData else null
+
+
+func _apply_appearance() -> void:
+	if appearance_component != null:
+		appearance_component.appearance = get_appearance()
+
+
+func _update_actions(delta: float) -> void:
+	var held := controller.is_attack_held() if controller != null else false
+	var block_held := controller.is_block_held() if controller != null else false
+	if is_stunned():
+		_update_stunned(held, block_held, delta)
+		return
+	attack.update(_filter_attack(held), delta)
+	if controller != null and controller.is_toggle_weapon_pressed() and not attack.is_busy():
+		weapon_visual.toggle()
+	# Guarding needs the weapon ready and no swing under way; a shield also
+	# needs the weapon drawn (on the back it can't be raised).
+	var can_guard := weapon_visual.is_ready_to_attack() and not attack.is_busy()
+	if off_hand.shield != null:
+		can_guard = can_guard and weapon_visual.drawn
+	parry.update(block_held, delta, can_guard)
+	off_hand.set_blocking(block_held and can_guard)
+	movement.speed_multiplier = off_hand.get_move_multiplier()
+
+
+## Stunned: no attack, block or parry; buttons held now count again only
+## once they are let go.
+func _update_stunned(held: bool, block_held: bool, delta: float) -> void:
+	attack.cancel()
+	attack.update(false, delta)
+	_attack_was_held = held
+	_attack_blocked = true
+	parry.cancel()
+	parry.update(block_held, delta, false)
+	off_hand.set_blocking(false)
+	movement.speed_multiplier = 1.0
+
+
+## A holstered weapon can't attack: the press draws it instead, and the
+## button counts again once the weapon is fully drawn and it has been let go.
+## Presses while drawing or sheathing do nothing. Fists always attack.
+## No attack during a parry window or its recovery either (the button
+## counts again once let go).
+func _filter_attack(held: bool) -> bool:
+	var pressed := held and not _attack_was_held
+	_attack_was_held = held
+	if not held:
+		_attack_blocked = false
+	elif not attack.is_busy() and parry.is_busy():
+		_attack_blocked = true
+	elif not attack.is_busy() and not weapon_visual.is_ready_to_attack():
+		_attack_blocked = true
+		if pressed and not weapon_visual.is_drawing() and not weapon_visual.drawn:
+			weapon_visual.draw()
+	return held and not _attack_blocked
+
+
+func _cancel_actions() -> void:
+	attack.cancel()
+	parry.cancel()
+	off_hand.set_blocking(false)
+	movement.speed_multiplier = 1.0
+
+
+## stun > attack > hurt > walk > idle. Without an attack clip the model keeps
+## its walk or idle pose while it swings. The velocity steers the jog blend
+## (forward, backward or strafing, relative to where the creature faces).
+func _update_sprite_state() -> void:
+	model.move_velocity = velocity
+	if not is_stunned() and attack.is_attacking() and visual.has_state(&"attack"):
+		visual.set_state(&"attack", attack.get_animation_speed())
+	else:
+		super()
+
+
+## Swings flatten the grass in the hit area (weapons whose slash data says so).
+func _on_struck(_kind: WeaponComponent.AttackKind, _targets: Array[HurtboxComponent]) -> void:
+	var active := weapon.get_active_weapon()
+	if active == null or active.slash_effect == null or not active.slash_effect.flatten_grass:
+		return
+	for grass in get_tree().get_nodes_in_group(&"grass_field"):
+		if grass.has_method(&"stamp_trample_sector"):
+			grass.stamp_trample_sector(
+				global_position, facing.aim_vector, active.hit_radius, active.hit_arc_degrees
+			)
+
+
+func _on_weapon_changed(_new_weapon: WeaponData) -> void:
+	attack.cancel()
+	parry.cancel()
+
+
+## A short hit pause marks parries the player takes part in.
+func _on_parried(hit: HitData, perfect: bool) -> void:
+	if is_in_group(&"player") or (hit.source != null and hit.source.is_in_group(&"player")):
+		HitPause.trigger(get_tree(), HitPause.PERFECT_PARRY if perfect else HitPause.PARRY)

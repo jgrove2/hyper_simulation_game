@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShieldData" format=3]
+
+[ext_resource type="Script" path="res://items/shields/shield_data.gd" id="1_shield"]
+[ext_resource type="PackedScene" path="res://assets/weapons/shield/shield.glb" id="2_model"]
+
+[resource]
+script = ExtResource("1_shield")
+model_scene = ExtResource("2_model")
+holster_position = Vector3(0, 0, -0.08)
+holster_rotation_degrees = Vector3(0, 180, 15)
+block_idle_clip = &"shield_block_idle"
+block_clip = &"shield_block"
+id = &"wooden_shield"
+display_name = "Wooden Shield"
+description = "A round plank shield. Stops most of a blow from the front."
+weight = 3.0
+model = ExtResource("2_model")

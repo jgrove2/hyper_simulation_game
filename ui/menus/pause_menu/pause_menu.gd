@@ -5,7 +5,8 @@ extends CanvasLayer
 ## Toggled by the "pause" action (Esc / gamepad Start). Pauses the scene
 ## tree while open; it keeps running itself (process_mode ALWAYS).
 ## Set [member can_pause] false while another overlay owns the screen
-## (death screen, later the inventory).
+## (death screen, inventory). While it is false the pause action is left
+## for that overlay (Esc closes the inventory).
 
 signal opened
 signal closed
@@ -32,7 +33,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"pause"):
+	if event.is_action_pressed(&"pause") and (can_pause or is_open()):
 		get_viewport().set_input_as_handled()
 		toggle()
 

@@ -1,0 +1,36 @@
+[gd_resource type="AnimationLibrary" format=3]
+
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_draw.res" id="1_sword_draw"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_sheathe.res" id="2_sword_sheathe"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_idle.res" id="3_sword_idle"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_light_a.res" id="4_sword_light_a"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_light_b.res" id="11_sword_light_b"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_heavy.res" id="5_sword_heavy"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hook_punch_left.res" id="6_hook_punch_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hook_punch.res" id="8_hook_punch"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/hit_light.res" id="9_hit_light"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/hit_heavy.res" id="10_hit_heavy"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/dagger_stab.res" id="11_dagger_stab"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block.res" id="12_shield_block"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block_idle.res" id="13_shield_block_idle"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/Sword_Block.res" id="14_sword_block"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/Hit_Knockback.res" id="15_hit_knockback"]
+
+[resource]
+_data = {
+&"sword_draw": ExtResource("1_sword_draw"),
+&"sword_sheathe": ExtResource("2_sword_sheathe"),
+&"sword_idle": ExtResource("3_sword_idle"),
+&"sword_light_a": ExtResource("4_sword_light_a"),
+&"sword_light_b": ExtResource("11_sword_light_b"),
+&"sword_heavy": ExtResource("5_sword_heavy"),
+&"hook_punch": ExtResource("8_hook_punch"),
+&"hook_punch_left": ExtResource("6_hook_punch_left"),
+&"hit_light": ExtResource("9_hit_light"),
+&"hit_heavy": ExtResource("10_hit_heavy"),
+&"dagger_stab": ExtResource("11_dagger_stab"),
+&"shield_block": ExtResource("12_shield_block"),
+&"shield_block_idle": ExtResource("13_shield_block_idle"),
+&"sword_block": ExtResource("14_sword_block"),
+&"hit_knockback": ExtResource("15_hit_knockback")
+}

@@ -1,0 +1,155 @@
+[gd_scene load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://entities/void_creature/void_creature.gd" id="1_void"]
+[ext_resource type="Resource" path="res://entities/void_creature/generic_void.tres" id="16_data"]
+[ext_resource type="Script" path="res://components/health/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://components/stamina/stamina_component.gd" id="3_stamina"]
+[ext_resource type="Script" path="res://components/status_effects/status_effect_component.gd" id="4_effects"]
+[ext_resource type="Script" path="res://components/hurtbox/hurtbox_component.gd" id="5_hurtbox"]
+[ext_resource type="Script" path="res://components/weapon/weapon_component.gd" id="6_weapon"]
+[ext_resource type="Resource" path="res://items/weapons/fists.tres" id="7_fists"]
+[ext_resource type="Script" path="res://components/movement/movement_component.gd" id="8_movement"]
+[ext_resource type="Script" path="res://components/facing/facing_component.gd" id="9_facing"]
+[ext_resource type="Script" path="res://components/visuals/pixel_model.gd" id="11_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/void_creature.glb" id="12_glb"]
+[ext_resource type="Script" path="res://components/visuals/facing_indicator.gd" id="15_indicator"]
+[ext_resource type="Script" path="res://components/hitbox/hitbox_component.gd" id="17_hitbox"]
+[ext_resource type="Script" path="res://components/attack/melee_attack_component.gd" id="18_attack"]
+[ext_resource type="Script" path="res://components/visuals/weapon_visual_component.gd" id="20_weapon_visual"]
+[ext_resource type="Script" path="res://components/visuals/combat_animator.gd" id="21_combat_animator"]
+[ext_resource type="Script" path="res://components/visuals/void_appearance_component.gd" id="22_appearance"]
+[ext_resource type="Script" path="res://components/ragdoll/ragdoll_component.gd" id="31_ragdoll"]
+
+[ext_resource type="Script" path="res://components/combat/off_hand_component.gd" id="40_off_hand"]
+[ext_resource type="Script" path="res://components/visuals/shield_visual_component.gd" id="41_shield_visual"]
+[ext_resource type="Script" path="res://components/combat/stun_component.gd" id="42_stun"]
+[ext_resource type="Script" path="res://components/combat/parry_component.gd" id="43_parry"]
+[ext_resource type="Script" path="res://components/visuals/stun_indicator.gd" id="44_stun_indicator"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.25
+height = 1.5
+
+[node name="VoidCreature" type="CharacterBody3D" node_paths=PackedStringArray("visual")]
+script = ExtResource("1_void")
+data = ExtResource("16_data")
+visual = NodePath("Model")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="StaminaComponent" type="Node" parent="."]
+script = ExtResource("3_stamina")
+
+[node name="StatusEffectComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
+script = ExtResource("4_effects")
+health = NodePath("../HealthComponent")
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health", "status_effects", "parry", "off_hand")]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_hurtbox")
+health = NodePath("../HealthComponent")
+status_effects = NodePath("../StatusEffectComponent")
+parry = NodePath("../ParryComponent")
+off_hand = NodePath("../OffHandComponent")
+
+[node name="Shape" type="CollisionShape3D" parent="HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="WeaponComponent" type="Node" parent="." node_paths=PackedStringArray("stamina", "wielder")]
+script = ExtResource("6_weapon")
+unarmed = ExtResource("7_fists")
+stamina = NodePath("../StaminaComponent")
+wielder = NodePath("..")
+
+[node name="MovementComponent" type="Node" parent="." node_paths=PackedStringArray("body", "stamina")]
+script = ExtResource("8_movement")
+body = NodePath("..")
+stamina = NodePath("../StaminaComponent")
+
+[node name="FacingComponent" type="Node" parent="."]
+script = ExtResource("9_facing")
+
+[node name="Model" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
+script = ExtResource("11_model")
+facing = NodePath("../FacingComponent")
+model_scene = ExtResource("12_glb")
+
+[node name="FacingIndicator" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
+script = ExtResource("15_indicator")
+facing = NodePath("../FacingComponent")
+
+[node name="HitboxComponent" type="Node3D" parent="." node_paths=PackedStringArray("own_hurtbox")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+script = ExtResource("17_hitbox")
+own_hurtbox = NodePath("../HurtboxComponent")
+
+[node name="MeleeAttackComponent" type="Node" parent="." node_paths=PackedStringArray("weapon", "hitbox", "facing", "stamina", "stun")]
+script = ExtResource("18_attack")
+weapon = NodePath("../WeaponComponent")
+hitbox = NodePath("../HitboxComponent")
+facing = NodePath("../FacingComponent")
+stamina = NodePath("../StaminaComponent")
+stun = NodePath("../StunComponent")
+
+[node name="StunComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
+script = ExtResource("42_stun")
+health = NodePath("../HealthComponent")
+
+[node name="ParryComponent" type="Node" parent="." node_paths=PackedStringArray("weapon", "facing", "wielder")]
+script = ExtResource("43_parry")
+weapon = NodePath("../WeaponComponent")
+facing = NodePath("../FacingComponent")
+wielder = NodePath("..")
+
+[node name="OffHandComponent" type="Node" parent="." node_paths=PackedStringArray("facing", "stamina", "wielder", "stun")]
+script = ExtResource("40_off_hand")
+facing = NodePath("../FacingComponent")
+stamina = NodePath("../StaminaComponent")
+wielder = NodePath("..")
+stun = NodePath("../StunComponent")
+
+[node name="WeaponVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "weapon", "attack", "animator")]
+script = ExtResource("20_weapon_visual")
+model = NodePath("../Model")
+weapon = NodePath("../WeaponComponent")
+attack = NodePath("../MeleeAttackComponent")
+animator = NodePath("../CombatAnimator")
+
+[node name="ShieldVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "off_hand", "weapon_visual")]
+script = ExtResource("41_shield_visual")
+model = NodePath("../Model")
+off_hand = NodePath("../OffHandComponent")
+weapon_visual = NodePath("../WeaponVisualComponent")
+
+[node name="CombatAnimator" type="Node" parent="." node_paths=PackedStringArray("model", "weapon", "attack", "hurtbox", "off_hand", "parry", "stun")]
+script = ExtResource("21_combat_animator")
+model = NodePath("../Model")
+weapon = NodePath("../WeaponComponent")
+attack = NodePath("../MeleeAttackComponent")
+hurtbox = NodePath("../HurtboxComponent")
+off_hand = NodePath("../OffHandComponent")
+parry = NodePath("../ParryComponent")
+stun = NodePath("../StunComponent")
+
+[node name="StunIndicator" type="Node3D" parent="." node_paths=PackedStringArray("stun")]
+script = ExtResource("44_stun_indicator")
+stun = NodePath("../StunComponent")
+height = 1.75
+
+[node name="VoidAppearanceComponent" type="Node" parent="." node_paths=PackedStringArray("model")]
+script = ExtResource("22_appearance")
+model = NodePath("../Model")
+
+[node name="RagdollComponent" type="Node" parent="." node_paths=PackedStringArray("model", "body", "collision")]
+script = ExtResource("31_ragdoll")
+model = NodePath("../Model")
+body = NodePath("..")
+collision = NodePath("../Collision")

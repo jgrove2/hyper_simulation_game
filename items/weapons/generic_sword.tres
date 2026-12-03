@@ -1,24 +1,38 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_7qvwt"]
-[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_wj1cc"]
-[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_t24kv"]
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_hm21d"]
 [ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_clb0b"]
-
-[sub_resource type="Resource" id="Resource_vpmml"]
-script = ExtResource("2_wj1cc")
-total_damage = 8.0
-id = &"bleed"
-display_name = "Bleed"
-
-[sub_resource type="Resource" id="Resource_gmlcs"]
-script = ExtResource("3_t24kv")
-effect = SubResource("Resource_vpmml")
+[ext_resource type="PackedScene" path="res://assets/weapons/sword/sword.glb" id="6_model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/sword/sword_sheath.glb" id="7_sheath"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
 
 [sub_resource type="Resource" id="Resource_84o5h"]
 script = ExtResource("5_clb0b")
 band_width = 0.45
+
+[sub_resource type="Resource" id="Resource_light_a"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_light_a"
+start_time = 0.03
+contact_time = 0.26
+end_time = 0.95
+
+[sub_resource type="Resource" id="Resource_light_b"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_light_b"
+start_time = 0.03
+contact_time = 0.24
+end_time = 1.05
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_heavy"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_heavy"
+start_time = 0.0
+hold_time = 0.18
+contact_time = 0.32
+end_time = 0.9
+release_speed = 1.5
 
 [resource]
 script = ExtResource("4_hm21d")
@@ -27,10 +41,30 @@ hit_radius = 1.4
 light_stamina_cost = 12.0
 heavy_stamina_cost = 28.0
 required_skill = &"swords"
+light_strike_time = 0.24
 sprite_set = &"sword"
 slash_effect = SubResource("Resource_84o5h")
+model_scene = ExtResource("6_model")
+sheath_scene = ExtResource("7_sheath")
+hand_position = Vector3(0.042, 0, -0.026)
+hand_rotation_degrees = Vector3(10, 0, -25)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.073, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_light_a"), SubResource("Resource_light_b")])
+heavy_attack = SubResource("Resource_heavy")
+parry_mode = 1
+parry_window = 0.25
+perfect_parry_window = 0.1
+parry_recovery = 0.35
+parry_arc_degrees = 120.0
+perfect_parry_stun_duration = 1.5
 id = &"generic_sword"
 display_name = "Sword"
-description = "A plain arming sword. Deep cuts bleed."
+description = "A plain arming sword."
 weight = 3.0
-abilities = Array[ExtResource("1_7qvwt")]([SubResource("Resource_gmlcs")])

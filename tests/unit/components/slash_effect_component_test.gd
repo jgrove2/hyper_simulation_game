@@ -80,13 +80,19 @@ func test_turns_to_locked_aim_and_ignores_later_aim() -> void:
 	_facing.aim_vector = Vector3.BACK
 	_run(false, 0.05)
 	assert_float(_effect.rotation.y).is_equal_approx(FacingComponent.yaw_of(Vector3.RIGHT), 0.001)
-	assert_object(_effect.sweep.mesh).is_same(_effect.get_sector_mesh(SWORD.slash_effect.inner_radius, SWORD.hit_radius, SWORD.hit_arc_degrees))
+	assert_object(_effect.sweep.mesh).is_same(
+		_effect.get_sector_mesh(
+			SWORD.slash_effect.inner_radius, SWORD.hit_radius, SWORD.hit_arc_degrees
+		)
+	)
 
 
 func test_light_sweep_is_half_done_on_the_strike_then_fades() -> void:
 	var struck_progress := []
-	_attack.struck.connect(func(_k: WeaponComponent.AttackKind, _t: Array[HurtboxComponent]) -> void:
-		struck_progress.append(_effect.get_sweep_progress()))
+	_attack.struck.connect(
+		func(_k: WeaponComponent.AttackKind, _t: Array[HurtboxComponent]) -> void:
+			struck_progress.append(_effect.get_sweep_progress())
+	)
 	_light()
 	assert_bool(_effect.active).is_true()
 	assert_float(_effect.get_sweep_progress()).is_equal(0.0)
@@ -133,7 +139,9 @@ func test_early_heavy_release_sweeps_narrower() -> void:
 
 func test_light_has_no_telegraph_colour_light_tint() -> void:
 	_light()
-	var color: Color = (_effect.sweep.material_override as ShaderMaterial).get_shader_parameter(&"color")
+	var color: Color = (_effect.sweep.material_override as ShaderMaterial).get_shader_parameter(
+		&"color"
+	)
 	assert_bool(color.is_equal_approx(SWORD.slash_effect.color)).is_true()
 
 

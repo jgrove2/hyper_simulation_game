@@ -1,5 +1,4 @@
-@abstract
-class_name StatusEffect
+@abstract class_name StatusEffect
 extends RefCounted
 ## Runtime instance of a status effect on one target.
 ##
@@ -18,6 +17,5 @@ func _init(effect_data: StatusEffectData, effect_potency: float = 1.0) -> void:
 
 ## Advances the effect by [param delta] seconds against [param target].
 @abstract func tick(delta: float, target: StatusEffectComponent) -> void
-
 
 @abstract func is_finished() -> bool

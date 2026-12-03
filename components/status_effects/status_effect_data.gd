@@ -1,5 +1,4 @@
-@abstract
-class_name StatusEffectData
+@abstract class_name StatusEffectData
 extends Resource
 ## Base Resource for a status effect's tuning (bleed now; poison, burn later).
 ##
@@ -10,7 +9,6 @@ extends Resource
 ## Stable id used for resistances (e.g. &"bleed").
 @export var id: StringName = &""
 @export var display_name: String = ""
-
 
 ## Returns a new runtime instance scaled by [param potency] (1.0 = full,
 ## lowered by resistance).

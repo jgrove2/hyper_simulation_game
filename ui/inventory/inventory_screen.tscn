@@ -1,0 +1,158 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://ui/inventory/inventory_screen.gd" id="1_inventory"]
+[ext_resource type="Script" path="res://ui/inventory/world_drop_area.gd" id="2_drop"]
+[ext_resource type="Script" path="res://ui/inventory/player_preview.gd" id="3_preview"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+bg_color = Color(0.09, 0.085, 0.115, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.28, 0.36, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="InventoryScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 15
+script = ExtResource("1_inventory")
+
+[node name="Dim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+script = ExtResource("2_drop")
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(920, 470)
+layout_mode = 2
+theme_override_styles/panel = SubResource("PanelStyle")
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Columns" type="HBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Character" type="VBoxContainer" parent="Center/Panel/Margin/Columns"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/Columns/Character"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Equipped"
+
+[node name="Row" type="HBoxContainer" parent="Center/Panel/Margin/Columns/Character"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LeftSlots" type="VBoxContainer" parent="Center/Panel/Margin/Columns/Character/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Preview" type="SubViewportContainer" parent="Center/Panel/Margin/Columns/Character/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 360)
+layout_mode = 2
+script = ExtResource("3_preview")
+
+[node name="RightSlots" type="VBoxContainer" parent="Center/Panel/Margin/Columns/Character/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Hint" type="Label" parent="Center/Panel/Margin/Columns/Character"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Drag the preview to turn it."
+horizontal_alignment = 1
+
+[node name="Bag" type="VBoxContainer" parent="Center/Panel/Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Center/Panel/Margin/Columns/Bag"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/Columns/Bag/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "Inventory"
+
+[node name="WeightLabel" type="Label" parent="Center/Panel/Margin/Columns/Bag/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Margin/Columns/Bag"]
+custom_minimum_size = Vector2(424, 264)
+layout_mode = 2
+size_flags_horizontal = 0
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="Center/Panel/Margin/Columns/Bag/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 8
+
+[node name="Details" type="HBoxContainer" parent="Center/Panel/Margin/Columns/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Text" type="VBoxContainer" parent="Center/Panel/Margin/Columns/Bag/Details"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NameLabel" type="Label" parent="Center/Panel/Margin/Columns/Bag/Details/Text"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="DescriptionLabel" type="Label" parent="Center/Panel/Margin/Columns/Bag/Details/Text"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 80)
+layout_mode = 2
+autowrap_mode = 3
+max_lines_visible = 4
+
+[node name="Buttons" type="VBoxContainer" parent="Center/Panel/Margin/Columns/Bag/Details"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UseButton" type="Button" parent="Center/Panel/Margin/Columns/Bag/Details/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Use"
+
+[node name="DropButton" type="Button" parent="Center/Panel/Margin/Columns/Bag/Details/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Drop"

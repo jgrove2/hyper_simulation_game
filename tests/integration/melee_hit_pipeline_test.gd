@@ -51,7 +51,7 @@ func _c(entity: Node, component: String) -> Node:
 	return entity.get_node(component)
 
 
-func test_sword_hit_damages_and_bleeds_target() -> void:
+func test_sword_hit_deals_only_direct_damage() -> void:
 	var weapon := _c(_attacker, "WeaponComponent") as WeaponComponent
 	var hurtbox := _c(_target, "HurtboxComponent") as HurtboxComponent
 	var health := _c(_target, "HealthComponent") as HealthComponent
@@ -60,13 +60,12 @@ func test_sword_hit_damages_and_bleeds_target() -> void:
 
 	hurtbox.receive_hit(weapon.perform_attack(WeaponComponent.AttackKind.LIGHT))
 	assert_float(health.current_health).is_equal(100.0 - SWORD.base_damage)
-	assert_bool(effects.has_effect(&"bleed")).is_true()
+	assert_bool(effects.has_effect(&"bleed")).is_false()
 
-	var bleed := SWORD.abilities[0].effect as BleedEffectData
+	# No damage over time: health stays put after the hit.
 	for i in 20:
 		effects.tick(1.0)
-	assert_float(health.current_health).is_equal_approx(100.0 - SWORD.base_damage - bleed.total_damage, 0.001)
-	assert_bool(effects.has_effect(&"bleed")).is_false()
+	assert_float(health.current_health).is_equal(100.0 - SWORD.base_damage)
 
 
 func test_hit_source_is_attacker() -> void:

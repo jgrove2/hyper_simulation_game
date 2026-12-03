@@ -2,6 +2,33 @@
 
 [ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_36cf2"]
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_ayruf"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="3_attack_anim"]
+
+[sub_resource type="Resource" id="Resource_punch_right"]
+script = ExtResource("3_attack_anim")
+clip = &"hook_punch"
+start_time = 0.1
+contact_time = 0.29
+end_time = 0.7
+spine_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_punch_left"]
+script = ExtResource("3_attack_anim")
+clip = &"hook_punch_left"
+start_time = 0.1
+contact_time = 0.29
+end_time = 0.7
+spine_weight = 1.0
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_hook"]
+script = ExtResource("3_attack_anim")
+clip = &"hook_punch"
+hold_time = 0.2
+contact_time = 0.29
+end_time = 0.95
+release_speed = 2.0
+spine_weight = 1.0
 
 [resource]
 script = ExtResource("2_ayruf")
@@ -14,7 +41,13 @@ light_strike_time = 0.1
 light_recovery = 0.3
 heavy_charge_time = 0.45
 heavy_recovery = 0.4
+light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_right"), SubResource("Resource_punch_left")])
+heavy_attack = SubResource("Resource_hook")
 parry_mode = 0
+parry_window = 0.25
 perfect_parry_window = 0.08
+parry_recovery = 0.35
+parry_arc_degrees = 120.0
+perfect_parry_stun_duration = 1.5
 id = &"fists"
 display_name = "Fists"

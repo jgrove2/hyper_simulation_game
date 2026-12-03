@@ -57,9 +57,65 @@ enum ParryMode {
 ## Ground swoosh drawn over the hit area. Null = no swoosh (fists).
 @export var slash_effect: SlashEffectData
 
+@export_group("Model")
+## 3D model held in the hand and worn on the body (glTF: grip at the origin,
+## blade along +Y, flat of the blade facing +-Z). Null = nothing drawn (fists).
+@export var model_scene: PackedScene
+## Scabbard that stays on the body while the weapon is drawn. Optional.
+@export var sheath_scene: PackedScene
+## Held in both hands: the left hand closes too.
+@export var two_handed: bool = false
+## Bone the weapon is held by (Godot humanoid bone name).
+@export var hand_bone: StringName = &"RightHand"
+## Grip position in hand space, metres: x along the hand toward the fingers,
+## y toward the character's front (the thumb side in the T-pose), z = x cross
+## y (up in the T-pose). The weapon's +Y points along hand-space y.
+@export var hand_position: Vector3 = Vector3(0.06, 0.0, -0.008)
+## Extra turn of the weapon in hand space, degrees (Godot YXZ order).
+@export var hand_rotation_degrees: Vector3 = Vector3.ZERO
+## Bone the scabbard (or the bare weapon, when there is no scabbard) hangs from.
+@export var holster_bone: StringName = &"Hips"
+## Scabbard position from the holster bone, metres, in the character's own
+## axes: x to its left, y up, z to its front.
+@export var holster_position: Vector3 = Vector3.ZERO
+## Scabbard turn in the character's axes, degrees (Godot YXZ order).
+@export var holster_rotation_degrees: Vector3 = Vector3.ZERO
+## Where the sheathed weapon sits relative to the scabbard (or to the holster
+## point when there is no scabbard).
+@export var sheathed_position: Vector3 = Vector3.ZERO
+@export var sheathed_rotation_degrees: Vector3 = Vector3.ZERO
+
+@export_group("Animation")
+## Clips from VoidData.combat_animations. Empty = no clip (the weapon just
+## snaps between body and hand).
+@export var draw_clip: StringName
+## Seconds into draw_clip when the hand has the weapon off the body. The
+## sheathe plays draw_clip backwards, so the weapon goes back on the body at
+## (length - draw_grab_time) of the reversed clip.
+@export var draw_grab_time: float = 0.12
+## Seconds the hand takes to reach the hilt: draw_clip waits on its first
+## pose this long while it blends in.
+@export var draw_reach_time: float = 0.12
+## Played after the reversed draw: the hand letting go of the hilt.
+@export var sheathe_release_clip: StringName
+## Weapon-arm pose while drawn (looped, over the locomotion).
+@export var armed_idle_clip: StringName
+## Light attacks in order; each press plays the next (the list restarts after
+## a short pause).
+@export var light_attacks: Array[AttackAnimation] = []
+@export var heavy_attack: AttackAnimation
+
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT
 ## Seconds after raising the block in which a normal parry counts.
 @export var parry_window: float = 0.25
 ## Seconds after raising the block in which a perfect parry counts.
 @export var perfect_parry_window: float = 0.1
+## Seconds after a window that parried nothing: open to hits, no attacking
+## or parrying. A parry skips it.
+@export var parry_recovery: float = 0.35
+## Width of the arc in front of the wielder that parries cover, in degrees.
+@export_range(10.0, 360.0) var parry_arc_degrees: float = 120.0
+## Seconds an attacker stays stunned after this weapon's wielder perfect-
+## parries it.
+@export var perfect_parry_stun_duration: float = 1.5

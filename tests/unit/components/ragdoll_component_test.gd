@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## RagdollComponent on real creatures: bones, impulse, settling, BODY mode.
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
-const CREATURE := preload("res://entities/creature/creature.tscn")
+const CREATURE := preload("res://entities/creatures/creature.tscn")
 const WOLF := preload("res://entities/creatures/wolf/wolf.tscn")
 
 var _profile: RagdollProfile = load("res://assets/characters/humanoid_ragdoll.tres")
@@ -109,7 +109,9 @@ func test_starts_in_the_pose_it_died_in() -> void:
 	creature.ragdoll.activate(Vector3.ZERO)
 	for body in creature.ragdoll.get_bodies():
 		if (body as PhysicalBone3D).bone_name == "LeftLowerArm":
-			var start := body.global_transform * (body as PhysicalBone3D).body_offset.affine_inverse()
+			var start := (
+				body.global_transform * (body as PhysicalBone3D).body_offset.affine_inverse()
+			)
 			assert_float(start.origin.distance_to(before.origin)).is_less(0.02)
 			# Not the rest (T) pose.
 			assert_float(start.basis.y.dot(Vector3.DOWN)).is_greater(0.3)
@@ -121,7 +123,9 @@ func test_impulse_points_away_from_the_source() -> void:
 	add_child(source)
 	source.global_position = Vector3(-2, 3, 0)
 	var light := creature.ragdoll.impulse_from_hit(_hit(source, 1.0))
-	assert_vector((light * Vector3(1, 0, 1)).normalized()).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 0.001)
+	assert_vector((light * Vector3(1, 0, 1)).normalized()).is_equal_approx(
+		Vector3.RIGHT, Vector3.ONE * 0.001
+	)
 	assert_float(light.y).is_between(0.01, light.x * 0.5)
 	assert_float(light.x).is_equal_approx(_profile.impulse_scale, 0.001)
 	var heavy := creature.ragdoll.impulse_from_hit(_hit(source, 3.0, true))
@@ -133,7 +137,9 @@ func test_impulse_without_a_source_is_a_small_random_push() -> void:
 	for hit in [null, _hit(null, 3.0, true)]:
 		var push := creature.ragdoll.impulse_from_hit(hit)
 		var flat := Vector2(push.x, push.z).length()
-		assert_float(flat).is_equal_approx(_profile.impulse_scale * RagdollComponent.SOURCELESS_KNOCKBACK, 0.01)
+		assert_float(flat).is_equal_approx(
+			_profile.impulse_scale * RagdollComponent.SOURCELESS_KNOCKBACK, 0.01
+		)
 
 
 func test_creature_is_thrown_away_from_the_killer_only_by_the_killing_hit() -> void:
@@ -157,14 +163,19 @@ func test_settles_bakes_the_pose_and_frees_the_bones() -> void:
 	assert_bool(creature.ragdoll.is_active()).is_false()
 	assert_array(creature.find_children("*", "PhysicalBone3D", true, false)).is_empty()
 	# (Every Skeleton3D keeps a simulator of its own; ours is called Ragdoll.)
-	assert_array(creature.find_children("Ragdoll", "PhysicalBoneSimulator3D", true, false)).is_empty()
+	(
+		assert_array(creature.find_children("Ragdoll", "PhysicalBoneSimulator3D", true, false))
+		. is_empty()
+	)
 	# Lying down, on both copies, and it stays that way.
 	var head := model.get_simulation_skeleton().find_bone("Head")
 	for skeleton: Skeleton3D in [model.get_simulation_skeleton(), model.get_capture_skeleton()]:
 		assert_float(skeleton.get_bone_global_pose(head).origin.y).is_less(0.6)
 	var lying := model.get_capture_skeleton().get_bone_global_pose(head)
 	await _frames(10)
-	assert_vector(model.get_capture_skeleton().get_bone_global_pose(head).origin).is_equal_approx(lying.origin, Vector3.ONE * 0.001)
+	assert_vector(model.get_capture_skeleton().get_bone_global_pose(head).origin).is_equal_approx(
+		lying.origin, Vector3.ONE * 0.001
+	)
 
 
 func test_knees_and_elbows_only_bend_their_way() -> void:
@@ -178,7 +189,9 @@ func test_knees_and_elbows_only_bend_their_way() -> void:
 		var bone := skeleton.find_bone(source.bone_name)
 		var rest := skeleton.get_bone_rest(bone).basis
 		var turned := rest.inverse() * Basis(skeleton.get_bone_pose_rotation(bone))
-		var flex := RagdollComponent.hinge_angle(source, skeleton.get_bone_global_rest(bone).basis, turned)
+		var flex := RagdollComponent.hinge_angle(
+			source, skeleton.get_bone_global_rest(bone).basis, turned
+		)
 		assert_float(flex).is_between(source.hinge_lower - 20.0, source.hinge_upper + 20.0)
 
 

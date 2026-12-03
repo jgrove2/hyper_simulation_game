@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
 
 const D := FacingComponent.Direction
-const V := FacingComponent.View
 
 var _facing: FacingComponent
 
@@ -16,10 +15,18 @@ func after_test() -> void:
 
 
 func test_direction_vectors() -> void:
-	assert_vector(FacingComponent.direction_to_vector(D.NORTH)).is_equal_approx(Vector3.FORWARD, Vector3.ONE * 0.001)
-	assert_vector(FacingComponent.direction_to_vector(D.WEST)).is_equal_approx(Vector3.LEFT, Vector3.ONE * 0.001)
-	assert_vector(FacingComponent.direction_to_vector(D.SOUTH)).is_equal_approx(Vector3.BACK, Vector3.ONE * 0.001)
-	assert_vector(FacingComponent.direction_to_vector(D.EAST)).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 0.001)
+	assert_vector(FacingComponent.direction_to_vector(D.NORTH)).is_equal_approx(
+		Vector3.FORWARD, Vector3.ONE * 0.001
+	)
+	assert_vector(FacingComponent.direction_to_vector(D.WEST)).is_equal_approx(
+		Vector3.LEFT, Vector3.ONE * 0.001
+	)
+	assert_vector(FacingComponent.direction_to_vector(D.SOUTH)).is_equal_approx(
+		Vector3.BACK, Vector3.ONE * 0.001
+	)
+	assert_vector(FacingComponent.direction_to_vector(D.EAST)).is_equal_approx(
+		Vector3.RIGHT, Vector3.ONE * 0.001
+	)
 
 
 func test_snap_cardinals() -> void:
@@ -54,24 +61,3 @@ func test_locked_facing_does_not_turn() -> void:
 	_facing.locked = true
 	_facing.face_towards(Vector3.FORWARD)
 	assert_int(_facing.facing).is_equal(D.SOUTH)
-
-
-func test_view_with_default_camera() -> void:
-	# Camera yaw 0 looks north (-Z).
-	assert_int(FacingComponent.view_from(D.NORTH, 0.0)).is_equal(V.BACK)
-	assert_int(FacingComponent.view_from(D.SOUTH, 0.0)).is_equal(V.FRONT)
-	assert_int(FacingComponent.view_from(D.WEST, 0.0)).is_equal(V.LEFT)
-	assert_int(FacingComponent.view_from(D.EAST, 0.0)).is_equal(V.RIGHT)
-
-
-func test_view_after_camera_rotation() -> void:
-	# Camera turned +90 degrees looks west; north is now screen right.
-	assert_int(FacingComponent.view_from(D.NORTH, PI / 2.0)).is_equal(V.RIGHT)
-	assert_int(FacingComponent.view_from(D.WEST, PI / 2.0)).is_equal(V.BACK)
-	assert_int(FacingComponent.view_from(D.NORTH, -PI / 2.0)).is_equal(V.LEFT)
-	assert_int(FacingComponent.view_from(D.NORTH, PI)).is_equal(V.FRONT)
-
-
-func test_view_names() -> void:
-	_facing.facing = D.WEST
-	assert_str(String(_facing.get_view_name(0.0))).is_equal("left")

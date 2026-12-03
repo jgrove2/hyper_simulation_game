@@ -19,6 +19,8 @@ signal stopped_moving
 @export var acceleration_time: float = 0.1
 @export var gravity: float = 20.0
 
+## Multiplies the speed (blocking slows it).
+var speed_multiplier: float = 1.0
 var is_moving: bool = false
 ## Last non-zero world direction requested.
 var move_direction: Vector3 = Vector3.ZERO
@@ -33,7 +35,7 @@ static func input_to_world(input: Vector2, camera_yaw: float) -> Vector3:
 
 func get_max_speed() -> float:
 	var multiplier := stamina.get_move_multiplier() if stamina != null else 1.0
-	return walk_speed * multiplier
+	return walk_speed * multiplier * speed_multiplier
 
 
 ## New horizontal velocity after [param delta] seconds, without touching the

@@ -56,7 +56,7 @@ func test_buttons_emit() -> void:
 
 func test_retry_reloads_current_map() -> void:
 	SceneRouter.navigation_enabled = false
-	var zoo := preload("res://world/maps/game_zoo.tres")
+	var zoo := preload("res://worlds/maps/game_zoo.tres")
 	SceneRouter.goto_map(zoo)
 	SceneRouter.last_requested_path = ""
 	var routed := DEATH_SCREEN.instantiate() as DeathScreen

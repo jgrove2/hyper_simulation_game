@@ -34,8 +34,13 @@ func before_test() -> void:
 	_started = []
 	_struck = []
 	_finished = 0
-	_attack.attack_started.connect(func(kind: WeaponComponent.AttackKind) -> void: _started.append(kind))
-	_attack.struck.connect(func(kind: WeaponComponent.AttackKind, _t: Array[HurtboxComponent]) -> void: _struck.append(kind))
+	_attack.attack_started.connect(
+		func(kind: WeaponComponent.AttackKind) -> void: _started.append(kind)
+	)
+	_attack.struck.connect(
+		func(kind: WeaponComponent.AttackKind, _t: Array[HurtboxComponent]) -> void:
+			_struck.append(kind)
+	)
 	_attack.attack_finished.connect(func() -> void: _finished += 1)
 
 
@@ -84,7 +89,9 @@ func test_heavy_can_be_held_forever_and_charge_caps() -> void:
 
 func test_heavy_released_at_once_still_strikes_with_low_charge() -> void:
 	var hits: Array[HitData] = []
-	_weapon.attack_performed.connect(func(_k: WeaponComponent.AttackKind, hit: HitData) -> void: hits.append(hit))
+	_weapon.attack_performed.connect(
+		func(_k: WeaponComponent.AttackKind, hit: HitData) -> void: hits.append(hit)
+	)
 	_run(true, _attack.hold_threshold + 3 * STEP)
 	assert_bool(_attack.is_charging_heavy()).is_true()
 	_attack.update(false, STEP)
@@ -98,7 +105,9 @@ func test_strike_spends_stamina() -> void:
 	_attack.update(true, STEP)
 	_attack.update(false, STEP)
 	_run(false, SWORD.light_strike_time + STEP)
-	assert_float(_stamina.current_stamina).is_equal_approx(_stamina.max_stamina - SWORD.light_stamina_cost, 0.01)
+	assert_float(_stamina.current_stamina).is_equal_approx(
+		_stamina.max_stamina - SWORD.light_stamina_cost, 0.01
+	)
 
 
 func test_facing_locked_from_start_to_recovery() -> void:
@@ -133,7 +142,9 @@ func test_strike_uses_locked_aim() -> void:
 
 func test_heavy_charge_plays_slower_then_holds_the_pose() -> void:
 	_run(true, _attack.hold_threshold + 3 * STEP)
-	assert_float(_attack.get_animation_speed()).is_equal_approx(SWORD.light_strike_time / SWORD.heavy_charge_time, 0.001)
+	assert_float(_attack.get_animation_speed()).is_equal_approx(
+		SWORD.light_strike_time / SWORD.heavy_charge_time, 0.001
+	)
 	_run(true, SWORD.heavy_charge_time + STEP)
 	assert_float(_attack.get_animation_speed()).is_equal(0.0)
 	_attack.update(false, STEP)
@@ -171,3 +182,50 @@ func test_strike_in_reports_time_to_the_strike() -> void:
 	# A heavy strikes on release, so its strike time is unknown: no signal.
 	_run(true, _attack.hold_threshold + 3 * STEP)
 	assert_array(times).has_size(1)
+
+
+## Stands in for a swing that the target parries.
+class ParriedHitbox:
+	extends HitboxComponent
+	var perfect: bool = false
+
+	func strike(
+		hit: HitData, _direction: Vector3, _radius: float, _arc: float
+	) -> Array[HurtboxComponent]:
+		hit.parried = true
+		hit.perfect_parry = perfect
+		hit.parry_stun_duration = 1.5 if perfect else 0.0
+		return []
+
+
+func _parried_swing(perfect: bool) -> StunComponent:
+	var hitbox := ParriedHitbox.new()
+	hitbox.perfect = perfect
+	_root.add_child(hitbox)
+	_attack.hitbox = hitbox
+	var stun := StunComponent.new()
+	stun.set_physics_process(false)
+	_root.add_child(stun)
+	_attack.stun = stun
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_strike_time + STEP)
+	return stun
+
+
+func test_perfect_parry_cuts_the_swing_and_stuns_the_attacker() -> void:
+	var parries: Array = []
+	_attack.parried.connect(func(hit: HitData) -> void: parries.append(hit.perfect_parry))
+	var stun := _parried_swing(true)
+	assert_array(parries).contains_exactly([true])
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.READY)
+	assert_int(_finished).is_equal(1)
+	assert_bool(_facing.locked).is_false()
+	assert_bool(stun.is_stunned()).is_true()
+	assert_float(stun.time_left).is_equal_approx(1.5, 0.0001)
+
+
+func test_normal_parry_only_plays_the_recovery() -> void:
+	var stun := _parried_swing(false)
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
+	assert_bool(stun.is_stunned()).is_false()

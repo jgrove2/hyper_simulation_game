@@ -2,8 +2,9 @@ class_name SlashEffectComponent
 extends Node3D
 ## Draws a weapon swing flat on the ground, over the area the hitbox tests.
 ##
-## Sits at the wielder's feet, raised by the data's height. Listens to a MeleeAttackComponent and reads
-## the active weapon's SlashEffectData (none = draws nothing). On
+## Sits at the wielder's feet, raised by the data's height. Listens to a
+## MeleeAttackComponent and reads the active weapon's SlashEffectData (none =
+## draws nothing). On
 ## attack_started it turns to the locked aim and fits a ring sector from the
 ## data's inner radius to the weapon's hit_radius over hit_arc_degrees. The
 ## sweep runs right to left and crosses the aim line on the strike frame;

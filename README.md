@@ -1,6 +1,7 @@
 # Hyper Simulation Game
 
-Working title. Godot 4.6 (GDScript) 2.5D roguelike with realtime melee. Currently building
+Working title. Godot 4.6 (GDScript) 2.5D roguelike with realtime melee. The player is a
+rigged 3D void creature drawn as live pixel art (`PixelModel`), with Mixamo locomotion and Mixamo plus Quaternius UAL2 (CC0) combat animations. Currently building
 the v0 "game zoo" backbone.
 
 - Architecture, module diagram and component notes: [docs/architecture.md](docs/architecture.md)

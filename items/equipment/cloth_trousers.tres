@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+
+[resource]
+script = ExtResource("1_equipment")
+slot = 5
+armor = 1.0
+id = &"cloth_trousers"
+display_name = "Cloth Trousers"
+description = "Rough woven trousers."
+weight = 1.0

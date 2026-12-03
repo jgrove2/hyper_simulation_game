@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## The real zoo with the real player: spawning, camera-relative movement and
 ## the death screen hookup.
 
-const ZOO := "res://world/zoo/zoo.tscn"
+const ZOO := "res://worlds/zoo/zoo.tscn"
 
 
 func before_test() -> void:
@@ -14,17 +14,26 @@ func after_test() -> void:
 	get_tree().paused = false
 
 
+## The zoo with its hostile NPC switched off, so it leaves the player alone.
+func _calm(runner: GdUnitSceneRunner) -> Zoo:
+	var zoo := runner.scene() as Zoo
+	zoo.npc.controller = null
+	return zoo
+
+
 func test_player_spawns_at_spawn_point() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
 	assert_object(zoo.player).is_not_null()
-	assert_vector(zoo.player.global_position).is_equal_approx(zoo.player_spawn.global_position, Vector3.ONE * 0.01)
+	assert_vector(zoo.player.global_position).is_equal_approx(
+		zoo.player_spawn.global_position, Vector3.ONE * 0.01
+	)
 	assert_object(zoo.camera_rig.target).is_same(zoo.player)
 
 
 func test_forward_input_walks_north_and_faces_north() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
 	var start := zoo.player.global_position
 	zoo.player.controller.move_override = Vector2.UP
 	await runner.simulate_frames(30)
@@ -35,7 +44,7 @@ func test_forward_input_walks_north_and_faces_north() -> void:
 
 func test_forward_after_camera_rotation_walks_west() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
 	zoo.camera_rig.rotate_step(1)
 	var start := zoo.player.global_position
 	zoo.player.controller.move_override = Vector2.UP
@@ -46,7 +55,7 @@ func test_forward_after_camera_rotation_walks_west() -> void:
 
 func test_aim_turns_player_and_ring_while_walking() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
 	zoo.player.controller.move_override = Vector2.UP
 	zoo.player.controller.aim_override = Vector3(1, 0, 0.2)
 	await runner.simulate_frames(10)
@@ -55,57 +64,179 @@ func test_aim_turns_player_and_ring_while_walking() -> void:
 	assert_bool(zoo.player.movement.is_moving).is_true()
 
 
+func test_player_is_the_void_creature_and_turns_to_the_ring() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := _calm(runner)
+	assert_object(zoo.player).is_instanceof(VoidCreature)
+	assert_object(zoo.player.model.get_model()).is_not_null()
+	assert_object(zoo.npc).is_instanceof(VoidCreature)
+	assert_vector(Vector2(zoo.player.model.get_capture_viewport().size)).is_equal(Vector2(128, 128))
+	# A diagonal aim: the 4-way facing snaps, the model turns all the way.
+	var aim := Vector3(1, 0, -1).normalized()
+	zoo.player.controller.aim_override = aim
+	await runner.simulate_frames(30)
+	assert_vector(zoo.player.model.get_forward()).is_equal_approx(aim, Vector3.ONE * 0.01)
+	(
+		assert_vector(
+			zoo.player.facing_indicator.get_nub_position().normalized() * Vector3(1, 0, 1)
+		)
+		. is_equal_approx(aim, Vector3.ONE * 0.05)
+	)
+
+
 func test_player_starts_with_fists_and_picks_up_sword() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
 	assert_object(zoo.player.weapon.weapon).is_null()
-	zoo.player.controller.move_override = Vector2.UP
-	await runner.simulate_frames(60, 20)
-	assert_str(String(zoo.player.weapon.get_active_weapon().id)).is_equal("generic_sword")
-	assert_str(String(zoo.player.sprite_set)).is_equal("sword")
+	var sword := zoo.get_node("%SwordPickup") as ItemPickup
+	zoo.player.global_position = sword.global_position + Vector3(0, 0, 0.8)
+	# PickupComponent works per physics tick, and rendered frames may not
+	# contain one. physics_frame fires before a tick, so await it twice.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_object(zoo.player.weapon.weapon).is_null()
+	var prompt := zoo.player.get_node("PickupPrompt") as PickupPrompt
+	# Standing next to it only rings it; holding show pickups names it.
+	assert_bool(prompt.is_shown()).is_false()
+	assert_bool(sword.highlighted).is_true()
+	var pickups := zoo.player.get_node("PickupComponent") as PickupComponent
+	zoo.player.controller.show_pickups_override = true
+	pickups.update()
+	assert_bool(prompt.is_shown()).is_true()
+	assert_object(prompt.tag.pickup).is_same(sword)
+	assert_bool(sword.highlighted).is_true()
+	assert_str(prompt.tag.get_text()).is_equal("F Sword")
+	zoo.player.controller.show_pickups_override = false
+	pickups.update()
+	assert_bool(prompt.is_shown()).is_false()
+	# Interact puts it in the bag; the hands stay empty.
+	var data := sword.item
+	zoo.player.controller.interact_override = true
+	pickups.update()
+	zoo.player.controller.interact_override = false
+	assert_int(pickups.inventory.count_of(data)).is_equal(1)
+	assert_object(zoo.player.weapon.weapon).is_null()
+	assert_object(zoo.player.weapon.get_active_weapon()).is_same(zoo.player.weapon.unarmed)
 
 
-func test_player_sword_hits_training_dummy_which_revives() -> void:
+func test_inventory_screen_shows_picked_up_potions() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
-	zoo.dummy_respawn_delay = 0.1
-	var dummy := zoo.training_dummy
+	var zoo := _calm(runner)
+	var bag := zoo.player.get_node("InventoryComponent") as InventoryComponent
+	var pickups := zoo.player.get_node("PickupComponent") as PickupComponent
+	# The stacks of 3 potions and 2 breads lie around as single items.
+	await runner.simulate_frames(40)  # let the pickups drop onto the ground
+	var potion: ItemData = load("res://items/consumables/health_potion.tres")
+	var potions: Array[ItemPickup] = []
+	for node in get_tree().get_nodes_in_group(&"item_pickup"):
+		var pickup := node as ItemPickup
+		assert_int(pickup.count).is_equal(1)
+		if pickup.item == potion:
+			potions.append(pickup)
+	assert_int(potions.size()).is_equal(3)
+	for pickup in potions:
+		if is_instance_valid(pickup):
+			zoo.player.global_position = pickup.global_position * Vector3(1, 0, 1)
+			pickups.refresh()
+			assert_object(pickups.focused).is_same(pickup)
+			assert_bool(pickups.interact()).is_true()
+	assert_int(bag.count_of(potion)).is_equal(3)
+	zoo.inventory_screen.open()
+	assert_bool(get_tree().paused).is_true()
+	assert_int(zoo.inventory_screen.cells.size()).is_equal(bag.get_slot_count())
+	assert_str(zoo.inventory_screen.cells[0].get_count_text()).is_equal("3")
+	assert_object(zoo.inventory_screen.preview.body).is_not_null()
+	zoo.inventory_screen.close()
+
+
+func test_player_sword_kills_the_npc_which_stays_dead() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := _calm(runner)
+	var npc := zoo.npc
 	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
-	zoo.player.global_position = dummy.global_position + Vector3(0, 0, 1)
+	zoo.player.weapon_visual.draw(false)
+	zoo.player.global_position = npc.global_position + Vector3(0, 0, 1)
 	var brain := zoo.player.controller
 	brain.aim_override = Vector3.FORWARD
 	brain.attack_override = true
 	await runner.simulate_frames(2)
 	brain.attack_override = false
 	await runner.simulate_frames(20, 20)
-	assert_float(dummy.health.current_health).is_less(dummy.health.max_health)
-	dummy.health.take_damage(10000.0)
-	assert_bool(dummy.health.is_dead()).is_true()
-	await runner.simulate_frames(20, 20)
-	assert_bool(dummy.health.is_dead()).is_false()
+	assert_float(npc.health.current_health).is_less(npc.health.max_health)
+	npc.health.take_damage(10000.0)
+	assert_bool(npc.health.is_dead()).is_true()
+	assert_bool(npc.ragdoll.is_active()).is_true()
+	# Longer than the old training dummy once took to come back.
+	for i in 270:
+		await get_tree().physics_frame
+	assert_bool(npc.health.is_dead()).is_true()
+	assert_bool(npc.ragdoll.is_settled()).is_true()
 
 
-func test_sword_kills_the_warthog() -> void:
+func test_sword_kills_the_wolf() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
-	var warthog := zoo.warthog
+	var zoo := _calm(runner)
+	var wolf := zoo.wolf
 	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
-	zoo.player.global_position = warthog.global_position + Vector3(1, 0, 0)
+	zoo.player.weapon_visual.draw(false)
+	zoo.player.global_position = wolf.global_position + Vector3(1, 0, 0)
 	var brain := zoo.player.controller
 	brain.aim_override = Vector3.LEFT
-	for swing in 12:
+	# Direct damage only (no bleed yet): 14 per hit vs 90 HP needs 7 landed hits.
+	for swing in 24:
 		brain.attack_override = true
 		await runner.simulate_frames(2, 20)
 		brain.attack_override = false
 		await runner.simulate_frames(35, 20)
-		if warthog.health.is_dead():
+		if wolf.health.is_dead():
 			break
-	assert_bool(warthog.health.is_dead()).is_true()
-	assert_str(String(warthog.sprite.state)).is_equal("death")
+	assert_bool(wolf.health.is_dead()).is_true()
+	assert_str(String(wolf.visual.state)).is_equal("death")
+	assert_bool(wolf.ragdoll.is_active() or wolf.ragdoll.is_settled()).is_true()
+	for i in 270:
+		await get_tree().physics_frame
+	assert_bool(wolf.health.is_dead()).is_true()
+	assert_bool(wolf.ragdoll.is_settled()).is_true()
 
 
-func test_player_death_shows_death_screen() -> void:
+func test_wolf_sits_still_as_pixel_model() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
+	var zoo := _calm(runner)
+	var wolf := zoo.wolf
+	var start := wolf.global_position
+	await runner.simulate_frames(30)
+	assert_object(wolf.controller).is_null()
+	assert_object(wolf.visual).is_instanceof(PixelModel)
+	assert_vector(Vector2((wolf.visual as PixelModel).get_capture_viewport().size)).is_equal(
+		Vector2(128, 128)
+	)
+	assert_float(wolf.global_position.distance_to(start)).is_less(0.05)
+
+
+func test_player_death_shows_death_screen_after_the_ragdoll() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := _calm(runner)
 	zoo.player.health.take_damage(10000.0)
+	assert_bool(zoo.player.ragdoll.is_active()).is_true()
+	assert_bool(zoo.death_screen.visible).is_false()
+	assert_bool(get_tree().paused).is_false()
+	# At most max_wait, plus slack.
+	var start := Time.get_ticks_msec()
+	while not zoo.death_screen.visible and Time.get_ticks_msec() - start < 4000:
+		await get_tree().process_frame
 	assert_bool(zoo.death_screen.visible).is_true()
+	assert_bool(get_tree().paused).is_true()
+
+
+func test_dead_player_ignores_input() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := _calm(runner)
+	var start := zoo.player.global_position
+	zoo.player.health.take_damage(10000.0)
+	zoo.player.controller.move_override = Vector2.UP
+	zoo.player.controller.attack_override = true
+	await runner.simulate_frames(20)
+	assert_vector(zoo.player.global_position).is_equal(start)
+	assert_bool(zoo.player.attack.is_busy()).is_false()
+	zoo.inventory_screen.open()
+	assert_bool(zoo.inventory_screen.is_open()).is_false()

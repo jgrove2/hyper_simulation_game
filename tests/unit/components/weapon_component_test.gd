@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 const FISTS := preload("res://items/weapons/fists.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const SPEAR := preload("res://items/weapons/generic_spear.tres")
+const DAGGER := preload("res://items/weapons/generic_dagger.tres")
 
 var _weapon: WeaponComponent
 var _stamina: StaminaComponent
@@ -51,7 +52,9 @@ func test_light_hit_uses_base_stats() -> void:
 func test_heavy_hit_multiplies_damage() -> void:
 	_weapon.equip(SWORD)
 	var hit := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY)
-	assert_float(hit.amount).is_equal_approx(SWORD.base_damage * SWORD.heavy_damage_multiplier, 0.001)
+	assert_float(hit.amount).is_equal_approx(
+		SWORD.base_damage * SWORD.heavy_damage_multiplier, 0.001
+	)
 	assert_bool(hit.is_heavy).is_true()
 
 
@@ -61,11 +64,11 @@ func test_hit_source_is_wielder() -> void:
 	assert_object(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).source).is_same(wielder)
 
 
-func test_bleed_ability_adds_effect_to_hit() -> void:
-	_weapon.equip(SWORD)
-	var hit := _weapon.build_hit(WeaponComponent.AttackKind.LIGHT)
-	assert_int(hit.status_effects.size()).is_equal(1)
-	assert_str(String(hit.status_effects[0].id)).is_equal("bleed")
+func test_v0_weapons_apply_no_status_effects() -> void:
+	for data: WeaponData in [FISTS, SWORD, DAGGER, SPEAR]:
+		_weapon.equip(data)
+		assert_array(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects).is_empty()
+		assert_array(_weapon.build_hit(WeaponComponent.AttackKind.HEAVY).status_effects).is_empty()
 
 
 func test_weapon_without_abilities_has_no_effects() -> void:
@@ -80,25 +83,34 @@ func test_custom_ability_can_modify_hit() -> void:
 	ability.effect = BleedEffectData.new()
 	weapon.abilities = [ability, ability]
 	_weapon.equip(weapon)
-	assert_int(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects.size()).is_equal(2)
+	assert_int(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects.size()).is_equal(
+		2
+	)
 
 
 func test_stamina_cost_skilled() -> void:
 	_weapon.equip(SWORD)
-	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)).is_equal(SWORD.light_stamina_cost)
-	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.HEAVY)).is_equal(SWORD.heavy_stamina_cost)
+	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)).is_equal(
+		SWORD.light_stamina_cost
+	)
+	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.HEAVY)).is_equal(
+		SWORD.heavy_stamina_cost
+	)
 
 
 func test_stamina_cost_unskilled_is_higher() -> void:
 	_weapon.known_skills = []
 	_weapon.equip(SWORD)
-	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)) \
-		.is_equal(SWORD.light_stamina_cost * SWORD.unskilled_stamina_multiplier)
+	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)).is_equal(
+		SWORD.light_stamina_cost * SWORD.unskilled_stamina_multiplier
+	)
 
 
 func test_fists_need_no_skill() -> void:
 	_weapon.known_skills = []
-	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)).is_equal(FISTS.light_stamina_cost)
+	assert_float(_weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT)).is_equal(
+		FISTS.light_stamina_cost
+	)
 
 
 func test_perform_attack_spends_stamina() -> void:
@@ -114,7 +126,9 @@ func test_exhausted_attack_hits_for_less() -> void:
 	var hit := _weapon.perform_attack(WeaponComponent.AttackKind.LIGHT)
 	assert_bool(_stamina.is_exhausted()).is_true()
 	assert_float(_stamina.current_stamina).is_equal(0.0)
-	assert_float(hit.amount).is_equal_approx(SWORD.base_damage * _stamina.exhausted_damage_multiplier, 0.001)
+	assert_float(hit.amount).is_equal_approx(
+		SWORD.base_damage * _stamina.exhausted_damage_multiplier, 0.001
+	)
 
 
 func test_no_weapon_and_no_unarmed_returns_null() -> void:
@@ -128,10 +142,16 @@ func test_heavy_hit_scales_with_charge() -> void:
 	var mid := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY, 0.5)
 	var full := _weapon.build_hit(WeaponComponent.AttackKind.HEAVY, 1.0)
 	var bonus := SWORD.heavy_damage_multiplier - 1.0
-	assert_float(low.amount).is_equal_approx(SWORD.base_damage * (1.0 + bonus * SWORD.heavy_min_power), 0.001)
-	assert_float(full.amount).is_equal_approx(SWORD.base_damage * SWORD.heavy_damage_multiplier, 0.001)
+	assert_float(low.amount).is_equal_approx(
+		SWORD.base_damage * (1.0 + bonus * SWORD.heavy_min_power), 0.001
+	)
+	assert_float(full.amount).is_equal_approx(
+		SWORD.base_damage * SWORD.heavy_damage_multiplier, 0.001
+	)
 	assert_float(mid.amount).is_between(low.amount, full.amount)
 	assert_float(low.knockback).is_less(full.knockback)
 	assert_float(full.knockback).is_equal_approx(SWORD.heavy_knockback, 0.001)
 	# Light hits ignore charge.
-	assert_float(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT, 0.0).amount).is_equal_approx(SWORD.base_damage, 0.001)
+	assert_float(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT, 0.0).amount).is_equal_approx(
+		SWORD.base_damage, 0.001
+	)

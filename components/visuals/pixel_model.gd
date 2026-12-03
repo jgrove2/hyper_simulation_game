@@ -1,0 +1,1489 @@
+class_name PixelModel
+extends Node3D
+## Draws a rigged 3D character model as live pixel art.
+##
+## The model is rendered into a small SubViewport (one texel per
+## [member pixel_size] metres) through an orthographic camera that copies the
+## game camera's angle, then shown on a camera-facing quad at the character
+## with nearest filtering and a 1-texel outline. So the character keeps the
+## pixel look of the sprites while it turns freely, poses and (later) plays
+## Mixamo animations, with no baked sprite sheets.
+##
+## Structure built in _ready:
+##   PixelModel
+##     Capture (SubViewport, own World3D)   private world, no other objects
+##       Pivot > Fall > <model>            toon-shaded copy that gets drawn
+##       Camera                            orthographic, copies game camera
+##     ShadowPivot > Fall > <model>         copy in the game world, shadows only
+##     Display (MeshInstance3D quad)        shows Capture's texture
+##
+## The capture world is private so captures never pick up other characters.
+## The shadow copy gives the real sun a 3D body to cast from.
+## Both copies turn to [member facing]'s aim vector at [member turn_speed].
+##
+## A RagdollComponent takes the body over with [method begin_ragdoll]: the
+## shadow copy, in the game world, is what physics moves; its bones are
+## mirrored onto the drawn copy and the capture follows the body.
+##
+## The model is expected in glTF orientation (front = +Z). Takes the
+## visual calls a Creature makes (set_state, has_state, flash). With no
+## animation for a state it holds the rest
+## (T) pose; "death" is a ragdoll, or a procedural fall with no RagdollComponent.
+## With a [member locomotion] library, "idle" and "walk" play a blend of
+## idle and directional jog clips steered by [member move_velocity].
+
+## Sent after the model copies are (re)built, so attachments such as held
+## weapons can be added again.
+signal models_rebuilt
+
+@export var facing: FacingComponent
+## The character model (a rigged .glb scene). Swapping it rebuilds both copies.
+@export var model_scene: PackedScene:
+	set(value):
+		model_scene = value
+		if is_node_ready():
+			_rebuild_models()
+## World size of one pixel in metres (0.06 matches the sprites).
+@export var pixel_size: float = 0.06:
+	set(value):
+		pixel_size = maxf(value, 0.005)
+		if is_node_ready():
+			_resize_capture()
+## Size of the captured box in metres (width, height). It must hold the
+## model at any turn, plus the outline.
+@export var capture_size: Vector2 = Vector2(2.4, 2.4):
+	set(value):
+		capture_size = value
+		if is_node_ready():
+			_resize_capture()
+## Height of the capture box centre above the creature's feet.
+@export var capture_center_height: float = 0.8
+## How fast the model turns towards the aim, radians per second (0 = snap).
+@export var turn_speed: float = 18.0
+@export var outline_enabled: bool = true
+@export var outline_color: Color = Color(0.06, 0.02, 0.1)
+@export_range(2, 6) var toon_bands: int = 3
+@export_range(0.0, 1.0) var shadow_brightness: float = 0.55
+@export var shadow_tint: Color = Color(0.62, 0.55, 0.95)
+## Glossy highlight band on materials with low roughness (the void skin).
+@export_range(0.0, 1.0) var specular_strength: float = 0.18
+## Multiplies every glowing (emissive) surface, e.g. the eyes.
+@export_range(0.0, 8.0, 0.1) var emission_strength: float = 1.0:
+	set(value):
+		emission_strength = value
+		for i in _materials.size():
+			_materials[i].set_shader_parameter(&"emission", _base_emission[i] * value)
+## Pulls glowing surfaces this far (metres) towards the camera so recessed
+## eyes still show from the game's high camera angle.
+@export var emission_depth_bias: float = 0.04
+## Glow that bleeds from bright pixels (the eyes) onto their neighbours in
+## the pixel image (0 = none, 1 = strong).
+@export_range(0.0, 1.0) var glow_halo: float = 0.0:
+	set(value):
+		glow_halo = value
+		if _display_material != null:
+			_display_material.set_shader_parameter(&"glow_halo", value)
+## Smooth full-resolution glow drawn over each glowing spot (the eyes),
+## outside the pixel capture. 0 = off.
+@export_range(0.0, 3.0, 0.05) var soft_glow: float = 0.0:
+	set(value):
+		soft_glow = value
+		if is_node_ready():
+			_rebuild_glows()
+## Colour of the soft glow. Transparent (the default) takes it from the
+## glowing material (the eyes' own colour). Only the hue counts.
+@export var glow_color: Color = Color(0, 0, 0, 0):
+	set(value):
+		glow_color = value
+		if _glow_material != null:
+			_glow_material.set_shader_parameter(
+				&"glow_color", _full_hue(glow_color if glow_color.a > 0.0 else _spot_color)
+			)
+## Radius of each soft glow in metres.
+@export var soft_glow_radius: float = 0.08:
+	set(value):
+		soft_glow_radius = value
+		if _glow_material != null:
+			_glow_material.set_shader_parameter(&"radius", value)
+## Cast a real shadow from the model.
+@export var cast_shadow: bool = true
+## Light direction used when the scene has no DirectionalLight3D.
+@export var fallback_light_direction: Vector3 = Vector3(-0.35, -0.7, -0.6)
+## Seconds the procedural death fall takes.
+@export var death_fall_time: float = 0.35
+
+@export_group("Locomotion")
+## Idle and jog clips blended by how the character moves relative to where it
+## faces. Keys: idle, jog_forward, jog_backward, jog_left, jog_right (any
+## missing jog falls back to the others). The clips target Godot's humanoid
+## skeleton (%GeneralSkeleton with standard bone names), so they play on any
+## humanoid model imported with the shared humanoid bone map.
+## Null = the model holds its rest pose.
+@export var locomotion: AnimationLibrary:
+	set(value):
+		locomotion = value
+		_locomotion_clips = _make_in_place(value)
+		if is_node_ready():
+			_rebuild_locomotion()
+## One-off clips played over the locomotion with [method play_action]:
+## draw and sheathe, attacks, hit reactions. Same skeleton as the
+## locomotion. Each also gets a reversed copy, "<name>_reversed".
+## They only move the upper body (spine, arms, head) so the legs keep
+## jogging underneath.
+@export var actions: AnimationLibrary:
+	set(value):
+		actions = value
+		_action_clips = _with_reversed(value)
+		if is_node_ready():
+			_rebuild_locomotion()
+## Seconds the upper body takes to blend into and out of the armed idle.
+@export var armed_blend_time: float = 0.2
+## How much the armed idle holds the weapon arm's shoulder and upper arm
+## (0 = they swing with the jog, 1 = held still). Forearm and hand are held.
+@export_range(0.0, 1.0) var armed_upper_arm_weight: float = 0.5
+## How much an action moves the spine; the rest stays the locomotion's, so
+## the jog's bob and sway live on under attacks. Arms and head follow it fully.
+@export_range(0.0, 1.0) var action_spine_weight: float = 0.6
+## How much of an action's own chest turn (wind-up, follow-through) the chest
+## makes. The clips turn with their hips and feet, which here stay put, so
+## all of it would wring the waist.
+@export_range(0.0, 1.0) var action_twist: float = 0.6
+## Most the chest turns off the aim during an action.
+@export_range(0.0, 90.0) var action_twist_limit_degrees: float = 50.0
+## Seconds a hand takes to close into a fist or open again (see set_fist).
+@export var fist_time: float = 0.08
+## Ground speed (m/s) the jog clips show at normal playback. Faster or
+## slower movement speeds the clips up or down so the feet don't slide.
+@export var locomotion_speed: float = 2.4
+## How quickly the blend follows a change of direction (higher = snappier).
+@export var locomotion_smoothing: float = 10.0
+
+var state: StringName = &"idle"
+var speed: float = 1.0
+## Yaw the model shows now (FacingComponent convention: turns -Z onto the aim).
+var yaw: float = 0.0
+## Camera the capture copies. Null = the viewport's active camera.
+var camera_override: Camera3D
+## World velocity of the character, set by its owner each frame. Drives the
+## locomotion blend while [member state] is "walk".
+var move_velocity: Vector3 = Vector3.ZERO
+## Where the locomotion blend is now: x = right, y = forward (see
+## get_locomotion_target).
+var locomotion_blend: Vector2 = Vector2.ZERO
+
+var _capture: SubViewport
+var _capture_camera: Camera3D
+var _capture_pivot: Node3D
+var _shadow_pivot: Node3D
+var _display: MeshInstance3D
+var _display_material: ShaderMaterial
+var _materials: Array[ShaderMaterial] = []
+var _base_emission: Array[Color] = []
+## Per toon material: the imported material's name, colour and glow.
+var _material_sources: Array[StringName] = []
+var _imported_albedo: Array[Color] = []
+var _imported_emission: Array[Color] = []
+var _animation_players: Array[AnimationPlayer] = []
+var _locomotion_clips: AnimationLibrary
+var _locomotion_trees: Array[AnimationTree] = []
+var _action_clips: AnimationLibrary
+var _action_serial: int = 0
+var _action_speed: float = 1.0
+var _action_time: float = 0.0
+## Which of the two action one-shots plays the current action (1 is on top).
+var _action_slot: int = 0
+## The tree's fade runs a couple of frames behind play_action.
+const COVER_MARGIN := 0.05
+## Seconds until the one-shot under the current one can stop (it is covered).
+var _cover_left: float = 0.0
+var _action_clip: StringName = &""
+var _armed_clip: StringName = &""
+var _armed_blend: float = 0.0
+var _fist_target := {&"Left": 0.0, &"Right": 0.0}
+var _fist := {&"Left": 0.0, &"Right": 0.0}
+var _fist_modifiers: Array[FistModifier] = []
+var _torso_modifiers: Array[TorsoAimModifier] = []
+## Animation whose chest turn the torso follows, with its fades. Kept while
+## it fades out.
+var _aim_clip: Animation
+var _aim_fade_in: float = 0.0
+var _aim_fade_out: float = 0.0
+## Weight of the action layer, as the one-shot fades it.
+var _action_blend: float = 0.0
+## Chest and head yaw the torso is turned to (x, y) and what it came from:
+## a new action's yaws fade in over the last one's.
+var _aim_yaws: Vector2 = Vector2.ZERO
+var _aim_from: Vector2 = Vector2.ZERO
+var _aim_mix: float = 1.0
+static var _reversed_cache := {}
+var _glow_material: ShaderMaterial
+var _glows: Array[Node3D] = []
+var _glow_anchors: Array[Node3D] = []
+## Colour of the glowing material the soft glows were placed on.
+var _spot_color: Color = Color.WHITE
+var _sun: DirectionalLight3D
+var _flash_left: float = 0.0
+var _death: float = 0.0
+## Draws a lying body this far (metres) in front of the grass it lies in.
+const RAGDOLL_GRASS_PULL := 0.35
+var _ragdolling: bool = false
+## Bone the capture follows while ragdolling (-1 = set_ragdoll_motion's point).
+var _ragdoll_root: int = -1
+## Shadow skeleton's bone poses with the physics applied, as last seen.
+var _ragdoll_poses: Array[Transform3D] = []
+var _ragdoll_focus: Vector3 = Vector3.ZERO
+## World motion of a body tumbling in one piece.
+var _ragdoll_motion: Transform3D = Transform3D.IDENTITY
+
+
+func _ready() -> void:
+	_build()
+	if facing != null:
+		yaw = FacingComponent.yaw_of(facing.aim_vector)
+	_apply_pose()
+
+
+func _process(delta: float) -> void:
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0:
+			stop_flash()
+	update_turn(delta)
+	_update_death(delta)
+	_update_locomotion(delta)
+	_update_fists(delta)
+	_apply_pose()
+	_sync_light()
+	_sync_capture()
+	_update_glow()
+
+
+# --- Creature visual API ----------------------------------------------------
+
+
+## Plays the model's animation named [param new_state] when it has one.
+func set_state(new_state: StringName, new_speed: float = 1.0) -> void:
+	var changed := new_state != state
+	state = new_state
+	speed = new_speed
+	if changed and new_state != &"death":
+		_death = 0.0
+	for player in _animation_players:
+		player.speed_scale = new_speed
+		if player.has_animation(new_state) and (changed or not player.is_playing()):
+			player.play(new_state)
+
+
+## True when the model has an animation for [param query_state]. "death"
+## always exists (procedural fall).
+func has_state(query_state: StringName) -> bool:
+	if query_state == &"death":
+		return true
+	if not _locomotion_trees.is_empty() and query_state in [&"idle", &"walk"]:
+		return true
+	for player in _animation_players:
+		if player.has_animation(query_state):
+			return true
+	return false
+
+
+## Tints the model [param color] for [param duration] seconds.
+func flash(color: Color, duration: float) -> void:
+	_flash_left = duration
+	_set_shader_param(&"flash_color", Color(color.r, color.g, color.b, 0.6))
+
+
+func stop_flash() -> void:
+	_flash_left = 0.0
+	_set_shader_param(&"flash_color", Color(1, 1, 1, 0))
+
+
+func is_flashing() -> bool:
+	return _flash_left > 0.0
+
+
+func refresh() -> void:
+	_apply_pose()
+	_sync_capture()
+
+
+# --- Turning ----------------------------------------------------------------
+
+
+## Turns [member yaw] towards the facing aim, at most turn_speed * delta.
+func update_turn(delta: float) -> void:
+	if facing == null or state == &"death" or _ragdolling:
+		return
+	var target := FacingComponent.yaw_of(facing.aim_vector)
+	if turn_speed <= 0.0:
+		yaw = target
+	else:
+		yaw = rotate_toward(yaw, target, turn_speed * delta)
+
+
+## Forward direction the model faces now, on the ground plane.
+func get_forward() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, yaw)
+
+
+# --- Capture ----------------------------------------------------------------
+
+
+## Capture resolution in pixels.
+func get_capture_pixels() -> Vector2i:
+	return Vector2i(
+		ceili(capture_size.x / pixel_size - 0.001), ceili(capture_size.y / pixel_size - 0.001)
+	)
+
+
+## Offset that moves [param point] onto the pixel grid of a camera with
+## [param basis], so the image only moves in whole pixels (no shimmer).
+static func pixel_snap_offset(point: Vector3, basis: Basis, size: float) -> Vector3:
+	var right := basis.x.normalized()
+	var up := basis.y.normalized()
+	var x := point.dot(right)
+	var y := point.dot(up)
+	return right * (roundf(x / size) * size - x) + up * (roundf(y / size) * size - y)
+
+
+func get_capture_texture() -> ViewportTexture:
+	return _capture.get_texture() if _capture != null else null
+
+
+func get_display() -> MeshInstance3D:
+	return _display
+
+
+func get_capture_viewport() -> SubViewport:
+	return _capture
+
+
+## The toon materials put on the captured model, one per surface.
+func get_toon_materials() -> Array[ShaderMaterial]:
+	return _materials
+
+
+func _get_camera() -> Camera3D:
+	if camera_override != null:
+		return camera_override
+	return get_viewport().get_camera_3d() if is_inside_tree() else null
+
+
+func _sync_capture() -> void:
+	if _capture == null or not is_inside_tree():
+		return
+	var camera := _get_camera()
+	var basis := (
+		camera.global_basis.orthonormalized()
+		if camera != null
+		else Basis(Vector3.RIGHT, -deg_to_rad(35.0))
+	)
+	var center := (
+		_ragdoll_focus if _ragdolling else global_position + Vector3.UP * capture_center_height
+	)
+	var snap := pixel_snap_offset(center, basis, pixel_size)
+	# Private world: the creature's feet are its origin.
+	_capture_camera.global_transform = Transform3D(
+		basis, center - global_position + snap + basis.z * 20.0
+	)
+	_display.global_transform = Transform3D(basis, center + snap)
+	# Centred on a lying body, half the picture is under the ground.
+	_display_material.set_shader_parameter(&"above_ground", _ragdolling)
+	_display_material.set_shader_parameter(
+		&"depth_pull", RAGDOLL_GRASS_PULL if _ragdolling else 0.0
+	)
+	_display_material.set_shader_parameter(
+		&"ground_height", minf(global_position.y, center.y - 0.1) + 0.03
+	)
+
+
+func _resize_capture() -> void:
+	if _capture == null:
+		return
+	var pixels := get_capture_pixels()
+	_capture.size = pixels
+	_capture_camera.size = pixels.y * pixel_size
+	var quad := _display.mesh as QuadMesh
+	quad.size = Vector2(pixels) * pixel_size
+
+
+func _sync_light() -> void:
+	if _sun == null or not is_instance_valid(_sun):
+		_sun = _find_sun()
+	var direction := -_sun.global_basis.z if _sun != null else fallback_light_direction
+	_set_shader_param(&"light_direction", direction.normalized())
+
+
+func _find_sun() -> DirectionalLight3D:
+	if not is_inside_tree():
+		return null
+	var root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	var lights := root.find_children("*", "DirectionalLight3D", true, false)
+	for light in lights:
+		if light.visible and not _capture.is_ancestor_of(light):
+			return light
+	return null
+
+
+# --- Pose -------------------------------------------------------------------
+
+
+func _update_death(delta: float) -> void:
+	if state == &"death" and not _has_animation(&"death"):
+		_death = minf(_death + delta / maxf(death_fall_time, 0.01), 1.0)
+	else:
+		_death = 0.0
+
+
+## Progress of the procedural death fall, 0 (standing) to 1 (lying).
+func get_death_progress() -> float:
+	return _death
+
+
+func _apply_pose() -> void:
+	for pivot in [_capture_pivot, _shadow_pivot]:
+		if pivot == null:
+			continue
+		# +PI: the glTF model faces +Z, yaw turns -Z onto the aim.
+		pivot.rotation = Vector3(0.0, yaw + PI, 0.0)
+		var fall := pivot.get_child(0) as Node3D
+		if _ragdolling:
+			# The same motion in each copy's own frame (the shadow pivot's
+			# world is the game's, the capture pivot's is the creature's).
+			var upright: Transform3D = global_transform * pivot.transform
+			fall.transform = upright.affine_inverse() * _ragdoll_motion * upright
+			continue
+		var t := ease(_death, 0.5)
+		# Tip over backwards and slide so the body lies centred on the spot.
+		fall.rotation = Vector3(-PI / 2.0 * t, 0.0, 0.0)
+		fall.position = Vector3(0.0, 0.08 * t, -0.7 * t)
+
+
+# --- Ragdoll ------------------------------------------------------------------
+
+
+## Skeleton of the shadow copy, the one in the game world that physics can
+## move. Null when the model has none.
+func get_simulation_skeleton() -> Skeleton3D:
+	return _find_skeleton(_shadow_pivot)
+
+
+## Skeleton of the drawn copy.
+func get_capture_skeleton() -> Skeleton3D:
+	return _find_skeleton(_capture_pivot)
+
+
+static func _find_skeleton(pivot: Node3D) -> Skeleton3D:
+	if pivot == null:
+		return null
+	var skeletons := pivot.find_children("*", "Skeleton3D", true, false)
+	return skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+
+
+## Box round the model's meshes in the model's own space (empty = no meshes).
+func get_model_bounds() -> AABB:
+	var bounds := AABB()
+	if _shadow_pivot == null or _shadow_pivot.get_child(0).get_child_count() == 0:
+		return bounds
+	var root := _shadow_pivot.get_child(0).get_child(0) as Node3D
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		var box := root.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+	return bounds
+
+
+## Where the model stands in the game world.
+func get_model_transform() -> Transform3D:
+	return global_transform * _shadow_pivot.transform
+
+
+func is_ragdolling() -> bool:
+	return _ragdolling
+
+
+## Point the capture is centred on while ragdolling.
+func get_ragdoll_focus() -> Vector3:
+	return _ragdoll_focus
+
+
+## Stops the animation and hands the body to physics. The capture follows
+## [param root_bone] of the simulation skeleton; -1 = the body moves in one
+## piece (see set_ragdoll_motion).
+func begin_ragdoll(root_bone: int) -> void:
+	_ragdolling = true
+	_ragdoll_root = root_bone
+	_ragdoll_motion = Transform3D.IDENTITY
+	_ragdoll_focus = global_position + Vector3.UP * capture_center_height
+	for tree in _locomotion_trees:
+		tree.active = false
+	for modifier in _torso_modifiers:
+		modifier.weight = 0.0
+	for player in _animation_players:
+		player.pause()
+	var skeleton := get_simulation_skeleton()
+	if root_bone < 0 or skeleton == null:
+		return
+	_read_ragdoll(skeleton)
+	if not skeleton.skeleton_updated.is_connected(_on_simulation_updated):
+		skeleton.skeleton_updated.connect(_on_simulation_updated)
+
+
+## Moves the whole model by [param motion] (world space, from where it stood)
+## and centres the capture on [param focus].
+func set_ragdoll_motion(motion: Transform3D, focus: Vector3) -> void:
+	_ragdoll_motion = motion
+	_ragdoll_focus = focus
+
+
+## Keeps the pose physics left the bones in, on both copies.
+func bake_ragdoll() -> void:
+	_write_poses(get_simulation_skeleton())
+	_write_poses(get_capture_skeleton())
+
+
+## Gives the body back to the animation.
+func end_ragdoll() -> void:
+	if not _ragdolling:
+		return
+	_ragdolling = false
+	_ragdoll_poses.clear()
+	_ragdoll_motion = Transform3D.IDENTITY
+	var simulated := get_simulation_skeleton()
+	if simulated != null and simulated.skeleton_updated.is_connected(_on_simulation_updated):
+		simulated.skeleton_updated.disconnect(_on_simulation_updated)
+	for skeleton in [simulated, get_capture_skeleton()]:
+		if skeleton != null:
+			skeleton.reset_bone_poses()
+	for tree in _locomotion_trees:
+		tree.active = true
+	_apply_pose()
+	_sync_capture()
+
+
+## Physical bones are modifiers: their pose is only on the skeleton while it
+## sends skeleton_updated, so this is the place to copy it.
+func _on_simulation_updated() -> void:
+	var skeleton := get_simulation_skeleton()
+	if not _ragdolling or skeleton == null:
+		return
+	_read_ragdoll(skeleton)
+	_write_poses(get_capture_skeleton())
+	_sync_capture()
+
+
+func _read_ragdoll(skeleton: Skeleton3D) -> void:
+	_ragdoll_poses.resize(skeleton.get_bone_count())
+	for bone in skeleton.get_bone_count():
+		_ragdoll_poses[bone] = skeleton.get_bone_pose(bone)
+	_ragdoll_focus = skeleton.global_transform * skeleton.get_bone_global_pose(_ragdoll_root).origin
+
+
+func _write_poses(skeleton: Skeleton3D) -> void:
+	if skeleton == null or skeleton.get_bone_count() != _ragdoll_poses.size():
+		return
+	for bone in _ragdoll_poses.size():
+		skeleton.set_bone_pose(bone, _ragdoll_poses[bone])
+
+
+# --- Locomotion -------------------------------------------------------------
+
+
+## Blend position the locomotion is heading for: the move direction in the
+## model's frame (x = right, y = forward), on the diamond the five clips span
+## (|x| + |y| = 1). Zero when idle, dead or not moving.
+func get_locomotion_target() -> Vector2:
+	if state != &"walk" or move_velocity.length() < 0.05:
+		return Vector2.ZERO
+	var forward := get_forward()
+	var right := forward.cross(Vector3.UP)
+	var local := Vector2(move_velocity.dot(right), move_velocity.dot(forward))
+	var total := absf(local.x) + absf(local.y)
+	return local / total if total > 0.0001 else Vector2.ZERO
+
+
+## Clip playback speed: ground speed over locomotion_speed while walking.
+func get_locomotion_time_scale() -> float:
+	if state != &"walk" or locomotion_speed <= 0.0:
+		return 1.0
+	var ground := Vector2(move_velocity.x, move_velocity.z).length()
+	return clampf(ground / locomotion_speed, 0.5, 2.0)
+
+
+## The AnimationTrees playing locomotion (one per model copy).
+func get_locomotion_trees() -> Array[AnimationTree]:
+	return _locomotion_trees
+
+
+func _update_locomotion(delta: float) -> void:
+	if _locomotion_trees.is_empty():
+		return
+	var target := get_locomotion_target()
+	var weight := 1.0 - exp(-locomotion_smoothing * delta) if locomotion_smoothing > 0.0 else 1.0
+	locomotion_blend = locomotion_blend.lerp(target, weight)
+	var time_scale := get_locomotion_time_scale()
+	if _action_clip != &"" or _action_blend > 0.0:
+		_action_time += delta * _action_speed
+	_update_torso_aim(delta)
+	if _cover_left > 0.0:
+		_cover_left -= delta
+		if _cover_left <= 0.0:
+			_request_action(0, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	var armed_target := 1.0 if _armed_clip != &"" else 0.0
+	_armed_blend = move_toward(_armed_blend, armed_target, delta / maxf(armed_blend_time, 0.001))
+	for tree in _locomotion_trees:
+		tree.set(&"parameters/move/blend_position", locomotion_blend)
+		tree.set(&"parameters/speed/scale", time_scale)
+		if _action_clips != null:
+			tree.set(&"parameters/armed/blend_amount", _armed_blend)
+			tree.set(&"parameters/armed_upper/blend_amount", _armed_blend * armed_upper_arm_weight)
+			tree.set(&"parameters/spine_move/blend_position", locomotion_blend)
+			tree.set(&"parameters/spine_speed/scale", time_scale)
+			tree.set(&"parameters/spine/blend_amount", 1.0 - action_spine_weight)
+
+
+## Copies of [param library]'s clips with the hips' sideways drift removed,
+## so clips downloaded without Mixamo's "In Place" option jog on the spot
+## too. Up and down bob is kept.
+static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
+	if library == null:
+		return null
+	var clean := AnimationLibrary.new()
+	for clip_name in library.get_animation_list():
+		var clip := library.get_animation(clip_name).duplicate(true) as Animation
+		for track in clip.get_track_count():
+			if clip.track_get_type(track) != Animation.TYPE_POSITION_3D:
+				continue
+			if clip.track_get_path(track).get_concatenated_subnames() != "Hips":
+				continue
+			var keys := clip.track_get_key_count(track)
+			if keys < 2:
+				continue
+			var first: Vector3 = clip.track_get_key_value(track, 0)
+			var last: Vector3 = clip.track_get_key_value(track, keys - 1)
+			var drift := Vector3(last.x - first.x, 0.0, last.z - first.z)
+			var span := clip.track_get_key_time(track, keys - 1) - clip.track_get_key_time(track, 0)
+			if drift.length() < 0.05 or span <= 0.0:
+				continue
+			for key in keys:
+				var t := (
+					(clip.track_get_key_time(track, key) - clip.track_get_key_time(track, 0)) / span
+				)
+				var value: Vector3 = clip.track_get_key_value(track, key)
+				clip.track_set_key_value(track, key, value - drift * t)
+		clean.add_animation(clip_name, clip)
+	return clean
+
+
+## 2D blend space of the clips: idle in the middle, jogs at the four sides.
+func _make_move_space() -> AnimationNodeBlendSpace2D:
+	var space := AnimationNodeBlendSpace2D.new()
+	space.min_space = Vector2(-1, -1)
+	space.max_space = Vector2(1, 1)
+	var points := {
+		&"idle": Vector2.ZERO,
+		&"jog_forward": Vector2(0, 1),
+		&"jog_backward": Vector2(0, -1),
+		&"jog_left": Vector2(-1, 0),
+		&"jog_right": Vector2(1, 0),
+	}
+	for clip_name: StringName in points:
+		if _locomotion_clips.has_animation(clip_name):
+			var node := AnimationNodeAnimation.new()
+			node.animation = clip_name
+			space.add_blend_point(node, points[clip_name])
+	return space
+
+
+## Blend tree: the locomotion blend space feeding a time scale, then the
+## upper-body layers.
+func _make_locomotion_tree_root() -> AnimationNodeBlendTree:
+	var root := AnimationNodeBlendTree.new()
+	root.add_node(&"move", _make_move_space())
+	root.add_node(&"speed", AnimationNodeTimeScale.new())
+	root.connect_node(&"speed", 0, &"move")
+	var last := &"speed"
+	if _action_clips != null and not _action_clips.get_animation_list().is_empty():
+		last = _add_action_nodes(root, last)
+	root.connect_node(&"output", 0, last)
+	return root
+
+
+## Upper-body layers over [param input], bottom to top:
+##   armed_upper, armed  the weapon arm into the armed idle, the shoulder and
+##                       upper arm only partly so the arm swings with the jog
+##   action (x2)         one-shots for play_action, all bones above the hips
+##   spine               puts part of the locomotion back on the spine bones
+## Returns the last node.
+func _add_action_nodes(root: AnimationNodeBlendTree, input: StringName) -> StringName:
+	var first := "actions/" + String(_action_clips.get_animation_list()[0])
+	var last := input
+	for layer: Array in [
+		[&"armed_upper", _is_weapon_upper_arm_bone], [&"armed", _is_weapon_forearm_bone]
+	]:
+		var armed_name: StringName = layer[0]
+		var clip_name := StringName(String(armed_name) + "_clip")
+		var armed_clip := AnimationNodeAnimation.new()
+		armed_clip.animation = "actions/" + String(_armed_clip) if _armed_clip != &"" else first
+		root.add_node(clip_name, armed_clip)
+		var armed := AnimationNodeBlend2.new()
+		_filter(armed, layer[1])
+		root.add_node(armed_name, armed)
+		root.connect_node(armed_name, 0, last)
+		root.connect_node(armed_name, 1, clip_name)
+		last = armed_name
+	# Two one-shots, so a new action blends from the running one: re-firing a
+	# single one-shot would restart its blend from the locomotion pose.
+	for slot in 2:
+		var clip_node := _slot_node("action_clip", slot)
+		var seek_node := _slot_node("action_seek", slot)
+		var speed_node := _slot_node("action_speed", slot)
+		var shot_node := _slot_node("action", slot)
+		var clip := AnimationNodeAnimation.new()
+		clip.animation = first
+		root.add_node(clip_node, clip)
+		root.add_node(seek_node, AnimationNodeTimeSeek.new())
+		root.connect_node(seek_node, 0, clip_node)
+		root.add_node(speed_node, AnimationNodeTimeScale.new())
+		root.connect_node(speed_node, 0, seek_node)
+		var shot := AnimationNodeOneShot.new()
+		_filter(shot, _is_upper_body_bone)
+		root.add_node(shot_node, shot)
+		root.connect_node(shot_node, 0, last)
+		root.connect_node(shot_node, 1, speed_node)
+		last = shot_node
+	# A second copy of the locomotion, run in step with the first (a node's
+	# output can't feed two others). With no action it changes nothing.
+	root.add_node(&"spine_move", _make_move_space())
+	root.add_node(&"spine_speed", AnimationNodeTimeScale.new())
+	root.connect_node(&"spine_speed", 0, &"spine_move")
+	var spine := AnimationNodeBlend2.new()
+	_filter(spine, _is_spine_bone)
+	root.add_node(&"spine", spine)
+	root.connect_node(&"spine", 0, last)
+	root.connect_node(&"spine", 1, &"spine_speed")
+	return &"spine"
+
+
+## Limits [param node] to the bones that pass [param test].
+func _filter(node: AnimationNode, test: Callable) -> void:
+	node.filter_enabled = true
+	for path in _bone_track_paths(test):
+		node.set_filter_path(path, true)
+
+
+## Name of slot [param slot]'s copy of an action node.
+static func _slot_node(base: String, slot: int) -> StringName:
+	return StringName(base if slot == 0 else base + "_top")
+
+
+func _request_action(slot: int, request: int) -> void:
+	for tree in _locomotion_trees:
+		tree.set("parameters/%s/request" % _slot_node("action", slot), request)
+
+
+func _is_slot_active(slot: int) -> bool:
+	for tree in _locomotion_trees:
+		if tree.get("parameters/%s/active" % _slot_node("action", slot)):
+			return true
+	return false
+
+
+## Track paths (e.g. %GeneralSkeleton:RightHand) in the clips whose bone
+## passes [param test].
+func _bone_track_paths(test: Callable) -> Array[NodePath]:
+	var paths: Array[NodePath] = []
+	var seen := {}
+	for library: AnimationLibrary in [_locomotion_clips, _action_clips]:
+		if library == null:
+			continue
+		for clip_name in library.get_animation_list():
+			var clip := library.get_animation(clip_name)
+			for track in clip.get_track_count():
+				var path := clip.track_get_path(track)
+				var key := String(path)
+				if seen.has(key):
+					continue
+				seen[key] = true
+				if test.call(path.get_concatenated_subnames()):
+					paths.append(path)
+	return paths
+
+
+static func _is_upper_body_bone(bone: String) -> bool:
+	if bone == "" or bone == "Root" or bone == "Hips":
+		return false
+	for leg in ["UpperLeg", "LowerLeg", "Foot", "Toes"]:
+		if bone.ends_with(leg):
+			return false
+	return true
+
+
+static func _is_spine_bone(bone: String) -> bool:
+	return StringName(bone) in TorsoAimModifier.SPINE
+
+
+## The right arm (weapons are held right-handed), in two halves.
+static func _is_weapon_upper_arm_bone(bone: String) -> bool:
+	return bone == "RightShoulder" or bone == "RightUpperArm"
+
+
+static func _is_weapon_forearm_bone(bone: String) -> bool:
+	return (
+		bone.begins_with("Right")
+		and _is_upper_body_bone(bone)
+		and not _is_weapon_upper_arm_bone(bone)
+	)
+
+
+## Copy of [param library] plus a reversed copy of each clip
+## ("<name>_reversed"), shared between every model using the libraries.
+static func _with_reversed(library: AnimationLibrary) -> AnimationLibrary:
+	if library == null:
+		return null
+	if _reversed_cache.has(library):
+		return _reversed_cache[library]
+	var out := AnimationLibrary.new()
+	for clip_name in library.get_animation_list():
+		var clip := library.get_animation(clip_name)
+		out.add_animation(clip_name, clip)
+		out.add_animation(StringName(String(clip_name) + "_reversed"), _reverse_clip(clip))
+	_reversed_cache[library] = out
+	return out
+
+
+## Yaw (model space) of the chest and the head in [param clip] at [param time].
+static func get_clip_yaws(clip: Animation, time: float) -> Vector2:
+	var pose := Quaternion.IDENTITY
+	var yaws := Vector2.ZERO
+	for bone: String in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]:
+		# The humanoid rests all face the front, so poses just multiply.
+		var track := _rotation_track(clip, bone)
+		if track >= 0:
+			pose *= clip.rotation_track_interpolate(track, clampf(time, 0.0, clip.length))
+		if bone == "UpperChest":
+			yaws.x = TorsoAimModifier.yaw_of(Basis(pose))
+	yaws.y = TorsoAimModifier.yaw_of(Basis(pose))
+	return yaws
+
+
+static func _rotation_track(clip: Animation, bone: String) -> int:
+	for track in clip.get_track_count():
+		if (
+			clip.track_get_type(track) == Animation.TYPE_ROTATION_3D
+			and clip.track_get_path(track).get_concatenated_subnames() == bone
+		):
+			return track
+	return -1
+
+
+static func _reverse_clip(clip: Animation) -> Animation:
+	var out := Animation.new()
+	out.length = clip.length
+	out.loop_mode = Animation.LOOP_NONE
+	for track in clip.get_track_count():
+		var type := clip.track_get_type(track)
+		var t := out.add_track(type)
+		out.track_set_path(t, clip.track_get_path(track))
+		out.track_set_interpolation_type(t, clip.track_get_interpolation_type(track))
+		for key in clip.track_get_key_count(track):
+			out.track_insert_key(
+				t,
+				clip.length - clip.track_get_key_time(track, key),
+				clip.track_get_key_value(track, key)
+			)
+	return out
+
+
+# --- Actions (one-off clips over the locomotion) ------------------------------
+
+
+func has_action(clip: StringName) -> bool:
+	return _action_clips != null and clip != &"" and _action_clips.has_animation(clip)
+
+
+## Length in seconds of the action clip [param clip] (0 if missing).
+func get_action_length(clip: StringName) -> float:
+	return _action_clips.get_animation(clip).length if has_action(clip) else 0.0
+
+
+## Plays [param clip] over the locomotion from [param from] seconds at
+## [param action_speed] (0 holds the pose). The upper body blends in over
+## [param fade_in] and out over [param fade_out] at the end or on
+## stop_action. Returns an id: a later play_action replaces this one, which
+## shows as get_action_serial() no longer matching. 0 = clip missing.
+func play_action(
+	clip: StringName,
+	from: float = 0.0,
+	action_speed: float = 1.0,
+	reverse: bool = false,
+	fade_in: float = 0.12,
+	fade_out: float = 0.2
+) -> int:
+	if not has_action(clip):
+		return 0
+	_action_serial += 1
+	_action_clip = clip
+	_action_time = from
+	_action_speed = action_speed
+	var anim := "actions/" + String(clip) + ("_reversed" if reverse else "")
+	_aim_from = _aim_yaws
+	_aim_mix = 0.0 if _action_blend > 0.0 else 1.0
+	_aim_clip = _action_clips.get_animation(
+		StringName(String(clip) + ("_reversed" if reverse else ""))
+	)
+	_aim_fade_in = fade_in
+	_aim_fade_out = fade_out
+	# Over a running action: on top it fades in; underneath it starts at
+	# full weight while the one on top fades away.
+	var covering := _is_slot_active(_action_slot)
+	_action_slot = 1 - _action_slot if covering else 0
+	var under := covering and _action_slot == 0
+	_cover_left = fade_in + COVER_MARGIN if covering and not under else 0.0
+	for tree in _locomotion_trees:
+		var root := tree.tree_root as AnimationNodeBlendTree
+		var clip_node := root.get_node(_slot_node("action_clip", _action_slot)) as AnimationNodeAnimation
+		clip_node.animation = anim
+		var shot := root.get_node(_slot_node("action", _action_slot)) as AnimationNodeOneShot
+		shot.fadein_time = 0.0 if under else fade_in
+		shot.fadeout_time = fade_out
+		if under:
+			(root.get_node(_slot_node("action", 1)) as AnimationNodeOneShot).fadeout_time = fade_in
+		tree.set("parameters/%s/seek_request" % _slot_node("action_seek", _action_slot), from)
+		tree.set("parameters/%s/scale" % _slot_node("action_speed", _action_slot), action_speed)
+	_request_action(_action_slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if under:
+		_request_action(1, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	return _action_serial
+
+
+func set_action_speed(action_speed: float) -> void:
+	_action_speed = action_speed
+	for tree in _locomotion_trees:
+		tree.set("parameters/%s/scale" % _slot_node("action_speed", _action_slot), action_speed)
+
+
+## Fades the current action out.
+func stop_action() -> void:
+	if _action_clip == &"":
+		return
+	_action_clip = &""
+	_request_action(_action_slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	if _cover_left > 0.0:
+		_cover_left = 0.0
+		_request_action(0, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+
+
+func get_action_serial() -> int:
+	return _action_serial
+
+
+## The clip play_action last started ("" once stopped).
+func get_action_clip() -> StringName:
+	return _action_clip
+
+
+## Seconds into the current action clip (counted from play_action).
+func get_action_time() -> float:
+	return _action_time
+
+
+## Holds the weapon arm in [param clip] (an armed idle) over the locomotion;
+## "" lets the arm swing with the locomotion again. Blends over armed_blend_time.
+func set_armed_idle(clip: StringName) -> void:
+	if clip != &"" and not has_action(clip):
+		clip = &""
+	_armed_clip = clip
+	if clip == &"":
+		return
+	for tree in _locomotion_trees:
+		var root := tree.tree_root as AnimationNodeBlendTree
+		for node: StringName in [&"armed_upper_clip", &"armed_clip"]:
+			(root.get_node(node) as AnimationNodeAnimation).animation = "actions/" + String(clip)
+
+
+func get_armed_blend() -> float:
+	return _armed_blend
+
+
+## Weight of the action layer now (0 = locomotion only).
+func get_action_blend() -> float:
+	return _action_blend
+
+
+## Follows the one-shot's fades, and turns the chest to the aim plus part of
+## the turn the action's own chest makes.
+func _update_torso_aim(delta: float) -> void:
+	var playing := _action_clip != &"" and _aim_clip != null
+	if playing and _action_speed > 0.0:
+		# A one-shot starts fading out before its clip ends.
+		playing = (_aim_clip.length - _action_time) / _action_speed > _aim_fade_out
+	var fade := _aim_fade_in if playing else _aim_fade_out
+	_action_blend = move_toward(_action_blend, 1.0 if playing else 0.0, delta / maxf(fade, 0.001))
+	_aim_mix = move_toward(_aim_mix, 1.0, delta / maxf(_aim_fade_in, 0.001))
+	if _action_blend > 0.0 and _aim_clip != null:
+		var yaws := get_clip_yaws(_aim_clip, _action_time)
+		var limit := deg_to_rad(action_twist_limit_degrees)
+		yaws = Vector2(
+			clampf(yaws.x * action_twist, -limit, limit),
+			clampf(yaws.y * action_twist, -limit, limit)
+		)
+		_aim_yaws = _aim_from.lerp(yaws, _aim_mix)
+	for modifier in _torso_modifiers:
+		modifier.chest_yaw = _aim_yaws.x
+		modifier.head_yaw = _aim_yaws.y
+		modifier.weight = 0.0 if _ragdolling else _action_blend
+
+
+func _rebuild_locomotion() -> void:
+	for tree in _locomotion_trees:
+		tree.get_parent().remove_child(tree)
+		tree.queue_free()
+	_locomotion_trees.clear()
+	locomotion_blend = Vector2.ZERO
+	for pivot in [_capture_pivot, _shadow_pivot]:
+		if pivot.get_child(0).get_child_count() > 0:
+			_add_locomotion(pivot.get_child(0).get_child(0) as Node3D)
+
+
+func _add_locomotion(model: Node3D) -> void:
+	if _locomotion_clips == null or _locomotion_clips.get_animation_list().is_empty():
+		return
+	var tree := AnimationTree.new()
+	tree.name = "Locomotion"
+	tree.add_animation_library(&"", _locomotion_clips)
+	if _action_clips != null:
+		tree.add_animation_library(&"actions", _action_clips)
+	tree.tree_root = _make_locomotion_tree_root()
+	model.add_child(tree)
+	tree.root_node = NodePath("..")
+	tree.active = not _ragdolling
+	_locomotion_trees.append(tree)
+
+
+func _has_animation(anim: StringName) -> bool:
+	for player in _animation_players:
+		if player.has_animation(anim):
+			return true
+	return false
+
+
+# --- Building ---------------------------------------------------------------
+
+
+func _build() -> void:
+	_capture = SubViewport.new()
+	_capture.name = "Capture"
+	_capture.own_world_3d = true
+	_capture.transparent_bg = true
+	_capture.msaa_3d = Viewport.MSAA_DISABLED
+	_capture.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	_capture.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_capture.positional_shadow_atlas_size = 0
+	add_child(_capture)
+
+	_capture_camera = Camera3D.new()
+	_capture_camera.name = "Camera"
+	_capture_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_capture_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_capture_camera.near = 1.0
+	_capture_camera.far = 40.0
+	_capture_camera.environment = _make_capture_environment()
+	_capture.add_child(_capture_camera)
+
+	_capture_pivot = _make_pivot("Pivot")
+	_capture.add_child(_capture_pivot)
+	_shadow_pivot = _make_pivot("ShadowPivot")
+	add_child(_shadow_pivot)
+
+	_display_material = ShaderMaterial.new()
+	_display_material.shader = preload("res://components/visuals/pixel_display.gdshader")
+	_display_material.set_shader_parameter(&"outline", outline_enabled)
+	_display_material.set_shader_parameter(&"outline_color", outline_color)
+	_display_material.set_shader_parameter(&"glow_halo", glow_halo)
+	_display = MeshInstance3D.new()
+	_display.name = "Display"
+	_display.mesh = QuadMesh.new()
+	_display.material_override = _display_material
+	_display.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_display)
+	_display_material.set_shader_parameter(&"image", _capture.get_texture())
+
+	_resize_capture()
+	_rebuild_models()
+	_sync_capture()
+
+
+func _make_pivot(pivot_name: String) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	var fall := Node3D.new()
+	fall.name = "Fall"
+	pivot.add_child(fall)
+	return pivot
+
+
+## Plain environment for the private world: transparent background, no
+## tonemapping, so the toon colours land in the texture unchanged.
+func _make_capture_environment() -> Environment:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	return env
+
+
+func _rebuild_models() -> void:
+	_materials.clear()
+	_base_emission.clear()
+	_material_sources.clear()
+	_imported_albedo.clear()
+	_imported_emission.clear()
+	_animation_players.clear()
+	_locomotion_trees.clear()
+	_fist_modifiers.clear()
+	_torso_modifiers.clear()
+	for pivot in [_capture_pivot, _shadow_pivot]:
+		for old in pivot.get_child(0).get_children():
+			old.free()
+	if model_scene != null:
+		_add_model(_capture_pivot, true)
+		_add_model(_shadow_pivot, false)
+	_flash_left = 0.0
+	_sync_light()
+	_rebuild_glows()
+	models_rebuilt.emit()
+
+
+## The model copy that is drawn (inside the capture world), or null.
+func get_model() -> Node3D:
+	if _capture_pivot == null or _capture_pivot.get_child(0).get_child_count() == 0:
+		return null
+	return _capture_pivot.get_child(0).get_child(0) as Node3D
+
+
+func _add_model(pivot: Node3D, for_capture: bool) -> void:
+	var model := model_scene.instantiate() as Node3D
+	model.name = "Model"
+	pivot.get_child(0).add_child(model)
+	for player in model.find_children("*", "AnimationPlayer", true, false):
+		_animation_players.append(player)
+	_add_locomotion(model)
+	_add_modifiers(model)
+	dress(model, for_capture)
+
+
+# --- Fists --------------------------------------------------------------------
+
+
+## Closes ([param closed] true) or opens the hand on [param side]
+## (&"Left" or &"Right"). The mitten hands have one finger bone that no clip
+## moves, so this is how a hand grips a weapon or makes a fist.
+func set_fist(side: StringName, closed: bool) -> void:
+	_fist_target[side] = 1.0 if closed else 0.0
+
+
+## How closed the hand on [param side] is now, 0 (open) to 1 (fist).
+func get_fist(side: StringName) -> float:
+	return _fist.get(side, 0.0)
+
+
+func _add_modifiers(model: Node3D) -> void:
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	var torso := TorsoAimModifier.new()
+	torso.name = "TorsoAim"
+	skeletons[0].add_child(torso)
+	_torso_modifiers.append(torso)
+	var modifier := FistModifier.new()
+	modifier.name = "Fists"
+	skeletons[0].add_child(modifier)
+	_fist_modifiers.append(modifier)
+
+
+func _update_fists(delta: float) -> void:
+	var step := delta / maxf(fist_time, 0.001)
+	for side: StringName in _fist:
+		_fist[side] = move_toward(_fist[side], _fist_target[side], step)
+	for modifier in _fist_modifiers:
+		modifier.amounts = _fist.duplicate()
+
+
+## Every copy of the model: [[model, for_capture], ...]. The capture copy is
+## the one that is drawn; the other only casts the shadow. Anything attached
+## to the model (a held weapon) must be added to each and passed to [method dress].
+func get_model_copies() -> Array:
+	var copies := []
+	for pair in [[_capture_pivot, true], [_shadow_pivot, false]]:
+		var pivot: Node3D = pair[0]
+		if pivot != null and pivot.get_child(0).get_child_count() > 0:
+			copies.append([pivot.get_child(0).get_child(0), pair[1]])
+	return copies
+
+
+## Gives the geometry under [param root] the look of the copy it is on: toon
+## shading in the capture copy, shadow-only in the shadow copy.
+func dress(root: Node, for_capture: bool) -> void:
+	var nodes := root.find_children("*", "GeometryInstance3D", true, false)
+	if root is GeometryInstance3D:
+		nodes.append(root)
+	for node in nodes:
+		var geometry := node as GeometryInstance3D
+		if for_capture:
+			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if geometry is MeshInstance3D:
+				_apply_toon(geometry as MeshInstance3D)
+		else:
+			geometry.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				if cast_shadow
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			geometry.visible = cast_shadow
+
+
+## Replaces each surface's imported material with the toon shader, keeping
+## its colour, glow and glossiness.
+func _apply_toon(mesh_instance: MeshInstance3D) -> void:
+	if mesh_instance.mesh == null:
+		return
+	for surface in mesh_instance.mesh.get_surface_count():
+		var source := mesh_instance.get_active_material(surface) as BaseMaterial3D
+		var toon := ShaderMaterial.new()
+		toon.shader = preload("res://components/visuals/toon_model.gdshader")
+		var albedo := Color.WHITE
+		var emission := Color.BLACK
+		var glossy := false
+		var vertex_color := false
+		if source != null:
+			albedo = source.albedo_color
+			if source.emission_enabled:
+				emission = source.emission * source.emission_energy_multiplier
+			glossy = source.roughness < 0.4
+			vertex_color = source.vertex_color_use_as_albedo
+		toon.set_shader_parameter(&"albedo", albedo)
+		toon.set_shader_parameter(&"use_vertex_color", vertex_color)
+		toon.set_shader_parameter(&"emission", emission * emission_strength)
+		_base_emission.append(emission)
+		_material_sources.append(StringName(source.resource_name) if source != null else &"")
+		_imported_albedo.append(albedo)
+		_imported_emission.append(emission)
+		toon.set_shader_parameter(&"emission_depth_bias", emission_depth_bias)
+		toon.set_shader_parameter(&"bands", toon_bands)
+		toon.set_shader_parameter(&"shadow_brightness", shadow_brightness)
+		toon.set_shader_parameter(&"shadow_tint", shadow_tint)
+		toon.set_shader_parameter(&"specular_strength", specular_strength if glossy else 0.0)
+		mesh_instance.set_surface_override_material(surface, toon)
+		_materials.append(toon)
+
+
+# --- Soft eye glow ----------------------------------------------------------
+
+
+## The soft glow quads, one per glowing spot (two eyes = two glows).
+func get_glows() -> Array[Node3D]:
+	return _glows
+
+
+## Points that follow each glowing spot on the model (on the head bone).
+func get_glow_anchors() -> Array[Node3D]:
+	return _glow_anchors
+
+
+## Current glow strength after facing and death fades.
+func get_glow_intensity() -> float:
+	return _glow_material.get_shader_parameter(&"intensity") if _glow_material != null else 0.0
+
+
+## Glow follows the model's facing: full when the eyes face the camera,
+## gone when they face away, and off once dead.
+func _update_glow() -> void:
+	if _glow_material == null:
+		return
+	var camera := _get_camera()
+	var to_camera := camera.global_basis.z if camera != null else Vector3.BACK
+	to_camera.y = 0.0
+	var facing_amount := (
+		get_forward().dot(to_camera.normalized()) if to_camera.length_squared() > 0.0001 else 1.0
+	)
+	var amount := smoothstep(-0.25, 0.35, facing_amount) * (1.0 - _death)
+	_glow_material.set_shader_parameter(&"intensity", soft_glow * amount)
+	# The pixel image is an orthographic projection onto the display quad's
+	# plane, so put each glow where its eye lands on that plane (not at the
+	# eye's true 3D spot, which the perspective camera would show a few
+	# pixels off), then a little towards the camera so it draws on top.
+	if _display == null:
+		return
+	var normal := _display.global_basis.z.normalized()
+	var plane_point := _display.global_position
+	for i in _glows.size():
+		var eye := _glow_anchors[i].global_position
+		var on_plane := eye - normal * (eye - plane_point).dot(normal)
+		_glows[i].global_position = on_plane + normal * 0.05
+
+
+func _rebuild_glows() -> void:
+	for node in _glows + _glow_anchors:
+		if is_instance_valid(node):
+			node.free()
+	_glows.clear()
+	_glow_anchors.clear()
+	if soft_glow <= 0.0 or _shadow_pivot == null:
+		return
+	var model := (
+		_shadow_pivot.get_child(0).get_child(0) as Node3D
+		if _shadow_pivot.get_child(0).get_child_count() > 0
+		else null
+	)
+	if model == null:
+		return
+	var spots := _find_glow_spots(model)
+	if spots.is_empty():
+		return
+	_glow_material = ShaderMaterial.new()
+	_glow_material.shader = preload("res://components/visuals/eye_glow.gdshader")
+	_glow_material.set_shader_parameter(&"radius", soft_glow_radius)
+	_spot_color = spots[0][1]
+	_glow_material.set_shader_parameter(
+		&"glow_color", _full_hue(glow_color if glow_color.a > 0.0 else _spot_color)
+	)
+	var skeleton := model.find_children("*", "Skeleton3D", true, false)
+	for spot in spots:
+		var glow := MeshInstance3D.new()
+		glow.name = "EyeGlow"
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2, 2)
+		quad.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+		glow.mesh = quad
+		glow.material_override = _glow_material
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.top_level = true
+		add_child(glow)
+		var anchor := Node3D.new()
+		anchor.name = "GlowAnchor"
+		var world_pos: Vector3 = spot[0]
+		if not skeleton.is_empty():
+			_attach_to_nearest_bone(skeleton[0] as Skeleton3D, anchor, world_pos)
+		else:
+			model.add_child(anchor)
+			anchor.global_position = world_pos
+		_glows.append(glow)
+		_glow_anchors.append(anchor)
+	_update_glow()
+
+
+## Follows the nearest bone (the head), so the glow moves with animations.
+func _attach_to_nearest_bone(skeleton: Skeleton3D, glow: Node3D, world_pos: Vector3) -> void:
+	var local := skeleton.global_transform.affine_inverse() * world_pos
+	var best := -1
+	var best_distance := INF
+	for bone in skeleton.get_bone_count():
+		var distance := skeleton.get_bone_global_rest(bone).origin.distance_to(local)
+		if distance < best_distance:
+			best_distance = distance
+			best = bone
+	var attachment := BoneAttachment3D.new()
+	attachment.name = "GlowAttachment"
+	attachment.bone_name = skeleton.get_bone_name(best)
+	skeleton.add_child(attachment)
+	attachment.add_child(glow)
+	glow.position = skeleton.get_bone_global_rest(best).affine_inverse() * local
+
+
+## Centres of the glowing (emissive) surfaces in world space, split left and
+## right of the model's centre line so two eyes give two spots.
+## Returns [[position, emission colour], ...].
+func _find_glow_spots(model: Node3D) -> Array:
+	var spots := []
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(surface) as BaseMaterial3D
+			if source == null or not source.emission_enabled:
+				continue
+			var vertices: PackedVector3Array = mesh_instance.mesh.surface_get_arrays(surface)[
+				Mesh.ARRAY_VERTEX
+			]
+			var sides := {-1: [Vector3.ZERO, 0], 1: [Vector3.ZERO, 0]}
+			for v in vertices:
+				var side := -1 if v.x < 0.0 else 1
+				sides[side][0] += v
+				sides[side][1] += 1
+			for side in sides:
+				if sides[side][1] > 0:
+					var centre: Vector3 = sides[side][0] / float(sides[side][1])
+					spots.append([mesh_instance.global_transform * centre, source.emission])
+	return spots
+
+
+# --- Recolouring --------------------------------------------------------------
+
+
+## Paints every surface whose imported material is named [param source]
+## (e.g. &"void_skin") [param color]. A transparent colour restores the
+## imported colour. Covers the model and everything dressed so far (body
+## shapes, weapons); call it again after dressing more.
+func set_surface_color(source: StringName, color: Color) -> void:
+	for i in _materials.size():
+		if _material_sources[i] == source:
+			_materials[i].set_shader_parameter(
+				&"albedo", _imported_albedo[i] if color.a <= 0.0 else color
+			)
+
+
+## Gives the glowing surfaces named [param source] (the eyes) the hue of
+## [param color] at their imported brightness, so [member emission_strength]
+## still sets how bright they are. A transparent colour restores the
+## imported glow.
+func set_surface_glow(source: StringName, color: Color) -> void:
+	for i in _materials.size():
+		if _material_sources[i] != source:
+			continue
+		var imported := _imported_emission[i]
+		var brightness := maxf(imported.r, maxf(imported.g, imported.b))
+		_base_emission[i] = (
+			imported if color.a <= 0.0 or brightness <= 0.0 else _full_hue(color) * brightness
+		)
+		_materials[i].set_shader_parameter(&"emission", _base_emission[i] * emission_strength)
+
+
+## The current albedo of the first surface named [param source], or black.
+func get_surface_color(source: StringName) -> Color:
+	for i in _materials.size():
+		if _material_sources[i] == source:
+			return _materials[i].get_shader_parameter(&"albedo")
+	return Color.BLACK
+
+
+## The current glow (before emission_strength) of the first surface named
+## [param source], or black.
+func get_surface_glow(source: StringName) -> Color:
+	for i in _materials.size():
+		if _material_sources[i] == source:
+			return _base_emission[i]
+	return Color.BLACK
+
+
+## The soft glow's colour now (opaque, brightest channel 1), or black.
+func get_glow_color() -> Color:
+	return (
+		_glow_material.get_shader_parameter(&"glow_color")
+		if _glow_material != null
+		else Color.BLACK
+	)
+
+
+## [param color] scaled so its brightest channel is 1 (opaque).
+static func _full_hue(color: Color) -> Color:
+	var top := maxf(maxf(color.r, color.g), maxf(color.b, 0.001))
+	return Color(color.r / top, color.g / top, color.b / top)
+
+
+func _set_shader_param(param: StringName, value: Variant) -> void:
+	for material in _materials:
+		material.set_shader_parameter(param, value)

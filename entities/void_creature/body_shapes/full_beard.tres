@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="VoidBodyShape" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://entities/void_creature/void_body_shape.gd" id="1_shape"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/body_shapes/full_beard.glb" id="2_mesh"]
+
+[resource]
+script = ExtResource("1_shape")
+id = &"full_beard"
+display_name = "Full Beard"
+region = 1
+tone = 0.18
+scene = ExtResource("2_mesh")

@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/map_select/map_select.gd" id="1_select"]
-[ext_resource type="Resource" path="res://world/maps/map_catalog.tres" id="2_catalog"]
+[ext_resource type="Resource" path="res://worlds/maps/map_catalog.tres" id="2_catalog"]
 
 [node name="MapSelect" type="Control"]
 layout_mode = 3

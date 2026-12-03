@@ -2,35 +2,56 @@ class_name HurtboxComponent
 extends Area3D
 ## The receiving end of every hit. Shared by player and enemies.
 ##
-## Resolves armor, sends final damage to HealthComponent, applies the hit's
-## status effects, and announces stuns and knockback for movement/animation
-## to react to. Blocking and parrying will hook in here before damage.
+## In order: a parry (ParryComponent) turns the hit aside completely: no
+## damage, effects, stun or knockback. Then armor. Then a raised shield
+## (OffHandComponent) takes its share of the damage; a blocked hit applies no
+## status effects and no stun, and its knockback shrinks by the shield's
+## damage_reduction. Otherwise the final damage goes to HealthComponent, the
+## hit's status effects apply, and stuns and knockback are announced for
+## movement/animation to react to.
 
 ## A hit is about to be applied (before damage, so before any death it causes).
 signal hit_incoming(hit: HitData)
 signal hit_received(hit: HitData, damage_dealt: float)
+## A hit was parried (the hit carries perfect_parry). Nothing was applied.
+signal hit_parried(hit: HitData)
 signal stunned(duration: float)
 signal knocked_back(strength: float, source: Node)
 
 @export var health: HealthComponent
 @export var status_effects: StatusEffectComponent
+## Optional: a parry turns hits from the front aside.
+@export var parry: ParryComponent
+## Optional: a raised shield takes damage out of hits from the front.
+@export var off_hand: OffHandComponent
 ## Flat armor. Placeholder until equipment provides it.
 @export var armor: float = 0.0
 
 
 ## Applies [param hit] to the owner. Returns the health damage dealt.
+## One HitData can travel to several targets (HitboxComponent), so the
+## per-target flag [member HitData.blocked] is reset here first.
 func receive_hit(hit: HitData) -> float:
 	if hit == null or (health != null and health.is_dead()):
 		return 0.0
+	hit.blocked = false
+	if parry != null and parry.try_deflect(hit):
+		hit_parried.emit(hit)
+		return 0.0
 	hit_incoming.emit(hit)
 	var damage := DamageCalculator.resolve(hit, armor)
+	var knockback := hit.knockback
+	if off_hand != null:
+		damage = off_hand.absorb(hit, damage)
+		if hit.blocked:
+			knockback *= 1.0 - off_hand.get_damage_reduction()
 	var dealt := health.take_damage(damage) if health != null else 0.0
-	if status_effects != null:
+	if not hit.blocked and status_effects != null:
 		for effect in hit.status_effects:
 			status_effects.apply(effect)
-	if hit.knockback > 0.0:
-		knocked_back.emit(hit.knockback, hit.source)
-	if hit.causes_stun():
+	if knockback > 0.0:
+		knocked_back.emit(knockback, hit.source)
+	if hit.causes_stun() and not hit.blocked:
 		stunned.emit(hit.stun_duration)
 	hit_received.emit(hit, dealt)
 	return dealt

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="VoidBodyShape" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://entities/void_creature/void_body_shape.gd" id="1_shape"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/body_shapes/topknot.glb" id="2_mesh"]
+
+[resource]
+script = ExtResource("1_shape")
+id = &"topknot"
+display_name = "Topknot"
+region = 0
+scene = ExtResource("2_mesh")

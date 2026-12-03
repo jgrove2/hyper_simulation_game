@@ -28,6 +28,9 @@ signal recovered
 var current_stamina: float = 0.0
 ## Multiplies regen; food and skills can raise it.
 var regen_multiplier: float = 1.0
+## Multiplies regen for carried weight; InventoryComponent lowers it when
+## the load is over capacity. Kept apart so food and load don't fight.
+var load_regen_multiplier: float = 1.0
 
 var _is_exhausted: bool = false
 var _regen_cooldown: float = 0.0
@@ -91,7 +94,9 @@ func tick(delta: float) -> void:
 		_regen_cooldown = maxf(_regen_cooldown - delta, 0.0)
 		return
 	if current_stamina < max_stamina:
-		_set_current(current_stamina + regen_per_second * regen_multiplier * delta)
+		_set_current(
+			current_stamina + regen_per_second * regen_multiplier * load_regen_multiplier * delta
+		)
 
 
 func get_move_multiplier() -> float:

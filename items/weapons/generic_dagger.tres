@@ -1,27 +1,48 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_iu00e"]
-[ext_resource type="Script" path="res://components/status_effects/bleed_effect_data.gd" id="2_22u3p"]
-[ext_resource type="Script" path="res://items/abilities/apply_status_on_hit_ability.gd" id="3_5p34a"]
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_nnh2e"]
 [ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_mlbpn"]
-
-[sub_resource type="Resource" id="Resource_3opis"]
-script = ExtResource("2_22u3p")
-damage_per_second = 3.0
-total_damage = 9.0
-id = &"bleed"
-display_name = "Bleed"
-
-[sub_resource type="Resource" id="Resource_ne2ph"]
-script = ExtResource("3_5p34a")
-effect = SubResource("Resource_3opis")
+[ext_resource type="PackedScene" path="res://assets/weapons/dagger/dagger.glb" id="6_model"]
+[ext_resource type="PackedScene" path="res://assets/weapons/dagger/dagger_sheath.glb" id="7_sheath"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
 
 [sub_resource type="Resource" id="Resource_juw3m"]
 script = ExtResource("5_mlbpn")
 color = Color(1, 0.72, 0.72, 0.85)
 band_width = 0.3
 heavy_color = Color(1, 0.5, 0.5, 0.95)
+
+[sub_resource type="Resource" id="Resource_light_a"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_light_a"
+start_time = 0.1
+contact_time = 0.26
+end_time = 0.95
+
+[sub_resource type="Resource" id="Resource_light_b"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_light_b"
+start_time = 0.1
+contact_time = 0.24
+end_time = 1.05
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_stab"]
+script = ExtResource("8_attack_anim")
+clip = &"dagger_stab"
+start_time = 0.5
+contact_time = 0.8
+end_time = 1.1
+grip_rotation_degrees = Vector3(0, 0, -45)
+
+[sub_resource type="Resource" id="Resource_heavy"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_light_a"
+start_time = 0.03
+hold_time = 0.16
+contact_time = 0.26
+end_time = 0.95
+release_speed = 1.5
 
 [resource]
 script = ExtResource("4_nnh2e")
@@ -37,10 +58,23 @@ heavy_charge_time = 0.4
 heavy_recovery = 0.4
 sprite_set = &"sword"
 slash_effect = SubResource("Resource_juw3m")
+model_scene = ExtResource("6_model")
+sheath_scene = ExtResource("7_sheath")
+hand_position = Vector3(0.042, 0, -0.026)
+hand_rotation_degrees = Vector3(10, 0, -25)
+holster_position = Vector3(-0.153, 0.02, 0.06)
+holster_rotation_degrees = Vector3(0, 98, 45)
+sheathed_position = Vector3(0, 0.045, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_light_a"), SubResource("Resource_light_b"), SubResource("Resource_stab")])
+heavy_attack = SubResource("Resource_heavy")
+parry_mode = 1
 parry_window = 0.18
 perfect_parry_window = 0.07
+parry_recovery = 0.3
+parry_arc_degrees = 100.0
+perfect_parry_stun_duration = 1.2
 id = &"generic_dagger"
 display_name = "Dagger"
-description = "Short and quick. Opens bleeding wounds."
+description = "Short and quick."
 weight = 1.0
-abilities = Array[ExtResource("1_iu00e")]([SubResource("Resource_ne2ph")])

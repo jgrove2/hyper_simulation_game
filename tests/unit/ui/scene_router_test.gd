@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 
-const ZOO := preload("res://world/maps/game_zoo.tres")
+const ZOO := preload("res://worlds/maps/game_zoo.tres")
 
 
 func before_test() -> void:

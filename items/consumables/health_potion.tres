@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ConsumableData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_ability"]
+[ext_resource type="Script" path="res://items/abilities/heal_ability.gd" id="2_heal"]
+[ext_resource type="Script" path="res://items/consumables/consumable_data.gd" id="3_consumable"]
+[ext_resource type="PackedScene" path="res://assets/items/consumables/health_potion.glb" id="5_model"]
+
+[sub_resource type="Resource" id="Resource_heal"]
+script = ExtResource("2_heal")
+amount = 30.0
+
+[resource]
+script = ExtResource("3_consumable")
+use_verb = "Drink"
+id = &"health_potion"
+display_name = "Health Potion"
+description = "Heals 30 health. Can't heal past lasting injury."
+weight = 0.5
+stackable = true
+max_stack = 10
+model = ExtResource("5_model")
+auto_pickup = true
+abilities = Array[ExtResource("1_ability")]([SubResource("Resource_heal")])

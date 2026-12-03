@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ConsumableData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_ability"]
+[ext_resource type="Script" path="res://items/abilities/heal_ability.gd" id="2_heal"]
+[ext_resource type="Script" path="res://items/abilities/restore_stamina_ability.gd" id="3_stamina"]
+[ext_resource type="Script" path="res://items/consumables/consumable_data.gd" id="4_consumable"]
+[ext_resource type="PackedScene" path="res://assets/items/consumables/bread.glb" id="5_model"]
+
+[sub_resource type="Resource" id="Resource_heal"]
+script = ExtResource("2_heal")
+amount = 10.0
+
+[sub_resource type="Resource" id="Resource_stamina"]
+script = ExtResource("3_stamina")
+amount = 40.0
+
+[resource]
+script = ExtResource("4_consumable")
+use_verb = "Eat"
+id = &"bread"
+display_name = "Bread"
+description = "Heals 10 health and restores 40 stamina."
+weight = 0.3
+stackable = true
+max_stack = 10
+model = ExtResource("5_model")
+auto_pickup = true
+abilities = Array[ExtResource("1_ability")]([SubResource("Resource_heal"), SubResource("Resource_stamina")])

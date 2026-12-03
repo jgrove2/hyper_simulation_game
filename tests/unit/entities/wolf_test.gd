@@ -1,0 +1,66 @@
+extends GdUnitTestSuite
+## The wolf: a Creature drawn by a PixelModel (vertex-coloured low-poly
+## model, no rig yet) with no brain.
+
+const WOLF := preload("res://entities/creatures/wolf/wolf.tscn")
+
+
+func _spawn() -> Creature:
+	var wolf := WOLF.instantiate() as Creature
+	add_child(wolf)
+	return wolf
+
+
+func test_is_a_creature_with_data_applied() -> void:
+	var wolf := _spawn()
+	assert_object(wolf).is_instanceof(Creature)
+	assert_object(wolf).is_not_instanceof(VoidCreature)
+	assert_float(wolf.health.max_health).is_equal(90.0)
+	assert_float(wolf.movement.walk_speed).is_equal(5.0)
+	assert_object(wolf.controller).is_null()
+	assert_bool(wolf.is_in_group(&"animal")).is_true()
+	wolf.free()
+
+
+func test_drawn_as_128_px_pixel_model() -> void:
+	var wolf := _spawn()
+	var model := wolf.visual as PixelModel
+	assert_object(model).is_not_null()
+	assert_object(model.get_model()).is_not_null()
+	assert_vector(Vector2(model.get_capture_viewport().size)).is_equal(Vector2(128, 128))
+	wolf.free()
+
+
+func test_fur_uses_vertex_colours_and_eyes_glow() -> void:
+	var wolf := _spawn()
+	var model := wolf.visual as PixelModel
+	var materials := model.get_toon_materials()
+	assert_int(materials.size()).is_equal(2)
+	for material in materials:
+		assert_bool(material.get_shader_parameter(&"use_vertex_color")).is_true()
+	wolf.free()
+
+
+func test_hit_flashes_and_death_falls() -> void:
+	var wolf := _spawn()
+	var hit := HitData.new()
+	hit.amount = 5.0
+	wolf.hurtbox.receive_hit(hit)
+	assert_bool(wolf.visual.is_flashing()).is_true()
+	wolf.health.take_damage(10000.0)
+	assert_str(String(wolf.visual.state)).is_equal("death")
+	wolf.free()
+
+
+func test_death_ragdolls_for_good() -> void:
+	var wolf := _spawn()
+	wolf.health.take_damage(10000.0)
+	assert_bool(wolf.ragdoll.is_active()).is_true()
+	assert_int(wolf.ragdoll.mode).is_equal(RagdollComponent.Mode.BODY)
+	await get_tree().process_frame
+	assert_bool(wolf.collision.disabled).is_true()
+	assert_bool(wolf.hurtbox_shape.disabled).is_true()
+	var hit := HitData.new()
+	hit.amount = 5.0
+	assert_float(wolf.hurtbox.receive_hit(hit)).is_equal(0.0)
+	wolf.free()

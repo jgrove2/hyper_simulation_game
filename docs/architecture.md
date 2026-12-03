@@ -7,7 +7,7 @@ Engine: Godot 4.6 (GDScript; tested on 4.6.3). Tests: gdUnit4 6.2.3 (`addons/gdU
 
 ## Principles
 
-- **Small reusable components.** Every entity (player, wolf, human) is a
+- **Small reusable components.** Every entity (player, wolf, void creature) is a
   scene root with component nodes as children. Player and enemies share the
   exact same health, stamina, damage and status effect components. Enemies
   add vision, hearing and AI components on top.
@@ -83,39 +83,43 @@ flowchart LR
 
 Dashed arrows are signals to systems that are not built yet.
 
-## Creatures: humans and animals
+## Creatures: void creatures and animals
 
 Every living thing is a `Creature`: the same health, stamina, status
-effect, hurtbox, movement, facing and sprite bindings, plus a brain slot
-(`EntityController`). A `Human` is a Creature that also carries a weapon,
-a hitbox and a melee attack. The player is not special: it is a Human with
-a PlayerController. Animals (the warthog now, the wolf later) are plain
-Creatures with their own CreatureData and, later, an AI controller.
+effect, hurtbox, movement, facing and visual bindings, plus a brain slot
+(`EntityController`). A `VoidCreature` is a Creature that also carries a
+weapon, a hitbox and a melee attack, drawn by a `PixelModel` (a rigged 3D
+model rendered as live pixel art). The player is not special: it is a
+VoidCreature with a PlayerController, and every humanoid NPC is an `Npc`: a
+VoidCreature with an NpcController, a bag and gear, made from an NpcProfile. Animals (the wolf) are plain Creatures
+drawn by a PixelModel, with their own CreatureData and, later, an AI
+controller.
 
 ```mermaid
 flowchart TB
-    Creature["Creature (creature.gd / creature.tscn)<br/>Health, Stamina, StatusEffects, Hurtbox,<br/>Movement, Facing, DirectionalSprite"]
-    CData["CreatureData (.tres)<br/>speed, vitals, frames, pixel size,<br/>shadow mode, hurt flash"]
-    HData["HumanData<br/>+ facing ring, frames_path"]
-    Human2["Human (human.gd / human.tscn)<br/>+ Weapon, Hitbox, MeleeAttack,<br/>FacingIndicator, sprite sets"]
-    Warthog["Warthog (warthog.tscn)<br/>inherits creature.tscn"]
+    Creature["Creature (creature.gd / creature.tscn)<br/>Health, Stamina, StatusEffects, Hurtbox,<br/>Movement, Facing, visual slot"]
+    CData["CreatureData (.tres)<br/>speed, vitals, pixel size,<br/>hurt flash"]
+    VData["VoidData<br/>+ facing ring, model_scene"]
+    Void2["VoidCreature (void_creature.gd / .tscn)<br/>+ Weapon, Hitbox, MeleeAttack,<br/>FacingIndicator, PixelModel"]
+    Wolf["Wolf (wolf.tscn)<br/>Creature script, PixelModel"]
     Brain{{"EntityController (slot)"}}
-    HData -- extends --> CData
-    Human2 -- extends --> Creature
-    Warthog -- "instance of" --> Creature
+    VData -- extends --> CData
+    Void2 -- extends --> Creature
+    Wolf -- "instance of" --> Creature
     CData -- apply_data --> Creature
     Brain -- "move / aim / attack / view yaw" --> Creature
     PC2["PlayerController"] -- is a --> Brain
-    AI2["Animal / enemy AI (later)"] -. is a .-> Brain
+    AI2["NpcController"] -- is a --> Brain
+    AI3["Animal AI (later)"] -. is a .-> Brain
 ```
 
 ```mermaid
 flowchart TB
-    subgraph Human["Human (CharacterBody3D, entities/human/human.tscn)"]
-        Glue["human.gd (per physics step)"]
+    subgraph Void["VoidCreature (CharacterBody3D, entities/void_creature/void_creature.tscn)"]
+        Glue["void_creature.gd (per physics step)"]
         Move["MovementComponent<br/>camera-relative"]
         Face["FacingComponent<br/>N/W/S/E + aim vector"]
-        Sprite["DirectionalSprite<br/>Shadow / SwordBack / Body /<br/>SwordFront / Head / Red"]
+        Model["PixelModel<br/>rigged .glb → low-res capture<br/>→ outlined quad; turns to aim"]
         Ring["FacingIndicator<br/>ring + nub (data toggles)"]
         Atk["MeleeAttackComponent + HitboxComponent"]
         Slash["SlashEffectComponent<br/>ground swoosh + heavy telegraph"]
@@ -125,27 +129,30 @@ flowchart TB
         Glue -- "update(attack held)" --> Atk
         Atk -- "locks while swinging" --> Face
         Atk -- "attack_started / strike_in /<br/>struck / attack_finished" --> Slash
-        Glue -- "set_state(attack/hurt/walk/idle/death)" --> Sprite
-        Core -- "weapon_changed → sprite set" --> Glue
+        Glue -- "set_state(attack/hurt/walk/idle/death)" --> Model
         Move -- "exhausted multiplier" --> Core
-        Sprite -- "view = facing vs camera yaw" --> Face
+        Model -- "yaw follows aim_vector" --> Face
         Ring -- aim_vector --> Face
     end
-    Data["HumanData (.tres)<br/>walk speed, health, stamina, ring"] -- apply_data --> Human
+    Data["VoidData (.tres)<br/>walk speed, health, stamina, ring, model"] -- apply_data --> Void
     Ctrl{{"EntityController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
     PC["PlayerController<br/>WASD / left stick, mouse / right stick aim,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
-    AI["AI controller (later)"] -. is a .-> Ctrl
-    Player["Player (player.tscn) =<br/>Human + PlayerController + player_data.tres"] --> Human
+    AI["NpcController<br/>notice, draw, chase, light attacks, return"] -- is a --> Ctrl
+    Player["Player (player.tscn) =<br/>VoidCreature + PlayerController + player_data.tres"] --> Void
     Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
     PC -- get_target_yaw --> Rig
     Zoo["Zoo (zoo.gd)"] -- "spawns at %PlayerSpawn" --> Player
     Zoo -- "spawns, wires to PlayerController" --> Rig
     Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
-    Zoo -- "revives after delay" --> Dummy["TrainingDummy<br/>(Human, no controller)"]
-    Pickup["WeaponPickup<br/>(sword)"] -- "equip on touch" --> Player
+    Zoo -- "ragdoll → DeathScreen (waits)" --> Death
+    Zoo --> NpcNode["Npc (npc.tscn) = VoidCreature + NpcController<br/>+ bag + equipment, from an NpcProfile"]
+    Profile["NpcProfile (.tres)<br/>body, appearance, Loadout"] --> NpcNode
+    NpcNode -- is a --> Void
+    Nav["NavigationRegion3D<br/>(zoo_navigation_mesh.tres)"] -- paths --> AI
+    Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
-    Zoo -- "places" --> Hog["Warthog<br/>(Creature, no controller)"]
-    Frames["SpriteFrames .tres<br/>(tools/build_character_frames.gd)"] --> Sprite
+    Zoo -- "places" --> WolfNode["Wolf<br/>(Creature, no controller)"]
+    GLB["void_creature.glb<br/>(tools/rig_void_creature.py)"] --> Model
 ```
 
 ### Creature
@@ -153,19 +160,31 @@ flowchart TB
 `entities/creature/creature.gd` + `creature.tscn` · `CharacterBody3D`
 
 - Components: Health, Stamina, StatusEffects, Hurtbox (layer 3), Movement,
-  Facing, DirectionalSprite with one `Body` layer, and a capsule (0.3 × 1 m;
+  Facing, a PixelModel named `Model` with no model set, and a capsule (0.3 × 1 m;
   scenes that inherit it swap the shapes).
+- `visual` (exported) is what draws it: a `PixelModel` (wolf, void creatures).
+  It answers `set_state`, `has_state`, `flash`, `stop_flash`, `is_flashing`
+  and `refresh`.
 - Each physics step asks `controller` for move input, aim and view yaw;
   moves; faces the aim (or the walking direction); runs the
-  `_update_actions(delta)` hook; picks the sprite state hurt > walk > idle,
+  `_update_actions(delta)` hook; picks the sprite state stun > hurt > walk >
+  idle (a StunComponent child; stunned = no move, aim or turning),
   falling back to idle when the art lacks a state. Idle plays at
   `data.idle_animation_speed` (`get_idle_speed()`). No controller = stands
-  still. Dead creatures stop and play `death`; `revive()` brings them back.
+  still.
+- Death is for good; nothing in the game respawns. `_on_died` cancels actions,
+  stops the flash, disables the capsule and the hurtbox shape, sets the
+  visual to `death` (glow off, no turning) and activates the
+  `RagdollComponent` (see below), pushed by the killing hit: the one the
+  hurtbox's `hit_incoming` announced and is still applying. A death outside a
+  hit (bleeding) gets a small random push. Without a RagdollComponent the
+  visual's own `death` plays. `revive()` is a debug and test helper: it
+  tears the ragdoll down and restores the body, and no gameplay calls it.
+- Every creature is in the `creature` group (corpses ignore those bodies).
 - Hits: the hurt animation for `hurt_duration` if the art has one,
-  otherwise a `hurt_flash_color` tint through `DirectionalSprite.flash()`.
+  otherwise a `hurt_flash_color` tint through `visual.flash()`.
 - `apply_data()` pushes `CreatureData` into the components (vitals, speed,
-  pixel size, sprite offset, shadow mode) and `_apply_frames()` puts
-  `sprite_frames` on the Body layer.
+  pixel size).
 - Every creature joins the `grass_trampler` group.
 
 ### CreatureData
@@ -173,54 +192,238 @@ flowchart TB
 `entities/creature/creature_data.gd` · `Resource`
 
 - `display_name`, `walk_speed` (3.5 m/s), `acceleration_time` (0.1 s),
-  `max_health`, `max_stamina`, `stamina_regen_per_second`, `sprite_frames`,
-  `sprite_pixel_size` (0.06), `sprite_offset` ((0, 12): feet 12 px below
-  the frame centre), `shadow_mode`, `hurt_duration` (0.25 s),
-  `hurt_flash_color`, `idle_animation_speed` (0.5: idle plays at half the
-  sheet's frame rate, so humans idle at 4 fps instead of 8 and the warthog
-  at 3 instead of 6; tune per creature in its .tres).
+  `max_health`, `max_stamina`, `stamina_regen_per_second`,
+  `sprite_pixel_size` (0.06), `hurt_duration` (0.25 s),
+  `hurt_flash_color`, `ragdoll_profile` (null = tumbles in one piece),
+  `idle_animation_speed` (0.5: idle plays at half the
+  clip's speed; tune per creature in its .tres).
 
-### Warthog
+### Wolf
 
-`entities/creatures/warthog/warthog.tscn` (inherits `creature.tscn`) +
-`warthog_data.tres`
+`entities/creatures/wolf/wolf.tscn` + `wolf_data.tres` · a `Creature`
+drawn by a `PixelModel`
 
-- 80 health, 60 stamina, 4 m/s, sphere collision and hurtbox (0.4 m).
-  No brain yet: the controller slot is empty, so it stands still, flashes
-  red when hit, and plays its death animation when killed (it stays dead).
-  In the `animal` group.
-- Art: `assets/creatures/warthog/sheets/{idle,walk,attack,death}.png`,
-  64×64 frames, rows down, left, right, up. The current sheets are
-  placeholders drawn by `tools/generate_warthog_placeholder.gd`; drop the
-  real sheets (Admurin's Top-Down Mobs: Warhog) over them and run
-  `tools/build_creature_frames.gd` to rebuild
-  `frames/warthog.tres`. If the pack orders its rows differently, change
-  `ROW_VIEWS` in that tool.
+- The zoo's animal. 90 health, 80 stamina,
+  5 m/s, lying capsule collision and hurtbox. No brain: it stands still,
+  flashes when hit and tumbles in one piece (BODY ragdoll) when killed. In the
+  `animal` group. The zoo places it side-on (its FacingComponent's
+  `facing` = EAST; FacingComponent now starts `aim_vector` from `facing`).
+- Model: `assets/creatures/wolf/wolf.glb` (low-poly, fur in vertex
+  colours, no rig yet), from the wolf thread's `wolf_v2_1555.glb`. The toon
+  shader multiplies albedo by vertex colours when the imported material
+  has `vertex_color_use_as_albedo`. `sprite_pixel_size` 0.01875 gives the
+  same 128 × 128 px capture as the void creatures.
 
-### Human
+### VoidCreature
 
-`entities/human/human.tscn` + `human.gd` · extends `Creature`
+`entities/void_creature/void_creature.tscn` + `void_creature.gd` · extends `Creature`
 
-- Adds Hitbox, Weapon (fists when nothing is equipped), MeleeAttack and
-  FacingIndicator and SlashEffectComponent, with layered sprites (Shadow,
-  SwordBack, Body, SwordFront, Head, Red) and a capsule (0.25 × 1.3 m).
+The player and every humanoid NPC use it.
+
+- Adds Hitbox, Weapon (fists when nothing is equipped), MeleeAttack,
+  FacingIndicator, SlashEffectComponent and a `PixelModel` named `Model`
+  (the `visual`), with a capsule (0.25 × 1.5 m).
 - `_update_actions` feeds the controller's attack button to
-  MeleeAttackComponent; the sprite state becomes attack > hurt > walk >
-  idle. Sets without attack art (unarmed) keep walking or idling while they
-  swing.
-- The sprite set follows the equipped weapon: `apply_sprite_set(set)` loads
-  `<frames_path>/<set>_<layer>.tres` into every layer (node `SwordFront` →
-  `sword_front`); layers with no file are emptied and hidden.
-- `revive()` also cancels any attack.
+  MeleeAttackComponent and its block button to ParryComponent (the press)
+  and OffHandComponent (the hold, with a shield); nothing while stunned, and
+  no attack during a parry window or its recovery. The state becomes
+  stun > attack > hurt > walk > idle when
+  the model has a clip for it, otherwise it keeps its idle or jog.
+- Each step it hands its `velocity` to the model (`move_velocity`), which
+  steers the idle/jog blend relative to where it faces.
+- Held weapons are not drawn yet (they come with animations). Attacks still
+  hit and draw their ground slash. `revive()` also cancels any attack.
 
-### HumanData
+### VoidData
 
-`entities/human/human_data.gd` · extends `CreatureData`
+`entities/void_creature/void_data.gd` · extends `CreatureData`
 
+- `ragdoll_profile` defaults to `assets/characters/humanoid_ragdoll.tres`.
 - Everything in CreatureData plus `show_facing_indicator` and
-  `frames_path` (folder of `<set>_<layer>.tres`).
-- `entities/human/generic_human.tres` (ring off) and
-  `entities/player/player_data.tres` (ring on).
+  `model_scene` (defaults to `void_creature.glb`), `locomotion` (the idle
+  and jog AnimationLibrary), `jog_animation_speed` (2.4 m/s, the ground
+  speed the jog clips show at 1×) and `capture_pixels`
+  (128): the PixelModel captures a 2.4 m square at 128 × 128 px (about
+  53 px per metre, the creature about 80 px tall), much finer than the
+  0.06 m sprites. It overrides `sprite_pixel_size`. `eye_glow` (2.5)
+  multiplies the eyes' emission; `eye_soft_glow` (1.0) and
+  `eye_soft_glow_radius` (0.08 m) set the smooth glow over them;
+  `eye_halo` (0, off) is an optional pixel-art halo instead
+  (PixelModel `emission_strength` / `soft_glow` / `glow_halo`).
+  Glowing surfaces keep their hue (no clipping to white) and are pulled
+  4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
+  show from the high camera, while the head hides them from behind.
+- `entities/void_creature/generic_void.tres` (ring off),
+  `entities/player/player_data.tres` (ring on),
+  `entities/npc/unique/void_brute_data.tres`.
+
+### PixelModel
+
+`components/visuals/pixel_model.gd` · `Node3D`, plus `toon_model.gdshader`
+and `pixel_display.gdshader`
+
+- Live pixel art from a rigged 3D model. A SubViewport with its own
+  World3D holds a toon-shaded copy of the model and an orthographic camera
+  that copies the game camera's angle; its texture (one texel per
+  `pixel_size` metres; 128 × 128 px for the void's 2.4 m box) goes on a
+  camera-facing quad at the character, nearest-filtered, transparent texels
+  discarded and a 1-texel `outline_color` outline added. The quad is drawn
+  in the opaque pass, so it sorts and occludes like any mesh.
+- The private world means a capture never shows another character. A
+  second copy of the model lives in the game world with
+  `SHADOWS_ONLY`, so the sun casts a real 3D shadow.
+- Pixel grid: the capture centre is snapped to the camera's pixel grid
+  (`pixel_snap_offset`), so a moving character steps in whole pixels and
+  does not shimmer.
+- Toon shading: `toon_model.gdshader` is unshaded and lights itself from
+  `light_direction`, copied every frame from the scene's first visible
+  DirectionalLight3D (or `fallback_light_direction`). `toon_bands` (3),
+  `shadow_brightness`, `shadow_tint`, a hard specular band on glossy
+  materials, and glTF emission (the eyes) on top. Each imported surface's
+  colour, emission and roughness carry over.
+- Soft glow (`soft_glow`, `soft_glow_radius`, `eye_glow.gdshader`): a
+  smooth, full-resolution additive glow over each glowing spot, drawn in
+  the game world outside the pixel capture so it is not pixelated. Spots
+  come from the emissive surfaces (split left/right: two eyes, two glows),
+  anchored to the nearest bone (the head) so they follow animations, and
+  placed each frame where the eye lands on the display quad's plane (the
+  capture is an orthographic projection onto it) so the glow sits exactly
+  on the pixel eyes. Fades out as the eyes turn away from the camera and
+  when dead.
+- Turning: `yaw` follows `facing.aim_vector` at `turn_speed` (18 rad/s,
+  0 = snap), in all 360°, so the model points where the ring's nub points.
+  The model is glTF-oriented (front +Z); the pivot adds PI.
+- Locomotion: with a `locomotion` AnimationLibrary (idle, jog_forward,
+  jog_backward, jog_left, jog_right) each model copy gets an AnimationTree:
+  a BlendSpace2D (idle at the centre, jogs at the four sides) into a
+  TimeScale. In `walk` the blend target is `move_velocity` in the model's
+  frame (x = right, y = forward) normalised onto the |x| + |y| = 1 diamond,
+  eased at `locomotion_smoothing`; playback is ground speed /
+  `locomotion_speed` (0.5–2×). `idle` and `death` aim the blend at the
+  centre. Clips are copied with the hips' sideways drift removed
+  (`_make_in_place`), so downloads without Mixamo's "In Place" still jog
+  on the spot.
+- Actions (`actions` library, `play_action`): layers over the locomotion in
+  the AnimationTree, bottom to top. `armed_upper` + `armed` hold the weapon
+  arm in the armed idle (`set_armed_idle`): forearm and hand fully, shoulder
+  and upper arm at `armed_upper_arm_weight` (0.5) so the arm still swings with
+  the jog. Two one-shots (`action`, `action_top`) play the action on every
+  bone above the hips, so a new action crossfades from the running one.
+  `spine` then puts `1 - action_spine_weight` (0.4) of a second, in-step copy
+  of the locomotion back on Spine/Chest/UpperChest, so the jog's bob and sway
+  survive under attacks (with no action it blends the locomotion with itself).
+  Each clip also gets a reversed copy (`<name>_reversed`).
+- Torso aim (`components/visuals/torso_aim_modifier.gd`, a SkeletonModifier3D
+  on each copy's skeleton, before the FistModifier): the action clips turn
+  with hips and feet the locomotion keeps, so while an action plays (weight =
+  `get_action_blend()`, following the one-shot's fades) it yaws the spine
+  bones so the chest (by its shoulder line) faces the model's forward plus
+  `action_twist` (0.6) of the clip's own chest turn (clamped to
+  `action_twist_limit_degrees`, 50°), spread over the three bones, then the
+  neck and head the same way. `get_clip_yaws` reads the clip's chest and head
+  yaw at the action time; a new action's yaws fade in over the old.
+- Fists (`FistModifier`): curls the unmapped mitten finger bones by
+  `set_fist(side, closed)`. A drawn weapon closes the right hand, both when
+  `WeaponData.two_handed`; bare-handed attacks close both.
+- Other states: plays an AnimationPlayer clip named after the state when
+  the model has one (none yet). `death` without a clip or ragdoll is a
+  procedural fall backwards; `revive` stands it up. `flash()` tints through a
+  shader uniform.
+- Ragdoll: `begin_ragdoll` stops the AnimationTrees and turns the procedural
+  fall off. The shadow copy's skeleton (`get_simulation_skeleton()`) is the
+  one physics moves; physical bones only show on it while it sends
+  `skeleton_updated`, so there its poses are copied to the drawn skeleton.
+  The capture and display centre on the hips (or the tumbling body), so a
+  sliding corpse stays in frame. The display shader depth-tests the part of
+  the picture that reaches underground as if it lay on the ground, and draws
+  it a little in front of the grass. `end_ragdoll` gives it back to animation.
+
+### RagdollComponent
+
+`components/ragdoll/ragdoll_component.gd` · `Node`, with `RagdollProfile` and
+`RagdollBone` resources
+
+- `activate(impulse)` drops the body, `is_active()`, `is_settled()`,
+  `ragdoll_started`, `ragdoll_settled`. `impulse_from_hit(hit)`: away from
+  `hit.source` on the ground plus a little lift, `knockback` ×
+  `impulse_scale` (25 kg m/s), × `heavy_multiplier` (1.6) if heavy.
+- BONES mode (a profile and a skeleton): builds a PhysicalBoneSimulator3D and
+  one PhysicalBone3D per RagdollBone on the shadow skeleton and starts them in
+  the pose the creature died in. Joints are made in the rest pose, with limits
+  widened to hold the death pose. Hips and chest take the push.
+- BODY mode (no profile or skeleton: the wolf): one RigidBody3D, a box round
+  the model (the creature's own shape without a model), tipped onto its side.
+- Settled = no body has moved more than 2 cm or turned 0.06 rad for 0.25 s,
+  all are asleep, or `max_simulation_time` (4 s) passed. The pose is then
+  baked and the physics nodes freed; alive and settled creatures have none.
+- Bodies are on layer 5 (`ragdoll`) and collide with the world only, with
+  exceptions for the bodies in the `creature` group (they are on layer 1 too).
+- `humanoid_ragdoll.tres`: 11 bodies (hips, chest, head, upper and lower arms
+  and legs, 59 kg). Hands and feet ride on the forearms and shins, so a held
+  weapon stays in the hand. Elbows and knees are hinges, the rest cones.
+
+### Void creature model and rig
+
+`assets/characters/void_creature/void_creature.glb`, source in
+`source/void_creature_rigged.blend` (`.gdignore`d), built by
+`tools/rig_void_creature.py`.
+
+- From the T-pose model in the project files (1.8 m), scaled to 1.5 m.
+  Two meshes, `Body` (skin, eyes) and `Shorts` (leather, waistband), both
+  skinned to one `Armature`.
+- Skeleton uses Mixamo bone names (`mixamorig:Hips`, `Spine`, `Spine1`,
+  `Spine2`, `Neck`, `Head`, `LeftShoulder/Arm/ForeArm/Hand`,
+  `LeftHandMiddle1/4`, `LeftUpLeg/Leg/Foot/ToeBase`, the Right side, and the
+  `_End` leaves). Godot imports `:` as `_` (`mixamorig_Hips`), the same as
+  for Mixamo downloads. The import (`void_creature.glb.import`) runs it
+  through `assets/characters/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
+  so in Godot it is the standard humanoid `%GeneralSkeleton` (`Hips`,
+  `Chest`, `UpperChest`, `LeftUpperArm`, ...); the leaf bones keep their
+  `mixamorig_` names.
+
+### Humanoid animations
+
+`assets/characters/void_creature/animations/`: Mixamo FBX clips and UAL2 clips (below) (idle =
+Standing Idle, jog_forward/backward/left/right = Jog Forward/Backward/Strafe
+Left/Right, unarmed), plus `locomotion.tres` (the AnimationLibrary VoidData
+uses).
+
+- Each `.fbx.import` uses the same humanoid bone map, drops unmapped bones,
+  loops, and saves its clip to `<name>.res`. Tracks target
+  `%GeneralSkeleton:<HumanoidBone>`, so any humanoid model imported with the
+  bone map plays them (Godot retargeting fixes rest-pose and size
+  differences).
+- Universal Animation Library 2 (Quaternius, CC0; source pack and zip in
+  `source/ual2/`): `animations/ual2/UAL2_Standard.glb` (no root motion) is
+  imported through `assets/characters/ue_mannequin_bone_map.tres` (UE
+  mannequin names: pelvis, spine_01-03, clavicle, upperarm, ... to the
+  humanoid profile; fingers unmapped and dropped), saving the raw clips it
+  needs to `ual2/<Clip>.res`. `tools/build_ual2_clips.gd` (run
+  `godot --headless --path . -s tools/build_ual2_clips.gd`) joins and slices
+  them into the combat clips: `sword_light_a` (Sword_Regular_A + _Rec),
+  `sword_light_b` (B + _Rec), `sword_heavy` (Sword_Regular_C from 0.36 s, after
+  the spin: blade drawn back over the shoulder, then a diagonal chop) and
+  `hook_punch` (Melee_Hook + _Rec, with the hips' lean moved onto the spine,
+  then `STRAIGHTEN` takes 60% of the chest's tilt back out while the right
+  upper arm keeps its direction: the clip is thrown from a deep crouch the
+  straight-legged actions can't copy, so the fist now lands at shoulder height
+  instead of over the head) and `hook_punch_left` (`MIRROR`: hook_punch
+  mirrored left to right, `mirror()`). UAL2 has no jab, so fists throw
+  alternating light hooks (from 0.1 s, past the guard) and a heavy one that
+  charges on the drawn-back arm (hold 0.2 s). Fist attacks set
+  `AttackAnimation.spine_weight` 1 (CombatAnimator eases the model's
+  `action_spine_weight` to it over `spine_blend_time` and back after), since
+  at 0.6 the chest stays upright and the fist rises to head height.
+  Draw/sheathe, sword_idle and hit reactions stay Mixamo (the old Mixamo
+  `punch_left`/`punch_right` files are no longer in the library).
+- To add a clip: download from Mixamo (FBX, without skin, In Place if
+  offered), drop it here, copy one of the `.fbx.import` files' settings
+  (bone map, save path, loop) and add it to a library.
+- Body weights from Blender's automatic (bone heat) weights; the shorts
+  copy the body's weights (Data Transfer, nearest face) so they follow
+  the hips and legs exactly.
+- Rebuild: `python rig_void_creature.py -- <tpose.blend> <out_dir> 1.5`
+  with `bpy==4.2.0` (or `blender -b -P`).
 
 ### EntityController and PlayerController
 
@@ -241,11 +444,93 @@ flowchart TB
   the ground plane at the body's height, via static `aim_from_screen`).
   Until either is touched the player faces where they walk. Attack is the
   `attack` action (left mouse button, right trigger).
-- AI controllers for NPCs, enemies and animals plug into the same slot.
+- `NpcController` (below) plugs into the same slot; animal AI will too.
+
+### NpcController
+
+`components/control/npc_controller.gd` · extends `EntityController`
+
+Brain of a hostile humanoid NPC. It only ever presses the "buttons" a player
+has, so everything the body does is the shared code.
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> ALERT: target within 8 m
+    ALERT --> CHASE: weapon drawn (or fists)
+    CHASE --> ATTACK: within 85% of hit_radius
+    ATTACK --> CHASE: out of hit_radius
+    CHASE --> ALERT: weapon not in hand
+    ATTACK --> ALERT: weapon not in hand
+    ALERT --> RETURN: target beyond 15 m or dead
+    CHASE --> RETURN: target beyond 15 m or dead
+    ATTACK --> RETURN: target beyond 15 m or dead
+    RETURN --> ALERT: target within 8 m
+    RETURN --> IDLE: home
+```
+
+- `tick(delta)` runs in `_physics_process`; tests call it directly. The
+  decisions are `next_state()` and `can_swing()`, free of nodes.
+  `state_changed(previous, current)`.
+- Target: the nearest living member of `target_group` (`player`). No
+  factions, vision cone, line of sight or hearing. `notice_distance` 8 m,
+  `give_up_distance` 15 m, ground distance. An attack under way is finished
+  before it changes its mind.
+- Home is where the body was at the first tick (`home_tolerance` 0.4 m).
+- Draws with the toggle button in ALERT, facing the target, and holsters on
+  the way home (only a weapon it drew itself).
+- Attacks: the reach and arc come from the active WeaponData. It closes to
+  `approach_ratio` (0.85) of `hit_radius`, and swings when the target is in
+  the radius, the facing is within `aim_arc_ratio` (0.25) of the arc, it
+  is not exhausted and `attack_pause` (0.5 s after the last swing) is over.
+  Each press lasts `tap_time` (0.05 s), capped at half the attack's
+  `hold_threshold`: always a light attack.
+- Moves are in world space (`get_view_yaw()` is 0: x = +X, y = +Z). It aims
+  at the target while alert, chasing and attacking, else faces its path.
+- Defence (same buttons as the player, so the same parry and block code):
+  it listens to its target's `MeleeAttackComponent.strike_in`. If the target
+  is in its reach and in front, it rolls `parry_chance` (0 by default, 0.35
+  for the Void Brute); swings sooner than `reaction_time` (0.18 s, Brute
+  0.15) are let through, otherwise it taps block at strike time minus half
+  its perfect window plus a random jitter of up to `parry_jitter` (0.08 s,
+  Brute 0.05), never sooner than `reaction_time`. Heavies send no
+  `strike_in`, so they are never parried. It doesn't swing while a parry is
+  planned.
+- With a shield it holds block between its own swings while the target is in
+  reach (decided once per pause by `block_chance`, 0.8), lets go to swing,
+  and drops the guard under `guard_min_stamina` (25%).
+- Stunned: lets go of every button, forgets planned presses, keeps its state.
+- After it perfect-parries (and so stuns) its target, the next swing comes
+  after `punish_pause` (0.1 s) instead of `attack_pause`.
+- Navigation: a NavigationAgent3D, repathing every `repath_interval`
+  (0.2 s). With no navigation map (or no path) and for the last bit of a
+  path it walks straight. The agent's avoidance steers around other agents
+  (NPCs); the player and the wolf are not agents. Off when dead.
+
+### Npc, NpcProfile and Loadout
+
+`entities/npc/` and `items/loadout/`
+
+- `Npc` (`npc.gd`, `npc.tscn`, group `npc`): inherits `void_creature.tscn`
+  and adds NavigationAgent3D, NpcController, InventoryComponent and
+  EquipmentComponent (wired like the player's; no pickups), plus a
+  LootableComponent (opens once dead) and a DropOnDeathComponent (see Looting
+  and containers). `profile` is applied in `_ready`. `get_display_name()`.
+- `NpcProfile` (`Resource`): `display_name`, `unique` (a named one-off; only
+  a label for now), `body` (VoidData), `appearance`, `loadout`, and defence
+  habits pushed into the NpcController at spawn (`apply_combat`):
+  `parry_chance`, `reaction_time`, `parry_jitter`, `block_chance`.
+- `Loadout` (`Resource`): `equipped` items, `bag` (`LoadoutEntry`: item and
+  count), `start_drawn`. `apply(inventory, equipment)` puts each item in the
+  bag and equips it, then fills the bag. Weapons start holstered.
+- `NpcSpawner.spawn(profile, transform, parent)` makes one from code.
+- `unique/void_brute.tres`: the zoo's NPC. 150 health, NIGHT skin, red eyes,
+  full beard, sword, leather vest and cap; 2 health potions and a bread in the
+  bag (loot).
 
 ### Player
 
-`entities/player/player.tscn`: an inherited scene of `human.tscn` that adds
+`entities/player/player.tscn`: an inherited scene of `void_creature.tscn` that adds
 the PlayerController child, `player_data.tres` and the `player` group.
 Nothing else is player-specific.
 
@@ -255,9 +540,7 @@ Nothing else is player-specific.
   yaw steps counter-clockwise from above: NORTH=0, WEST=1, SOUTH=2, EAST=3.
 - Camera yaw 0 looks north. Input (x right, y down the screen) rotated by the
   camera yaw gives the world direction, so W is always up the screen.
-- Sprite view = facing minus camera yaw steps: BACK (up), LEFT, FRONT
-  (down), RIGHT. Q/E turns the camera, the frames flip, the character does
-  not turn.
+- Q/E turns the camera; the character does not turn.
 
 ### MovementComponent
 
@@ -270,60 +553,21 @@ Nothing else is player-specific.
   gravity when airborne. Exhausted stamina multiplies speed by 0.4.
 - Signals `started_moving`, `stopped_moving`; `is_moving`,
   `move_direction`.
-- `walk_speed` and `acceleration_time` are set from HumanData.
+- `walk_speed` and `acceleration_time` are set from CreatureData.
 
 ### FacingComponent
 
 `components/facing/facing_component.gd` · `Node`
 
-- `facing` (4 directions) for sprites, `aim_vector` (exact) for the ring and
-  later attack aiming. The Human points it at the controller's aim when
+- `facing` (4 directions), `aim_vector` (exact) for the ring and
+  later attack aiming. The Creature points it at the controller's aim when
   there is one (mouse, right stick, an NPC's target), otherwise along the
-  walking direction, so the sprite snaps to the 4-way direction nearest the
-  aim while the ring nub follows it exactly. `face_towards(vector)` snaps to the nearest direction;
+  walking direction. A PixelModel turns to
+  `aim_vector` in all 360°, so a void creature faces exactly where the nub
+  points. `face_towards(vector)` snaps to the nearest direction;
   exact diagonals keep the current one. `locked` blocks turning (during a
   swing, later).
-- Static helpers: `snap`, `view_from`, `direction_to_vector`, `yaw_of`.
-
-### DirectionalSprite
-
-`components/visuals/directional_sprite.gd` · `Node3D`
-
-- Each AnimatedSprite3D child is a layer. Every frame it plays
-  `"<state>_<view>"` (e.g. `walk_left`) on all layers, keeping frames in
-  sync, and hides layers that lack that animation (sword swing while
-  walking). View comes from `facing` and the active camera's yaw.
-- `set_state(state, speed)`: a new state restarts from frame 0 (so a swing
-  always starts at its wind-up); a camera turn keeps the frame. `speed`
-  sets every layer's `speed_scale` (heavy wind-ups play slowly). One-shot
-  animations (attack, hurt, death) are not looped. `has_state(state)` tells
-  callers whether any layer has art for it.
-- Layers, back to front: Shadow, SwordBack, Body, SwordFront, Head, Red
-  (blood on hurt and death). The old in-sprite `Swing` swoosh layer is gone;
-  swings are drawn on the ground by SlashEffectComponent.
-- Shadows: `shadow_mode` (set from `HumanData.shadow_mode`). `CAST`
-  (default): real shadows cut out of the sprite's opaque pixels, drawn blob
-  hidden. `BLOB`: only the drawn blob under the feet. `BOTH`.
-- How casting works: visible layers are always plain transparent sprites
-  (drawn back to front by `render_priority`) and never cast. Each layer has
-  a hidden child twin, `ShadowCaster`, with the same frames, a discard alpha
-  cut and `SHADOWS_ONLY`, synced to the layer's animation and frame on every
-  refresh. The twin never draws in the colour pass, so it cannot hide or
-  z-fight the layers. (Casting from the visible layers with the opaque
-  pre-pass cut made coplanar layers hide each other: the sword in the hand
-  facing right vanished.) In the shadow pass the Y-billboard turns to face
-  the sun, so shadows never go edge-on. Needs a light with shadows on.
-- `flash(color, duration)` tints every layer (hit feedback for art without
-  a hurt animation); `stop_flash()`, `is_flashing()`.
-- Layer settings: Y billboard, nearest filter, `pixel_size` from
-  `HumanData.sprite_pixel_size` (0.06, about 1.3 m tall, crates are 1 m),
-  `offset` (0, 12) puts the feet on the ground, `render_priority` orders
-  the layers.
-- Foreshortening: a Y billboard stays upright, so a camera pitched down by
-  p sees it squashed to cos(p). Each frame the node's Y scale is set to
-  1/cos(p) (scaled by `foreshortening_compensation`, 0 to 1, default 1) so
-  the art keeps its drawn proportions at any pitch. Feet stay on the ground
-  because the node's origin is at the feet.
+- Static helpers: `snap`, `direction_to_vector`, `yaw_of`.
 
 ### FacingIndicator
 
@@ -351,31 +595,9 @@ Nothing else is player-specific.
 - `world/zoo/zoo.gd` (`Zoo`) instantiates the player and camera rig at
   `%PlayerSpawn`, gives the rig to the PlayerController and points the
   DeathScreen at the player's health.
-- The player starts with fists. A sword `WeaponPickup` lies 2 m north of the
-  spawn and a `%TrainingDummy` (a Human with `training_dummy_data.tres`,
-  150 health, no controller) stands 5 m north. The dummy revives
-  `dummy_respawn_delay` (3 s) after dying.
-
-### Character art
-
-`assets/characters/generic_human/`
-
-- `sheets/<set>_<anim>_<layer>.png`: 64×64 frames, rows down, left, right,
-  up. Sets `unarmed`, `sword`. Animations idle (12 frames), walk (6), run
-  (8), hurt (5), death (7); idle facing up has only 4, and for the sword set attack, walk_attack,
-  run_attack (8). Layers shadow, sword_back, body, sword_front, head, red
-  (hit flash). The pack's `swing` sheets stay in `sheets/` but the builder
-  skips them (`IGNORED_LAYERS`).
-- `frames/<set>_<layer>.tres`: SpriteFrames built by
-  `tools/build_character_frames.gd` (rerun after changing sheets). Rows can
-  be shorter than their sheet (idle facing up has 4 drawn frames of 12), so
-  the builder keeps, per row, only the columns that are drawn in at least
-  one layer of that set and animation. Every layer of a set keeps the same
-  frame counts, and no frame is blank. Blank frames used to make the
-  character vanish when it faced away from the camera.
-- `previews/`: the pack's composited sheets, ignored by Godot
-  (`.gdignore`), for reference only.
-- Imports keep pixels crisp: lossless, no 3D VRAM compression.
+- The player starts with fists. A sword `ItemPickup` lies 2 m north of the
+  spawn and `%Npc` (the hostile Void Brute) stands 11.5 m north at (0, 0, -11.5),
+  outside its notice range until the player walks up. Killed, it stays dead.
 
 ## Scene flow and UI
 
@@ -411,21 +633,27 @@ Menus never change scenes themselves. They emit signals, and when their
 1. `WeaponComponent.perform_attack(kind)` checks the stamina cost (doubled
    without the weapon's skill), spends it, and builds a `HitData` from the
    equipped `WeaponData` (or `unarmed` fists).
-2. Each `ItemAbility` on the weapon gets `modify_hit(hit)`; the bleed ability
-   appends its `BleedEffectData` to `hit.status_effects`.
+2. Each `ItemAbility` on the weapon gets `modify_hit(hit)` (an
+   `ApplyStatusOnHitAbility` would append e.g. bleed to `hit.status_effects`).
+   No v0 weapon has any on-hit ability yet, so hits deal direct damage only.
 0. `MeleeAttackComponent` turns the attack button into a light (tap) or
    heavy (hold) attack, locks facing, and at the strike moment calls
    `perform_attack` and then `HitboxComponent.strike` along the locked aim.
 3. `HitboxComponent` finds every hurtbox within `hit_radius` and
    `hit_arc_degrees` of the aim (several at once, never its own) and calls
    `HurtboxComponent.receive_hit(hit)` on each.
-4. The hurtbox resolves armor with `DamageCalculator`, sends the result to
-   `HealthComponent.take_damage`, applies status effects, and emits
-   `knocked_back`, `stunned` and `hit_received`.
+4. The hurtbox first asks the ParryComponent (a parry stops everything and
+   the swing goes no further), then resolves armor with `DamageCalculator`,
+   lets a raised shield take its share, sends the result to
+   `HealthComponent.take_damage`, applies status effects (not on blocked
+   hits), and emits `knocked_back`, `stunned` (not on blocked hits) and
+   `hit_received`.
+5. A perfect parry stuns the attacker (MeleeAttackComponent); a block that
+   empties the stamina stuns the blocker (OffHandComponent).
 
 ## Ground slash effect
 
-Every human swing with slash data (player or NPC) draws its swoosh flat on
+Every swing with slash data (player or NPC) draws its swoosh flat on
 the ground, over exactly the area the hitbox tests (`hit_radius`,
 `hit_arc_degrees`), turned to the locked attack aim. It replaced the
 in-sprite `Swing` layer, which stood up in the sprite's plane and sank into
@@ -458,12 +686,12 @@ flowchart LR
 - Heavy: `heavy_width_scale` (1.6×), `heavy_color`, `heavy_sweep_time`
   (0.2 s), `heavy_telegraph` (on), `telegraph_color`.
 - `flatten_grass` (on).
-- v0 tints: sword pale steel (warm gold on heavies), dagger red (bleed),
+- v0 tints: sword pale steel (warm gold on heavies), dagger red,
   spear bronze. Set in `tools/generate_v0_weapons.gd`.
 
 ### SlashEffectComponent
 
-`components/visuals/slash_effect_component.gd` · `Node3D`, in `human.tscn`
+`components/visuals/slash_effect_component.gd` · `Node3D`, in `void_creature.tscn`
 (exports `attack`, `weapon`, `facing`). Draws only; never decides hits.
 
 - Children `Sweep` and `Telegraph`: MeshInstance3Ds sharing a cached flat
@@ -518,16 +746,22 @@ res://
   autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
-  components/          ... plus attack/, control/, facing/, hitbox/, movement/, visuals/
-  entities/            creature/, human/, player/, camera/, creatures/warthog/
-  assets/creatures/    warthog/ (sheets, frames)
-  assets/characters/   generic_human/ (sheets, frames, previews)
-  items/               item_data.gd, abilities/, weapons/, consumables/
+  components/          ... plus attack/, control/, equipment/, facing/, hitbox/, inventory/, loot/, movement/, pickup/, visuals/
+  entities/            creature/, void_creature/, player/, npc/, camera/, creatures/wolf/
+  assets/creatures/    wolf/ (wolf.glb)
+  assets/characters/   void_creature/ (rigged .glb, source .blend)
+  items/               item_data.gd, abilities/, weapons/, equipment/, consumables/, loadout/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
+  ui/inventory/        inventory_screen.tscn
+  ui/container/        container_screen.tscn (loot menu: two bags)
+  ui/loot/             loot_prompt.gd ("[F] Loot ...")
+  ui/chat_bubble/      chat_bubble.gd (ChatBubble, reusable)
+  ui/pickup/           pickup_prompt.gd (tag on the focused item), pickup_feed.gd
+  ui/loot_labels/      loot_labels.gd, loot_tag.gd, key_cap.gd (names of the loot)
   world/maps/          map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
-  world/zoo/           zoo.tscn (placeholder), training_dummy_data.tres
+  world/zoo/           zoo.tscn (placeholder), zoo_navigation_mesh.tres
   world/grass/         grass_field.gd, grass.gdshader
-  world/pickups/       weapon_pickup.tscn
+  world/pickups/       item_pickup.tscn, item_capture.gd (pixel look), item_outline.gd
   assets/
   tests/unit/  tests/integration/  tests/e2e/
   tools/               run_tests.sh, Resource generators, configure_project.gd
@@ -613,10 +847,211 @@ past-tense signals.
 
 - `ItemData` (`Resource`): id, name, description, icon, weight, stacking,
   and `abilities: Array[ItemAbility]`. Base for every item.
-- `ItemAbility` (`Resource`): hooks a system calls on the item. Only
-  `modify_hit(hit)` exists now; add hooks (`on_equipped`, `on_consumed`) as
-  systems need them.
+- `ItemAbility` (`Resource`): hooks a system calls on the item:
+  `modify_hit(hit)` (WeaponComponent), `on_equipped(wearer)` /
+  `on_unequipped(wearer)` (EquipmentComponent), `on_consumed(user)`
+  (ConsumableData). Add hooks as systems need them.
 - `ApplyStatusOnHitAbility`: adds its `effect` to every hit.
+- Consumable effects: `HealAbility(amount)`, `RestoreStaminaAbility(amount)`,
+  `CureInjuryAbility`. They find the user's `HealthComponent` /
+  `StaminaComponent` by node name.
+- `EquipmentData` (`items/equipment/`, extends `ItemData`): `slot`
+  (`EquipmentComponent.Slot`), flat `armor`, and `mesh_scene` for modular
+  clothing on the shared Mixamo skeleton (not drawn yet; a clothing visual
+  will listen to `equipment_changed`). v0: `leather_cap`, `leather_vest`,
+  `leather_gloves`, `cloth_trousers`, `leather_boots`.
+- `ConsumableData` (`items/consumables/`, extends `ItemData`): `use_verb`
+  and `consume(user)`, which runs every ability's `on_consumed`; dead users
+  can't. v0: `health_potion` (heal 30), `bread` (heal 10, stamina 40).
+
+### Inventory and equipment
+
+`components/inventory/`, `components/equipment/`, `components/pickup/` ·
+`Node`s on `player.tscn` and `npc.tscn` (no pickups on NPCs)
+
+- `ItemStack` (`RefCounted`): item and count. Runtime state, never in the
+  Resource. Same item = same Resource or same non-empty `id`.
+- `InventoryComponent`: the bag, a grid of cells (`grid_size` 40,
+  `grid_columns` 8). Each cell holds one `ItemStack` or nothing, and items
+  stay where they were put. `add_item(item, n)` tops up stacks then fills
+  the first empty cells; `add_item_at(index, item, n)` aims at one cell;
+  `move_slot(from, to)` moves, merges (same stackable item) or swaps;
+  `remove_item(item, n)`, `remove_from_slot(index, n)`, `use_item`,
+  `use_slot(index)`, `get_slot(index)`, `get_slot_count`, `get_stacks`
+  (cell order), `count_of`, `has_item`, `clear`. A full grid grows by a row,
+  so nothing is ever refused. Signals `changed`, `item_added`,
+  `item_removed`, `item_used`, `weight_changed`.
+- No capacity limit. Weight (bag plus equipped) can pass `carry_capacity`
+  (30); each full capacity over cuts stamina regen by
+  `overload_regen_penalty` (0.5), down to `min_regen_multiplier` (0.25). It
+  writes `StaminaComponent.load_regen_multiplier`, separate from
+  `regen_multiplier` (food, skills).
+- `EquipmentComponent`: slots `MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS,
+  FEET`. MAIN_HAND is the WeaponComponent's `weapon` (no copy kept; empty =
+  fists); a WeaponData always goes there. Other slots hold EquipmentData.
+  `equip(item)` takes it from the bag if it is there and returns the old
+  item to the bag (a weapon swap goes straight to the new weapon, not via
+  fists); `unequip(slot)` puts it in the bag. `equip_from_slot(index)` and
+  `unequip_to(slot, index)` do the same for one grid cell (the old item
+  lands in that cell; onto a fitting item they swap). A newly equipped
+  weapon goes on holstered (the wearer's WeaponVisualComponent is sheathed
+  first). Worn armor + the hurtbox's own
+  armor = `HurtboxComponent.armor`. `equipment_changed(slot, item)`; a weapon
+  set directly on the WeaponComponent is reported too. OFF_HAND is the
+  OffHandComponent's `shield` the same way (export `off_hand`, else the
+  wearer's `OffHandComponent` child; no copy kept): a ShieldData always goes
+  there, swaps go straight to the new shield, it goes on with the weapon
+  sheathed (so on the back), and a shield set directly on the
+  OffHandComponent is reported. Without an OffHandComponent, OFF_HAND holds
+  EquipmentData. The inventory preview copies the shield too.
+- `PickupComponent`: logic only, no UI. Each physics step lists the
+  `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
+  as `nearby` and keeps one `focused`. Score = distance + `facing_weight`
+  (0.4 m) per radian away from `FacingComponent.aim_vector`; lowest wins, and
+  the focus only moves to an item `stickiness` (20%) better. `set_hovered()`
+  (mouse over an item or tag) overrides the score.
+  - Interact (F): letting go takes `focused`, however long it was held. It
+    shows no UI. An empty reach takes nothing.
+  - Hold `show_pickups` (Ctrl): reveal mode (`revealing`,
+    `revealing_changed`). Facing, hover and `cycle_focus()` (`cycle_pickup`,
+    Tab; holds until the body moves 0.5 m or turns 60°) choose; F takes
+    `focused` and letting go of Ctrl takes nothing. `cancel()` (Esc, pause,
+    window focus lost, death) forgets an F press and ends reveal mode until
+    Ctrl is pressed again.
+  - Touch (`touch_radius` 0.6 m): items with `ItemData.auto_pickup` are taken
+    when some are already carried, unless `auto_pickup_blocked` (just dropped
+    by the player, or refused; cleared once out of reach).
+  - `refused(pickup)`: the inventory took nothing; the item stays. (The bag
+    has no limit today, so only a custom inventory refuses.)
+  Everything goes into the bag; weapons are never equipped by picking them
+  up. Dead creatures can't pick up.
+- `PickupPrompt` (`ui/pickup/pickup_prompt.gd`, `CanvasLayer` on
+  `player.tscn`): the outline on the focused item (what F takes) whenever one
+  is in reach; in reveal mode also a compact `LootTag` over it,
+  "[F] Health Potion 1/3". Consumes Esc while
+  revealing (cancel); no other input.
+- `LootLabels` (`ui/loot_labels/`, `CanvasLayer` on `player.tscn`): in reveal
+  mode only, one pooled `LootTag` (icon from `ItemIcons`, short name, category
+  tint) per item within `nearby_distance` (6 m) and on screen. Placed with
+  `unproject_position`; `resolve_overlaps()` moves colliding tags up and a
+  thin line leads down to the item. Reports the hovered item.
+- `PickupFeed` (`ui/pickup/pickup_feed.gd`): bottom-right lines
+  "+ Health Potion x2" (repeats add up, fade after 2 s) and a shaking red
+  "Bag full".
+
+### ItemPickup
+
+`world/pickups/item_pickup.tscn` · `RigidBody3D` (group `item_pickup`,
+layer 4 `items`, mask world + items)
+
+- `item`, `count`. A physics object: it falls, tumbles and settles, then
+  freezes (`landed`), so walking through loot doesn't scatter it. Items that
+  come to rest balanced on an end (swords, bread) are laid down first.
+  Creatures don't collide with items. Taking an item wakes ones resting on it.
+- Joins `grass_trampler`: it flattens the grass it lies in, so small items
+  stay visible.
+- Never stacked: each holds one item. `count` means "spawn this many": above
+  1 (placed, or set before `toss()`) it splits into singles at the end of the
+  frame. Never piled: `toss(velocity, spin)` steers to a landing spot clear of
+  other items (0.5 m or more), `scatter(pickups, center)` tosses a batch in a
+  ring, and an item settling within 0.5 m of another hops clear.
+- Passive: the PickupComponent finds it and calls
+  `give_to(inventory)`, which takes exactly one item.
+- Look: `ItemData.model` (bread, potion), or `WeaponData.model_scene`, else
+  placeholder boxes; centred on the body with a collision box fitted to it (at
+  least 0.05 m thick for models, 0.08 m for boxes).
+- Drawn as pixel art by `ItemCapture`, one shared low-res capture per
+  viewport that uses PixelModel's toon look, texel size and outline. It
+  redraws only on a change; the mesh in the world only casts the shadow.
+- `set_highlighted(on)`: an `ItemOutline`, a ring of whole texels around the
+  item's picture, ignoring depth (grass and ground don't eat the line).
+
+### Looting and containers
+
+`components/loot/`, `components/inventory/item_transfer.gd`,
+`ui/container/`, `ui/loot/`
+
+```mermaid
+flowchart LR
+    Died["HealthComponent.died (NPC)"] --> Drop["DropOnDeathComponent<br/>weapon + shield → ItemPickups,<br/>armour → bag"]
+    Died --> Lootable["LootableComponent<br/>(group lootable) → is_lootable"]
+    Lootable -- inventory --> Bag["NPC InventoryComponent"]
+    Loot["LootComponent (player)<br/>best lootable in reach"] -- "suppressed while it wins" --> Pick["PickupComponent"]
+    Loot -- "F let go: loot_requested" --> Screen["ContainerScreen<br/>(pauses, two grids)"]
+    Screen -- "ItemTransfer.move / quick_move / move_all" --> Bag
+    Screen --> PBag["Player InventoryComponent"]
+    Prompt["LootPrompt<br/>[F] Loot Void Brute"] -- target --> Loot
+```
+
+- `LootableComponent` (`Node`, group `lootable`): makes an
+  `inventory` (an InventoryComponent) something the player can open. With
+  `health` set it opens only once that creature is dead (a corpse); without,
+  whenever `enabled` (a chest: give it an InventoryComponent and this, nothing
+  else). `is_lootable()`, `is_empty()`, `get_display_name()` (`display_name`,
+  else the body's `get_display_name()`, else "Container"), `verb` ("Loot",
+  "Open"), `get_world_position()` (`anchor` if set, else the creature
+  model's root bone, since a ragdoll lands away from the body's origin, else
+  the body). `notify_opened/closed()`, `is_open`, `opened`, `closed`,
+  `lootable_changed`.
+- `DropOnDeathComponent` (`Node`): on `died` it takes the main-hand weapon
+  and an off-hand shield off and drops each as an ItemPickup from where the
+  model held it (in the hand, or on the back if holstered), tossed a little
+  sideways; collisions with the corpse's ragdoll bones are ignored (they are
+  freed when it settles). With `stow_worn_items` (on) the rest of the worn
+  items go into the bag. Fists drop nothing. Deferred to the end of the
+  frame (deaths come mid-physics); `drop_now()` does it at once. `dropped`.
+- `LootComponent` (`Node`, on `player.tscn`): each physics step (before the
+  PickupComponent) picks `target`, the lootable within `reach` (1.8 m) with
+  the best score (ground distance + `facing_weight` per radian off the
+  facing, like pickups). It shares interact (F) with item pickups: it wins
+  only when its score beats the best item in reach, and then sets
+  `PickupComponent.suppressed` so no item is focused or taken. Holding Ctrl
+  leaves F to the items. Letting go of F emits `loot_requested(target)`.
+  `cancel()` (pausing, the menu closing) waits for F to be let go first.
+- `ItemTransfer` (`RefCounted`, static): `move(from, i, to, j)` between two
+  bags (into an empty cell, merge onto the same stackable item leaving the
+  rest, otherwise swap; within one bag it is `move_slot`), `quick_move(from,
+  i, to)` (anywhere, topping up stacks) and `move_all(from, to)`.
+- `ContainerScreen` (`ui/container/container_screen.tscn`, `CanvasLayer`
+  layer 15, process mode Always): the loot menu. `bind(player)` reads the
+  bag and connects the LootComponent's `loot_requested` to
+  `open_container(lootable)`. Player's bag left, container right (title =
+  its name, Take All, "Nothing left"), the selected item's details below.
+  The cells are the inventory's own `InventoryCell`s with `source` set to
+  their bag: drag and drop within and between bags, double-click / Enter
+  sends a stack to the other side. Opens and pauses like the
+  InventoryScreen (pause menu blocked; not over another menu or for a dead
+  owner); Esc, I or F close it (read in `_input`, before the inventory
+  screen and pause menu see them). No dropping into the world from here.
+- `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `player.tscn`):
+  "[F] Loot Void Brute" (" (empty)" when empty) over the LootComponent's
+  target.
+
+### ChatBubble
+
+`ui/chat_bubble/chat_bubble.gd` · `Control` (class `ChatBubble`, no scene)
+
+Reusable speech bubble over a point in the 3D world, for pickups now and
+NPC dialogue or other prompts later. Screen-space UI drawn over the scene,
+not through the pixel pipeline, so it stays crisp next to the
+live-pixelated characters.
+
+- Look: Justin's sketch. A hand-drawn black outline oval (slight `wobble`,
+  `line_width` 3 px, unantialiased) with a small hooked tail at the bottom,
+  white fill, black text. The oval grows to fit the content; the tail's tip
+  is the anchor.
+- Anchor: `follow(node, offset)` (tracks a Node3D each frame) or
+  `anchor_at(point)`. It projects through the viewport's Camera3D and parks
+  off screen when the point is behind the camera.
+- Content: `set_text(text)`, `add_text(text, size, color)`,
+  `set_content(control)` / `add_content(control)` for any Control (rows,
+  lists), `clear_content()`, `get_content()`. `make_label()` gives a label
+  in the bubble style and `ChatBubble.make_key_cap("F")` a black key cap
+  for button hints. `get_text()` joins the label text (tests).
+- `popup()` (scale-and-fade pop, `pop_time` 0.1 s) and `dismiss()`;
+  signals `popped_up`, `dismissed`.
+- Put it under a CanvasLayer (or any canvas) of the viewport that renders
+  the anchor.
 
 ### WeaponData
 
@@ -638,10 +1073,15 @@ past-tense signals.
 - Visuals: `sprite_set` (`unarmed`, `sword`; dagger and spear borrow the
   sword art until theirs exists) and `slash_effect` (ground swoosh, see
   Ground slash effect; null for fists).
-- Parry: `parry_mode` (`PERFECT_ONLY` for fists),
-  `parry_window`, `perfect_parry_window`. Parry logic itself isn't built yet.
-- v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`
-  (bleed), `generic_dagger.tres` (bleed), `generic_spear.tres` (pierce).
+- Parry (see ParryComponent): `parry_mode` (`PERFECT_ONLY` for fists),
+  `parry_window` (0.25 s sword), `perfect_parry_window` (0.1 s sword, 0.08
+  fists), `parry_recovery` (0.35 s), `parry_arc_degrees` (120) and
+  `perfect_parry_stun_duration` (1.5 s: how long this weapon's wielder stuns
+  an attacker it perfect-parries).
+- v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`,
+  `generic_dagger.tres`, `generic_spear.tres` (pierce). No on-hit modifiers
+  (bleed or other damage over time) yet; the bleed ability and effect stay in
+  code, unused, ready to add back to a weapon's `abilities`.
   Numbers are placeholders to tune. `tools/generate_v0_weapons.gd` created
   them; edit them in the Inspector from now on.
 
@@ -684,7 +1124,12 @@ past-tense signals.
   and holds the pose (speed 0) once fully charged, so heavy reuses the light
   animation with different timing.
 - Signals `attack_started(kind)`, `strike_in(seconds)` (real time to the
-  strike, for effects; light only, since a heavy strikes on release), `struck(kind, targets)`, `attack_finished`. `cancel()` drops the attack (death, weapon swap).
+  strike, for effects and NPC parries; light only, since a heavy strikes on
+  release), `struck(kind, targets)`, `attack_finished`, `parried(hit)`.
+  `cancel()` drops the attack (death, weapon swap, stun).
+- A parried strike: a normal parry just plays the recovery; a perfect parry
+  cuts the swing (`cancel()`, back to READY) and stuns the attacker's
+  `stun` for `hit.parry_stun_duration`.
 
 ### HitboxComponent
 
@@ -693,7 +1138,9 @@ past-tense signals.
 - `strike(hit, direction, radius, arc_degrees)`: a one-off sphere query
   against physics layer 3 (`hurtboxes`), keeps hurtboxes whose origin is in
   the front arc, skips `own_hurtbox`, nearest first, and calls
-  `receive_hit` on each. Emits `hit_landed(target, damage)`.
+  `receive_hit` on each until one parries (`hit.parried`): the targets
+  behind it are not hit. Returns the hurtboxes the hit reached. Emits
+  `hit_landed(target, damage)` for each one that took it (not the parrier).
 - No lingering Area3D: the query runs only at the strike moment, so tests
   and timing stay simple. Static `is_in_arc` is the arc test.
 
@@ -702,11 +1149,96 @@ past-tense signals.
 `components/hurtbox/hurtbox_component.gd` · `Area3D` on layer 3
 (`hurtboxes`), mask 0, not monitoring
 
-- `receive_hit(hit) -> float`: armor via `DamageCalculator`, damage to
-  `health`, effects to `status_effects`, then `knocked_back`, `stunned`,
-  `hit_received` signals. Dead owners ignore hits.
-- `armor` is a flat placeholder until equipment supplies it. Block and parry
-  will intercept here before damage is applied.
+- `receive_hit(hit) -> float`, in order:
+  1. Parry: `parry.try_deflect(hit)`. Parried = nothing at all is applied
+     (no damage, effects, stun or knockback); `hit_parried(hit)`, returns 0.
+  2. Armor via `DamageCalculator`.
+  3. Block: `off_hand.absorb(hit, damage)` takes the shield's share and sets
+     `hit.blocked`. A blocked hit applies no status effects and no stun, and
+     its knockback is scaled by `1 - damage_reduction`.
+  4. Damage to `health`, effects to `status_effects`, then `knocked_back`,
+     `stunned`, `hit_received` signals.
+  Dead owners ignore hits. One HitData can reach several targets, so
+  `hit.blocked` is reset first; the HitData's own numbers are never changed.
+- `armor` is set by `EquipmentComponent` (natural armor + worn armor) on
+  creatures that have one; a flat value otherwise.
+
+### OffHandComponent
+
+`components/combat/off_hand_component.gd` · `Node`
+
+- Holds the off-hand `shield` (ShieldData). The body decides when blocking
+  is allowed (`set_blocking`); a VoidCreature holds it while the block
+  button is down with a shield and the weapon drawn and ready.
+- `absorb(hit, damage)`: a hit from inside `block_arc_degrees` of the aim
+  (with a Node3D source) loses `damage_reduction` (70%), paid for in stamina
+  (`stamina_per_blocked_damage`); what stamina can't pay gets through.
+  Marks `hit.blocked`; `hit_blocked(hit)`. Blocking slows movement
+  (`move_multiplier` 0.6).
+- Guard break: a block that empties the stamina drops the block, emits
+  `guard_broken(hit)` and stuns the wielder for `ShieldData.guard_break_stun`
+  (0.6 s).
+- A shield press also opens the parry window (ParryComponent): a hit inside
+  it is parried; after it the hold is a normal block.
+
+### ParryComponent
+
+`components/combat/parry_component.gd` · `Node` (every VoidCreature)
+
+- One `block` button (right mouse / LB). With a shield, holding blocks
+  (OffHandComponent). Without one (weapon or fists) only the press counts:
+  it opens a parry window; holding does nothing more, the button has to be
+  let go and pressed again.
+- `update(held, delta, allowed)` each step from VoidCreature (allowed = the
+  weapon is ready and no swing is under way, a shield also needs the weapon
+  drawn); the press edge calls `try_parry()`. A press while not allowed is
+  lost.
+- Phases: READY → WINDOW (the weapon's `parry_window`, counted from the
+  press; only `perfect_parry_window` for `PERFECT_ONLY` weapons) → RECOVERY
+  (`parry_recovery`: open to hits, no attacking or parrying, no stamina
+  cost) → READY. A parry skips the recovery.
+- `try_deflect(hit)` (asked by HurtboxComponent first): parries a hit whose
+  source is a Node3D inside `parry_arc_degrees` of `facing.aim_vector`
+  while the window is open. Inside `perfect_parry_window` it is perfect.
+  Heavy hits and `PERFECT_ONLY` weapons only parry perfectly. Marks the hit
+  (`parried`, `perfect_parry`, `parry_stun_duration` from the defender's
+  weapon when perfect) and emits `parried(hit, perfect)`.
+- Normal parry: the defender takes nothing; the attacker is not stunned. Perfect
+  parry: the same, and the attacker's swing is cut and it is stunned
+  (MeleeAttackComponent). No riposte bonus.
+- Symmetric: the player and NPCs parry each other with this same code.
+- Signals `parry_started`, `recovery_started`, `parried(hit, perfect)`.
+
+### StunComponent
+
+`components/combat/stun_component.gd` · `Node` (every Creature)
+
+- `stun(duration)`: a longer stun replaces a shorter one, never the reverse.
+  `is_stunned()`, `time_left`, `tick(delta)` (from `_physics_process`),
+  `clear()`. Signals `stun_started(duration)`, `stun_ended`. Cleared on death
+  and by `Creature.revive()`.
+- Sources: `HurtboxComponent.stunned` (heavy and blunt hits; Creature
+  connects it), a perfect parry (MeleeAttackComponent), a broken guard
+  (OffHandComponent).
+- A stunned Creature ignores its controller's move, aim and turning (it
+  slows to a stop). A VoidCreature cancels its attack and drops its block
+  and parry; buttons held through the stun count again only once let go.
+  NpcController lets go of every button and keeps its state.
+- Visuals: CombatAnimator plays `hit_knockback` and holds its stagger pose
+  until `stun_ended` (a guard break plays `hit_heavy` first); a `stun`
+  visual state ranks above attack and hurt (without stun art the body
+  stands in its idle); StunIndicator spins a placeholder ring of stars over
+  the head; the player gets a faint red StunVignette.
+
+### HitPause
+
+`components/combat/hit_pause.gd` · static helper
+
+- `HitPause.trigger(tree, seconds)` slows `Engine.time_scale` to 0.05 for
+  that many real seconds (a timer that ignores the time scale). VoidCreature
+  triggers it on parries the player takes part in: 0.06 s, perfect 0.1 s.
+  It never stomps on a time scale something else set, and `enabled = false`
+  turns it off (tests that step real frames).
 
 ## UI and scenes
 
@@ -757,13 +1289,16 @@ button so keyboard and gamepad work without a mouse.
 - The `pause` input action (Esc, gamepad Start) toggles it. Opening pauses the
   scene tree; Resume closes and unpauses. Main Menu and Exit Game go through
   the router.
-- `can_pause` lets another overlay block it (the death screen does; the
-  inventory will too, since it also pauses).
+- `can_pause` lets another overlay block it (the death screen and the
+  inventory screen do). While it is false the pause action is left
+  unhandled, so the inventory gets Esc.
 
 ### DeathScreen
 
 `ui/menus/death_screen/` · `CanvasLayer` (layer 20, process mode Always)
 
+- With `ragdoll` (the player's) it waits after `died` until the body lies
+  still, at most `max_wait` (2 s, not counting time paused). Without, at once.
 - Set `health` to the player's `HealthComponent` and it shows on `died`
   (or call `show_screen()`). Pauses the tree, closes and disables
   `pause_menu`. Retry → `SceneRouter.reload_current_map()`; Main Menu →
@@ -776,8 +1311,17 @@ button so keyboard and gamepad work without a mouse.
 - 40×40 ground with collision, sun, sky, four crates for reference,
   `%PlayerSpawn`, a controls hint label, and instances of PauseMenu and
   DeathScreen (wired together). `zoo.gd` spawns the player and camera rig.
-- A sword pickup, a training dummy (see Zoo spawn) and `%Warthog` at (-4, 0, -6).
-- Zones and enemy AI come later.
+- Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
+  onto the ground when the zoo loads. The potions and bread lie 1 m apart,
+  and split into single items.
+- A sword pickup, `%Npc` (see Zoo spawn) and `%Wolf` at (-4, 0, -6).
+- `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
+  from the static colliders in the `navigation_source` group (Ground and
+  Props, so the crates are obstacles; agent radius 0.5 m). Bake it again
+  after moving a crate: `godot --headless --path . -s
+  tools/bake_zoo_navigation.gd`. The mesh floats 0.5 m over the ground; the
+  NPC's agent has `path_height_offset` 0.5 for that.
+- Zones come later.
 
 ### GrassField
 
@@ -799,7 +1343,7 @@ images and whole-pixel bending. The details are inferred and adjustable.
   Nodes in the `grass_blocker` group (the crates) clear it under their box
   shapes. `clear_area()` does it by hand.
 - Trample map (R8): every `trample_interval`, nodes in the
-  `grass_trampler` group (every Human joins it) stamp a `trample_radius`
+  `grass_trampler` group (every Creature joins it) stamp a `trample_radius`
   disc. Stamped grass is shorter and leans; it stands back up over
   `trample_recovery_time` (1.5 s). `stamp_trample_sector(origin, aim,
   radius, arc)` flattens a swing's hit area (called by
@@ -819,13 +1363,56 @@ images and whole-pixel bending. The details are inferred and adjustable.
 - Not built yet: the path map (long-term wear that ages daily), snow, tall
   grass and hedges.
 
-### WeaponPickup
+### InventoryScreen
 
-`world/pickups/weapon_pickup.tscn` · `Area3D` (mask: bodies)
+`ui/inventory/inventory_screen.tscn` · `CanvasLayer` (layer 15, process mode Always)
 
-- A living Human touching it equips `weapon` and the pickup frees itself
-  (`picked_up(by, weapon)`). Placeholder look: a spinning grey blade built
-  in code and a name label.
+- `bind(creature)` reads its `InventoryComponent` and `EquipmentComponent`.
+  The `inventory` action toggles it, Esc closes it. Opening pauses the tree
+  and sets the pause menu's `can_pause` false (restored on close); it won't
+  open over the pause menu or when the owner is dead.
+- Fixed-size panel (920 x 470); the bag scrolls inside it when it grows.
+  Left: equipment slots as icon cells around a `PlayerPreview`. Right:
+  weight ("Weight 4.5 / 30.0", flags overload), the bag as an 8-wide grid
+  of `InventoryCell`s (icon plus stack count), the selected item's details
+  and Use/Equip/Unequip (label follows the item) and Drop (one item).
+- `InventoryCell` (`ui/inventory/inventory_cell.gd`, `PanelContainer`): one
+  bag cell or equipment slot. Click selects, double-click or Enter
+  activates (use, equip, or take off), and Godot drag and drop moves items:
+  bag to bag (`move_slot`), bag to a slot the item fits (`equip_from_slot`),
+  slot to bag (`unequip_to`). The screen's `can_drop` / `handle_drop` do
+  the work. `screen` may be any node answering those calls (the
+  ContainerScreen uses the same cells); the drag payload carries `source`,
+  the cell's bag, for screens that show two.
+- `WorldDropArea` (`ui/inventory/world_drop_area.gd`): the dimmed backdrop.
+  An item dragged off the panel and let go there is dropped into the world:
+  a bag cell drops its whole stack, a slot drops the worn item
+  (`drop_payload_to_world`).
+- Drops spawn an ItemPickup `drop_distance` 0.5 m in front of the owner at
+  `drop_height` 0.7 m and toss it forward; it ignores collisions with the
+  owner so it never lands on them, and falls once the screen closes and the
+  tree unpauses.
+- `PlayerPreview` (`ui/inventory/player_preview.gd`, `SubViewportContainer`
+  240 x 360, process mode Always): a copy of `void_creature.tscn` in its
+  own World3D with the owner's data, appearance and held weapon (drawn or
+  holstered like the owner's), idling while the game is paused, turned to
+  a three-quarter view (`start_yaw`) so a holstered weapon shows. No physics,
+  collision or grass trampling. Ctrl + drag on it to turn it. Built on open, freed
+  on close. Worn clothing will show once clothing meshes exist.
+
+### Item icons
+
+`items/item_icons.gd`, `items/icons/`
+
+- `ItemIcons.get_icon(item)`, in order: `ItemData.icon` when set; else a
+  render of the item's 3D model (`ItemData.model`, or a weapon's
+  `model_scene`), made once per item id in a small transparent SubViewport
+  (own World3D, orthographic three-quarter view; long blades laid on the
+  diagonal) and cached; else `items/icons/<id>.png`; else
+  `items/icons/unknown_item.png`. Renders are drawn smooth, PNGs with
+  nearest filtering. Used by the inventory; world labels can use it too.
+- The PNGs are 16 x 16 placeholder pixel art for items without a model yet
+  (the armour pieces), plus the unknown icon.
 
 ## Input actions
 
@@ -837,29 +1424,70 @@ Set in `project.godot` by `tools/configure_project.gd`:
 - `attack`: left mouse button, right trigger. Tap = light, hold = heavy.
 - `camera_rotate_left/right`: Q/E, D-pad left/right.
 - `zoom_in/out`: mouse wheel, D-pad up/down.
+- `interact`: F, gamepad X. Takes the best item in reach, or loots the
+  body (container) in front when that is the better choice. Closes the loot
+  menu.
+- `show_pickups`: Ctrl. Hold to show the loot and choose; Esc cancels.
+- `cycle_pickup`: Tab. Next item in reach, while show_pickups is held.
+- `inventory`: I, gamepad Back.
 - Built-in `ui_*` actions drive menu navigation.
 
-Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
+Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`, 4 `items`
+(ItemPickups; not named in `project.godot` yet), 5 `ragdoll` (corpses).
 
 ## Tests
 
 - `tests/unit/components/`: one suite per component.
 - `tests/integration/melee_hit_pipeline_test.gd`: attacker and target built
-  from real components; sword hit plus bleed, spear vs armor, attacking
+  from real components; sword hit deals direct damage only (no bleed), spear vs armor, attacking
   until death.
-- `tests/unit/ui/`: router, main menu, map select, pause menu, death screen.
+- `tests/unit/ui/`: router, main menu, map select, pause menu, death screen,
+  inventory screen.
+- Inventory: `tests/unit/components/inventory_component_test.gd` (stacking,
+  removing, weight and stamina load, using consumables),
+  `equipment_component_test.gd` (main hand via WeaponComponent, swaps,
+  armor, weight, ability hooks), `tests/unit/world/item_pickup_test.gd`
+  (models, settling, scattering, splitting stacks, focus score, stickiness,
+  cycling, F, Ctrl to show, cancel, weapons into the bag, full bag,
+  auto-pickup).
+- Looting: `tests/unit/components/item_transfer_test.gd` (move, merge,
+  swap, quick move, take all, weight), `loot_component_test.gd`
+  (LootableComponent states and names; LootComponent reach, facing, F,
+  waiting for release, sharing F with items, Ctrl, the prompt),
+  `drop_on_death_component_test.gd` (the brute's sword falls from hand or
+  holster, shield too, armour into the bag, fists drop nothing, the sword
+  lands), `tests/unit/ui/container_screen_test.gd` (pausing, close keys,
+  drag both ways and within a bag, double-click, Take All, refusing other
+  menus) and `tests/integration/corpse_looting_test.gd` (kill the zoo's
+  NPC, sword on the ground, F opens the menu paused, items move both ways,
+  Esc resumes).
+- Chat bubble: `tests/unit/ui/chat_bubble_test.gd` (pop in/out, text and
+  custom content, grows with content, tail at the bottom, follows a node
+  and a camera, off screen behind the camera, pop animation) and
+  `tests/unit/ui/pickup_prompt_test.gd` (nothing shown unless Ctrl is held, tag over
+  the focused item, outline, Esc), `loot_labels_test.gd` (visibility, overlap,
+  pooling, hover, feed).
 - `tests/integration/zoo_scene_test.gd`: zoo scene wiring and pausing.
-- `tests/unit/components/` also covers facing, movement and the directional
-  sprite and controllers; `tests/unit/entities/` covers the camera rig and
-  the Human as an NPC and as the player; `tests/unit/tools/`.
+- `tests/unit/components/` also covers facing, movement,
+  the PixelModel and controllers; `tests/unit/entities/` covers the camera rig and
+  the VoidCreature as an NPC and as the player.
 - `tests/integration/player_in_zoo_test.gd`: spawn, camera-relative walking,
-  facing, aim, picking up the sword, hitting the training dummy and its
-  revival, killing the warthog, death screen.
+  facing, aim, picking up the sword (into the bag), the split
+  potions, killing the NPC and the wolf (both stay dead and
+  ragdolled), the death screen after the player's ragdoll, dead input.
+  Its zoo has the NPC switched off.
+- NPC: `tests/unit/components/npc_controller_test.gd` (transitions, notice
+  and give-up distances, reach, light taps and pauses, exhaustion, aim, going
+  home), `tests/unit/entities/npc_test.gd` (scene, profile, spawner),
+  `tests/unit/items/loadout_test.gd`, and
+  `tests/integration/npc_in_zoo_test.gd` (baked navigation, walking round a
+  crate, a real fight, going home).
+- `tests/unit/components/ragdoll_component_test.gd`: bones from the profile,
+  death pose, impulse, settling and baking, joint limits, BODY mode, reset.
 - `tests/unit/components/` also has the hitbox (arc, reach, layers, own
   hurtbox) and melee attack (tap/hold, locking, stamina, exhaustion,
-  cancel); `tests/unit/entities/warthog_test.gd` (a Creature without a
-  brain: data, frames, standing still, hit flash, death, any controller can
-  drive it); `tests/unit/world/` the weapon pickup and the grass field (mesh layout,
+  cancel); `tests/unit/entities/wolf_test.gd` (a Creature without a
+  brain: data, PixelModel capture, vertex colours, hit flash, death); `tests/unit/world/` the grass field (mesh layout,
   bounds, density levels, blockers, trampling and recovery).
 - `tests/unit/components/slash_effect_component_test.gd`: sector mesh fits
   the hit area, turns to the locked aim, sweep half done on the strike then
@@ -867,7 +1495,7 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
   grass flattened only in the hit area, raised height, heavy telegraph fills
   with charge and waits for release, early release sweeps narrower. Melee
   and weapon tests cover hold-forever, the charge cap, release at any point
-  and charge scaling. `human_test` checks an NPC swing
+  and charge scaling. `void_creature_test` checks an NPC swing
   draws it and that idle plays at the data's slower speed.
 - `tests/e2e/menu_flow_test.gd`: main menu → map select → zoo, following the
   router's requests with real scenes.
@@ -876,14 +1504,19 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`.
 
 ## Next components (planned order)
 
-0. HUD (health and stamina circles) and an AI controller so a generic
-   human enemy can use the Human scene.
+0. HUD (health and stamina circles). ~~An AI controller so a generic
+   humanoid enemy can use the VoidCreature scene.~~ Done: NpcController,
+   phase 1 (distance-based senses, light attacks, one target group).
 1. Hit feel: knockback and stun reactions (the hurtbox already emits them),
    screen shake and a hit pause on heavy impacts; walk_attack art while
    moving.
-2. Block and parry: shield full block with stamina drain, weapon/fist parry
-   windows, parry stun.
+2. ~~Block and parry: shield full block with stamina drain, weapon/fist parry
+   windows, parry stun.~~ Done: ParryComponent, OffHandComponent (block,
+   guard break), StunComponent, NPC parries and shield guard.
 3. Dodge (sidestep) with weight-based distance.
 4. Wolf bite as a natural-weapon `WeaponData` with bleed.
-5. Inventory and equipment slots, consumables (potions, food).
+5. ~~Inventory and equipment slots, consumables (potions, food).~~ Done (basic):
+   see Inventory and equipment. Later: clothing visuals from
+   `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and
+   containers); chests next, using LootableComponent and the ContainerScreen.
 6. Vision, hearing and AI components for enemies.

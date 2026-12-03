@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="VoidData" format=3]
+
+[ext_resource type="Script" path="res://entities/void_creature/void_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Void Brute"
+max_health = 25.0

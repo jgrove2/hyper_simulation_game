@@ -23,7 +23,9 @@ func after_test() -> void:
 
 
 func test_starts_on_target() -> void:
-	assert_vector(_rig.global_position).is_equal_approx(Vector3(3, _rig.look_height, -2), Vector3.ONE * 0.001)
+	assert_vector(_rig.global_position).is_equal_approx(
+		Vector3(3, _rig.look_height, -2), Vector3.ONE * 0.001
+	)
 
 
 func test_rotate_steps_ninety_degrees() -> void:

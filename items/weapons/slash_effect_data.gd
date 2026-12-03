@@ -47,7 +47,11 @@ func get_color(heavy: bool) -> Color:
 
 
 func get_band_width(heavy: bool, charge: float = 1.0) -> float:
-	return band_width * lerpf(1.0, heavy_width_scale, clampf(charge, 0.0, 1.0)) if heavy else band_width
+	return (
+		band_width * lerpf(1.0, heavy_width_scale, clampf(charge, 0.0, 1.0))
+		if heavy
+		else band_width
+	)
 
 
 func get_sweep_time(heavy: bool) -> float:

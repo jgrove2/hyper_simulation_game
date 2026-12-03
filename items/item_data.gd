@@ -14,4 +14,10 @@ extends Resource
 @export var weight: float = 0.0
 @export var stackable: bool = false
 @export var max_stack: int = 1
+## 3D model shown when the item lies in the world (ItemPickup). Weapons leave
+## this empty and use [member WeaponData.model_scene]. Null = a placeholder.
+@export var model: PackedScene
+## Taken on touch by a creature that already carries some of it. For currency
+## and stackable consumables; gear always needs the interact button.
+@export var auto_pickup: bool = false
 @export var abilities: Array[ItemAbility] = []

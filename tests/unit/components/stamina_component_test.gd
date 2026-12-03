@@ -101,7 +101,9 @@ func test_exhausted_multipliers() -> void:
 	assert_float(_stamina.get_damage_multiplier()).is_equal(1.0)
 	_stamina.try_spend(100.0)
 	assert_float(_stamina.get_move_multiplier()).is_equal(_stamina.exhausted_move_multiplier)
-	assert_float(_stamina.get_attack_speed_multiplier()).is_equal(_stamina.exhausted_attack_speed_multiplier)
+	assert_float(_stamina.get_attack_speed_multiplier()).is_equal(
+		_stamina.exhausted_attack_speed_multiplier
+	)
 	assert_float(_stamina.get_damage_multiplier()).is_equal(_stamina.exhausted_damage_multiplier)
 
 

@@ -12,6 +12,8 @@ func _init() -> void:
 	quit()
 
 
+## Not used by any weapon yet: on-hit modifiers (bleed etc.) are off for now.
+## Add `w.abilities = [_bleed_ability(dps, total)]` to a weapon to turn it on.
 func _bleed_ability(dps: float, total: float) -> ApplyStatusOnHitAbility:
 	var bleed := BleedEffectData.new()
 	bleed.damage_per_second = dps
@@ -52,7 +54,7 @@ func _sword() -> WeaponData:
 	var w := WeaponData.new()
 	w.id = &"generic_sword"
 	w.display_name = "Sword"
-	w.description = "A plain arming sword. Deep cuts bleed."
+	w.description = "A plain arming sword."
 	w.weight = 3.0
 	w.base_damage = 14.0
 	w.light_stamina_cost = 12.0
@@ -61,7 +63,6 @@ func _sword() -> WeaponData:
 	w.sprite_set = &"sword"
 	w.slash_effect = _slash(Color(0.86, 0.93, 1.0, 0.85), Color(1.0, 0.96, 0.82, 0.95), 0.45)
 	w.required_skill = &"swords"
-	w.abilities = [_bleed_ability(2.0, 8.0)]
 	return w
 
 
@@ -69,7 +70,7 @@ func _dagger() -> WeaponData:
 	var w := WeaponData.new()
 	w.id = &"generic_dagger"
 	w.display_name = "Dagger"
-	w.description = "Short and quick. Opens bleeding wounds."
+	w.description = "Short and quick."
 	w.weight = 1.0
 	w.base_damage = 8.0
 	w.light_stamina_cost = 7.0
@@ -85,7 +86,6 @@ func _dagger() -> WeaponData:
 	w.required_skill = &"daggers"
 	w.parry_window = 0.18
 	w.perfect_parry_window = 0.07
-	w.abilities = [_bleed_ability(3.0, 9.0)]
 	return w
 
 

@@ -1,0 +1,63 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://entities/void_creature/void_creature.tscn" id="1_void"]
+[ext_resource type="Script" path="res://entities/npc/npc.gd" id="2_npc"]
+[ext_resource type="Script" path="res://components/control/npc_controller.gd" id="3_controller"]
+[ext_resource type="Script" path="res://components/inventory/inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://components/equipment/equipment_component.gd" id="5_equipment"]
+[ext_resource type="Script" path="res://components/loot/lootable_component.gd" id="6_lootable"]
+[ext_resource type="Script" path="res://components/loot/drop_on_death_component.gd" id="7_drop"]
+
+[node name="Npc" node_paths=PackedStringArray("controller") groups=["npc"] instance=ExtResource("1_void")]
+script = ExtResource("2_npc")
+controller = NodePath("NpcController")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.5
+target_desired_distance = 0.3
+path_height_offset = 0.5
+avoidance_enabled = true
+radius = 0.35
+neighbor_distance = 5.0
+
+[node name="NpcController" type="Node" parent="." node_paths=PackedStringArray("body", "agent", "health", "stamina", "movement", "facing", "weapon", "weapon_visual", "attack", "parry", "off_hand", "stun")]
+script = ExtResource("3_controller")
+body = NodePath("..")
+agent = NodePath("../NavigationAgent3D")
+health = NodePath("../HealthComponent")
+stamina = NodePath("../StaminaComponent")
+movement = NodePath("../MovementComponent")
+facing = NodePath("../FacingComponent")
+weapon = NodePath("../WeaponComponent")
+weapon_visual = NodePath("../WeaponVisualComponent")
+attack = NodePath("../MeleeAttackComponent")
+parry = NodePath("../ParryComponent")
+off_hand = NodePath("../OffHandComponent")
+stun = NodePath("../StunComponent")
+
+[node name="InventoryComponent" type="Node" parent="." node_paths=PackedStringArray("stamina", "equipment", "user")]
+script = ExtResource("4_inventory")
+stamina = NodePath("../StaminaComponent")
+equipment = NodePath("../EquipmentComponent")
+user = NodePath("..")
+
+[node name="EquipmentComponent" type="Node" parent="." node_paths=PackedStringArray("inventory", "weapon", "hurtbox", "wearer")]
+script = ExtResource("5_equipment")
+inventory = NodePath("../InventoryComponent")
+weapon = NodePath("../WeaponComponent")
+hurtbox = NodePath("../HurtboxComponent")
+wearer = NodePath("..")
+
+[node name="LootableComponent" type="Node" parent="." node_paths=PackedStringArray("inventory", "body", "health")]
+script = ExtResource("6_lootable")
+inventory = NodePath("../InventoryComponent")
+body = NodePath("..")
+health = NodePath("../HealthComponent")
+
+[node name="DropOnDeathComponent" type="Node" parent="." node_paths=PackedStringArray("health", "equipment", "inventory", "weapon_visual", "body")]
+script = ExtResource("7_drop")
+health = NodePath("../HealthComponent")
+equipment = NodePath("../EquipmentComponent")
+inventory = NodePath("../InventoryComponent")
+weapon_visual = NodePath("../WeaponVisualComponent")
+body = NodePath("..")

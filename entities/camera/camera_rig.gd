@@ -84,8 +84,12 @@ func rotate_step(direction: int) -> void:
 		_set_yaw(get_target_yaw())
 	else:
 		_yaw_tween = create_tween()
-		_yaw_tween.tween_method(_set_yaw, current_yaw, get_target_yaw(), rotate_duration) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		(
+			_yaw_tween
+			. tween_method(_set_yaw, current_yaw, get_target_yaw(), rotate_duration)
+			. set_trans(Tween.TRANS_SINE)
+			. set_ease(Tween.EASE_OUT)
+		)
 	rotated.emit(yaw_steps)
 
 

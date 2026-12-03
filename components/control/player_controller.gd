@@ -1,6 +1,6 @@
 class_name PlayerController
 extends EntityController
-## Human controller driven by the player's devices: WASD / left stick to
+## Controller driven by the player's devices: WASD / left stick to
 ## move, relative to the camera rig's snapped yaw; mouse or right stick to
 ## aim. Whichever aim device was used last wins. Before either is touched,
 ## the player faces where they walk.
@@ -53,6 +53,30 @@ func _read_attack_held() -> bool:
 	return Input.is_action_pressed(&"attack")
 
 
+func _read_toggle_weapon_pressed() -> bool:
+	return Input.is_action_just_pressed(&"toggle_weapon")
+
+
+func _read_block_held() -> bool:
+	return Input.is_action_pressed(&"block")
+
+
+func _read_interact_pressed() -> bool:
+	return Input.is_action_just_pressed(&"interact")
+
+
+func _read_interact_held() -> bool:
+	return Input.is_action_pressed(&"interact")
+
+
+func _read_show_pickups_held() -> bool:
+	return Input.is_action_pressed(&"show_pickups")
+
+
+func _read_cycle_pickup_pressed() -> bool:
+	return Input.is_action_just_pressed(&"cycle_pickup")
+
+
 func _read_aim() -> Variant:
 	var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	if stick.length() >= stick_deadzone:
@@ -69,5 +93,7 @@ func _mouse_aim() -> Variant:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return null
-	var aim := aim_from_screen(camera, get_viewport().get_mouse_position(), aim_origin.global_position)
+	var aim := aim_from_screen(
+		camera, get_viewport().get_mouse_position(), aim_origin.global_position
+	)
 	return aim if aim.length_squared() > 0.0001 else null

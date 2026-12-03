@@ -1,0 +1,100 @@
+class_name OffHandComponent
+extends Node
+## What the off hand carries (a shield) and whether it is held up.
+##
+## The body decides when blocking is allowed (set_blocking). HurtboxComponent
+## passes every hit's damage through [method absorb], which marks blocked
+## hits (HitData.blocked). A block that empties the stamina breaks the guard:
+## the block drops and the wielder is stunned for the shield's
+## guard_break_stun.
+
+signal shield_changed(shield: ShieldData)
+signal blocking_changed(blocking: bool)
+signal hit_blocked(hit: HitData)
+## A blocked hit emptied the stamina (comes after hit_blocked).
+signal guard_broken(hit: HitData)
+
+@export var facing: FacingComponent
+@export var stamina: StaminaComponent
+## Where the protected arc is measured from.
+@export var wielder: Node3D
+## Optional: stunned when the guard breaks.
+@export var stun: StunComponent
+
+var shield: ShieldData
+var blocking: bool = false
+## The last hit that was blocked (so it gets no normal hit reaction).
+var last_blocked: HitData
+
+
+func equip(new_shield: ShieldData) -> void:
+	if new_shield == shield:
+		return
+	set_blocking(false)
+	shield = new_shield
+	shield_changed.emit(shield)
+
+
+func unequip() -> void:
+	equip(null)
+
+
+func can_block() -> bool:
+	return shield != null and (stamina == null or not stamina.is_exhausted())
+
+
+func set_blocking(value: bool) -> void:
+	value = value and can_block()
+	if value == blocking:
+		return
+	blocking = value
+	blocking_changed.emit(blocking)
+
+
+## Movement speed multiplier right now.
+func get_move_multiplier() -> float:
+	return shield.move_multiplier if blocking else 1.0
+
+
+## Share of a blocked hit's damage (and push) the shield takes out.
+func get_damage_reduction() -> float:
+	return shield.damage_reduction if shield != null else 0.0
+
+
+## Whether [param hit] comes from inside the protected arc. Hits without a
+## source (poison, falls) can't be blocked.
+func is_blocked(hit: HitData) -> bool:
+	if not blocking or wielder == null or facing == null or not (hit.source is Node3D):
+		return false
+	return HitboxComponent.is_in_arc(
+		wielder.global_position,
+		facing.aim_vector,
+		(hit.source as Node3D).global_position,
+		shield.block_arc_degrees
+	)
+
+
+## The part of [param damage] that gets past the shield. Spends stamina and
+## marks [param hit] blocked.
+func absorb(hit: HitData, damage: float) -> float:
+	if not is_blocked(hit):
+		return damage
+	last_blocked = hit
+	hit.blocked = true
+	var stopped := damage * shield.damage_reduction
+	var cost := stopped * shield.stamina_per_blocked_damage
+	if stamina != null and cost > 0.0:
+		# drain() returns what stamina could not pay: that part gets through.
+		stopped *= 1.0 - stamina.drain(cost) / cost
+	hit_blocked.emit(hit)
+	if stamina != null and cost > 0.0 and stamina.current_stamina <= 0.0:
+		_break_guard(hit)
+	return damage - stopped
+
+
+func _break_guard(hit: HitData) -> void:
+	var stun_time := shield.guard_break_stun
+	set_blocking(false)
+	guard_broken.emit(hit)
+	if stun != null:
+		stun.stun(stun_time)

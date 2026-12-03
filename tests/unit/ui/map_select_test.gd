@@ -26,7 +26,7 @@ func _make_map(id: StringName, display_name: String) -> MapData:
 	var map := MapData.new()
 	map.id = id
 	map.display_name = display_name
-	map.scene_path = "res://world/zoo/zoo.tscn"
+	map.scene_path = "res://worlds/zoo/zoo.tscn"
 	return map
 
 
