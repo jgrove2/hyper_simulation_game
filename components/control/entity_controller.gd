@@ -1,12 +1,13 @@
 class_name EntityController
 extends Node
-## The brain slot of every Creature (voids, wolves). The body asks
-## its controller every physics step where to go, where to aim and whether
+## The brain slot of every Creature (voids, wolves). The body asks its
+## controller every physics step where to go, where to aim and whether
 ## to attack; it never reads devices or AI itself.
 ##
-## This base class stands still, which is what idle NPCs and animals do
-## today. PlayerController reads the player's input; AI controllers for
-## enemies and animals will plug into the same slot.
+## This base class stands still. PlayerController reads the player's
+## devices and NpcController is the hostile humanoid AI; animal AI will plug
+## into the same slot. Each button can be forced with its *_override
+## variable (tests, cutscenes).
 
 ## When not null, returned instead of the real move input (tests, cutscenes).
 var move_override: Variant = null
@@ -35,10 +36,15 @@ func get_move_input() -> Vector2:
 	return _read_move_input()
 
 
-## Camera yaw the input is relative to. Defaults to the active camera.
-## Ground-plane direction the human should face, or null to face where it
-## walks. The player aims with the mouse or right stick; an NPC will aim at
-## its target.
+## Camera yaw the move input is relative to. Defaults to the active camera.
+func get_view_yaw() -> float:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.global_rotation.y if camera != null else 0.0
+
+
+## Ground-plane direction the body should face, or null to face where it
+## walks. The player aims with the mouse or right stick; an NPC aims at its
+## target.
 func get_aim() -> Variant:
 	if aim_override != null:
 		return aim_override
@@ -95,12 +101,7 @@ func is_cycle_pickup_pressed() -> bool:
 	return _read_cycle_pickup_pressed()
 
 
-func get_view_yaw() -> float:
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return camera.global_rotation.y if camera != null else 0.0
-
-
-## Override in subclasses.
+# The devices or AI behind each button. Subclasses override these.
 func _read_move_input() -> Vector2:
 	return Vector2.ZERO
 

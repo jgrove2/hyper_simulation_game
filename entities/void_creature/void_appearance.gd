@@ -35,9 +35,9 @@ const DEFAULT_EYE_COLOR := Color(0.12, 0.64, 1.0)
 @export var face_shape: VoidBodyShape
 
 
-func get_skin_color() -> Color:
-	return SKIN_COLORS[skin_shade]
-
-
 static func skin_color_of(shade: SkinShade) -> Color:
 	return SKIN_COLORS[shade]
+
+
+func get_skin_color() -> Color:
+	return skin_color_of(skin_shade)

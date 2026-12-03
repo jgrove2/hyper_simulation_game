@@ -4,8 +4,7 @@ extends Creature
 ##
 ## Everything a Creature has, plus a hitbox, weapon (fists when nothing is
 ## equipped), melee attack, parry, off hand (shield) and a facing ring. It is
-## drawn by a PixelModel: a
-## rigged 3D model (Mixamo-compatible skeleton) rendered as live pixel art
+## drawn by a PixelModel: a rigged 3D model (Mixamo-compatible skeleton) rendered as live pixel art
 ## that turns freely to face the aim. Each step it feeds the controller's
 ## attack button to the MeleeAttackComponent and the block button to the
 ## ParryComponent (a press opens a parry window) and, with a shield, to the
@@ -28,6 +27,10 @@ extends Creature
 		if is_node_ready():
 			_apply_appearance()
 
+var _attack_was_held: bool = false
+## Attack input is ignored until the button is let go (it drew the weapon).
+var _attack_blocked: bool = false
+
 @onready var weapon: WeaponComponent = $WeaponComponent
 @onready var facing_indicator: FacingIndicator = $FacingIndicator
 @onready var hitbox: HitboxComponent = $HitboxComponent
@@ -37,10 +40,6 @@ extends Creature
 @onready var parry: ParryComponent = $ParryComponent
 @onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
 @onready var appearance_component: VoidAppearanceComponent = $VoidAppearanceComponent
-
-var _attack_was_held: bool = false
-## Attack input is ignored until the button is let go (it drew the weapon).
-var _attack_blocked: bool = false
 
 
 func _ready() -> void:
@@ -85,13 +84,14 @@ func _apply_appearance() -> void:
 
 
 func _update_actions(delta: float) -> void:
-	var held := controller.is_attack_held() if controller != null else false
-	var block_held := controller.is_block_held() if controller != null else false
+	var has_brain := controller != null
+	var held := has_brain and controller.is_attack_held()
+	var block_held := has_brain and controller.is_block_held()
 	if is_stunned():
 		_update_stunned(held, block_held, delta)
 		return
 	attack.update(_filter_attack(held), delta)
-	if controller != null and controller.is_toggle_weapon_pressed() and not attack.is_busy():
+	if has_brain and controller.is_toggle_weapon_pressed() and not attack.is_busy():
 		weapon_visual.toggle()
 	# Guarding needs the weapon ready and no swing under way; a shield also
 	# needs the weapon drawn (on the back it can't be raised).

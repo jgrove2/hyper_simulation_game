@@ -1,7 +1,7 @@
 class_name FacingComponent
 extends Node
-## Which way an entity faces: one of 4 world directions plus
-## the exact aim vector (for the ground ring and, later, attack aiming).
+## Which way an entity faces: one of 4 world directions plus the exact aim
+## vector (for the ground ring and attack aiming).
 ##
 ## World convention: NORTH is -Z (Godot forward). Directions are stored as
 ## multiples of 90 degrees of yaw, counter-clockwise seen from above, so
@@ -12,16 +12,11 @@ signal facing_changed(direction: Direction)
 enum Direction { NORTH, WEST, SOUTH, EAST }
 
 @export var facing: Direction = Direction.SOUTH
+
 ## Facing locked (during a swing the player can move but not turn).
 var locked: bool = false
 ## Last aim direction on the ground plane, unit length.
 var aim_vector: Vector3 = Vector3.BACK
-
-
-func _ready() -> void:
-	# Start aimed where the exported facing points (scenes can place a
-	# creature already turned, e.g. the zoo's wolf side-on).
-	aim_vector = direction_to_vector(facing)
 
 
 ## Yaw in radians that turns -Z into [param v] around +Y.
@@ -44,6 +39,12 @@ static func snap(v: Vector3, current: Direction) -> Direction:
 		if current == a or current == b:
 			return current
 	return posmod(nearest, 4) as Direction
+
+
+func _ready() -> void:
+	# Start aimed where the exported facing points (scenes can place a
+	# creature already turned, e.g. the zoo's wolf side-on).
+	aim_vector = direction_to_vector(facing)
 
 
 ## Points the entity along a ground-plane vector (movement or aim).
