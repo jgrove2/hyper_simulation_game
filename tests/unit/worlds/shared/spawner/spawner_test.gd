@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Spawner: builds characters from CharacterData where it stands.
 
-const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
+const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
 const WOLF := preload("res://entities/characters/wolf/wolf.tres")
 
 

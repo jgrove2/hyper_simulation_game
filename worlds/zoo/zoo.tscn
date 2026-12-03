@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="Script" path="res://worlds/shared/spawner/spawner.gd" id="6_spawner"]
-[ext_resource type="Resource" path="res://entities/characters/void_brute/void_brute.tres" id="7_brute"]
+[ext_resource type="Resource" path="res://entities/characters/void_npc/configs/brute_sword.tres" id="7_brute"]
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="8_pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 [ext_resource type="Script" path="res://worlds/shared/grass/grass_field.gd" id="10_grass"]
