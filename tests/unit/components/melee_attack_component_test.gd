@@ -206,7 +206,7 @@ func _parried_swing(perfect: bool) -> StunComponent:
 	var stun := StunComponent.new()
 	stun.set_physics_process(false)
 	_root.add_child(stun)
-	_attack.stun = stun
+	_attack.stunned.connect(stun.stun)
 	_attack.update(true, STEP)
 	_attack.update(false, STEP)
 	_run(false, SWORD.light_strike_time + STEP)

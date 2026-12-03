@@ -18,6 +18,8 @@ static var enabled: bool = true
 
 ## Real time (msec) the running pause ends at; 0 = none.
 static var _until_msec: int = 0
+## Counts pauses; only the timer of the latest one ends it.
+static var _pause_id: int = 0
 
 
 static func trigger(tree: SceneTree, seconds: float) -> void:
@@ -30,17 +32,19 @@ static func trigger(tree: SceneTree, seconds: float) -> void:
 	if until <= _until_msec:
 		return
 	_until_msec = until
+	_pause_id += 1
 	Engine.time_scale = SCALE
-	tree.create_timer(seconds, true, false, true).timeout.connect(_end)
+	tree.create_timer(seconds, true, false, true).timeout.connect(_end.bind(_pause_id))
 
 
 static func is_active() -> bool:
 	return _until_msec > 0
 
 
-static func _end() -> void:
-	# A later, longer pause has its own timer.
-	if _until_msec == 0 or Time.get_ticks_msec() + 5 < _until_msec:
+static func _end(pause_id: int) -> void:
+	# A later, longer pause has its own timer. (Comparing clocks instead left
+	# the game slowed for good when a timer fired a frame early.)
+	if _until_msec == 0 or pause_id != _pause_id:
 		return
 	_until_msec = 0
 	if is_equal_approx(Engine.time_scale, SCALE):

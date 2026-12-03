@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Attacker WeaponComponent -> HitData -> target HurtboxComponent ->
-## HealthComponent + StatusEffectComponent, wired like a real entity.
+## HealthComponent, wired like a real entity.
 
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const SPEAR := preload("res://items/weapons/generic_spear.tres")
@@ -29,9 +29,6 @@ func _make_entity(entity_name: String) -> Node:
 	health.injury_ratio = 0.0
 	var stamina := StaminaComponent.new()
 	stamina.name = "StaminaComponent"
-	var effects := StatusEffectComponent.new()
-	effects.name = "StatusEffectComponent"
-	effects.health = health
 	var weapon := WeaponComponent.new()
 	weapon.name = "WeaponComponent"
 	weapon.stamina = stamina
@@ -40,8 +37,7 @@ func _make_entity(entity_name: String) -> Node:
 	var hurtbox := HurtboxComponent.new()
 	hurtbox.name = "HurtboxComponent"
 	hurtbox.health = health
-	hurtbox.status_effects = effects
-	for child: Node in [health, stamina, effects, weapon, hurtbox]:
+	for child: Node in [health, stamina, weapon, hurtbox]:
 		root.add_child(child)
 		child.set_physics_process(false)
 	return root
@@ -55,16 +51,9 @@ func test_sword_hit_deals_only_direct_damage() -> void:
 	var weapon := _c(_attacker, "WeaponComponent") as WeaponComponent
 	var hurtbox := _c(_target, "HurtboxComponent") as HurtboxComponent
 	var health := _c(_target, "HealthComponent") as HealthComponent
-	var effects := _c(_target, "StatusEffectComponent") as StatusEffectComponent
 	weapon.equip(SWORD)
 
 	hurtbox.receive_hit(weapon.perform_attack(WeaponComponent.AttackKind.LIGHT))
-	assert_float(health.current_health).is_equal(100.0 - SWORD.base_damage)
-	assert_bool(effects.has_effect(&"bleed")).is_false()
-
-	# No damage over time: health stays put after the hit.
-	for i in 20:
-		effects.tick(1.0)
 	assert_float(health.current_health).is_equal(100.0 - SWORD.base_damage)
 
 
@@ -93,7 +82,6 @@ func test_attacks_until_death() -> void:
 	var weapon := _c(_attacker, "WeaponComponent") as WeaponComponent
 	var hurtbox := _c(_target, "HurtboxComponent") as HurtboxComponent
 	var health := _c(_target, "HealthComponent") as HealthComponent
-	var effects := _c(_target, "StatusEffectComponent") as StatusEffectComponent
 	weapon.equip(SWORD)
 	var deaths := [0]
 	health.died.connect(func() -> void: deaths[0] += 1)
@@ -101,4 +89,3 @@ func test_attacks_until_death() -> void:
 		hurtbox.receive_hit(weapon.perform_attack(WeaponComponent.AttackKind.HEAVY))
 	assert_bool(health.is_dead()).is_true()
 	assert_int(deaths[0]).is_equal(1)
-	assert_bool(effects.has_effect(&"bleed")).is_false()

@@ -12,17 +12,6 @@ func _init() -> void:
 	quit()
 
 
-## Not used by any weapon yet: on-hit modifiers (bleed etc.) are off for now.
-## Add `w.abilities = [_bleed_ability(dps, total)]` to a weapon to turn it on.
-func _bleed_ability(dps: float, total: float) -> ApplyStatusOnHitAbility:
-	var bleed := BleedEffectData.new()
-	bleed.damage_per_second = dps
-	bleed.total_damage = total
-	var ability := ApplyStatusOnHitAbility.new()
-	ability.effect = bleed
-	return ability
-
-
 ## Ground swoosh tinted [param tint] (light) and [param heavy_tint].
 func _slash(tint: Color, heavy_tint: Color, band_width: float) -> SlashEffectData:
 	var slash := SlashEffectData.new()
@@ -60,7 +49,6 @@ func _sword() -> WeaponData:
 	w.light_stamina_cost = 12.0
 	w.heavy_stamina_cost = 28.0
 	w.hit_radius = 1.4
-	w.sprite_set = &"sword"
 	w.slash_effect = _slash(Color(0.86, 0.93, 1.0, 0.85), Color(1.0, 0.96, 0.82, 0.95), 0.45)
 	w.required_skill = &"swords"
 	return w
@@ -81,7 +69,6 @@ func _dagger() -> WeaponData:
 	w.light_strike_time = 0.1
 	w.light_recovery = 0.3
 	w.heavy_recovery = 0.4
-	w.sprite_set = &"sword"  # placeholder until dagger art exists
 	w.slash_effect = _slash(Color(1.0, 0.72, 0.72, 0.85), Color(1.0, 0.5, 0.5, 0.95), 0.3)
 	w.required_skill = &"daggers"
 	w.parry_window = 0.18
@@ -106,7 +93,6 @@ func _spear() -> WeaponData:
 	w.light_strike_time = 0.18
 	w.light_recovery = 0.5
 	w.heavy_recovery = 0.6
-	w.sprite_set = &"sword"  # placeholder until spear art exists
 	w.slash_effect = _slash(Color(0.96, 0.84, 0.58, 0.85), Color(1.0, 0.78, 0.4, 0.95), 0.5)
 	w.required_skill = &"spears"
 	w.parry_window = 0.2

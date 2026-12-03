@@ -14,8 +14,8 @@ extends Node
 ## the HitboxComponent to land it along the locked aim.
 ## Timings come from the active WeaponData and slow down when exhausted.
 ## A swing the target parries normally goes on into its recovery; a perfect
-## parry cuts it (back to READY) and stuns the attacker for the hit's
-## parry_stun_duration.
+## parry cuts it (back to READY) and sends [signal stunned] with the hit's
+## parry_stun_duration (the body passes it to its StunComponent).
 
 signal attack_started(kind: WeaponComponent.AttackKind)
 ## Real seconds from now until the strike (after attack_started; slowed
@@ -26,6 +26,8 @@ signal struck(kind: WeaponComponent.AttackKind, targets: Array[HurtboxComponent]
 signal attack_finished
 ## The strike was parried (after struck). [param hit] tells whether perfectly.
 signal parried(hit: HitData)
+## A perfect parry knocked the wielder off balance for [param duration] seconds.
+signal stunned(duration: float)
 
 enum Phase { READY, CHARGING, WINDUP, RECOVERY }
 
@@ -34,8 +36,6 @@ enum Phase { READY, CHARGING, WINDUP, RECOVERY }
 @export var facing: FacingComponent
 ## Optional: slows attacks while exhausted.
 @export var stamina: StaminaComponent
-## Optional: stunned when a strike is perfect-parried.
-@export var stun: StunComponent
 ## Seconds the button must be held for a heavy attack.
 @export var hold_threshold: float = 0.2
 
@@ -161,8 +161,7 @@ func _strike() -> void:
 		parried.emit(hit)
 		if hit.perfect_parry:
 			cancel()
-			if stun != null:
-				stun.stun(hit.parry_stun_duration)
+			stunned.emit(hit.parry_stun_duration)
 
 
 func _finish() -> void:

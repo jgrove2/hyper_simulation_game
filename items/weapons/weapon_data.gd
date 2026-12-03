@@ -51,9 +51,6 @@ enum ParryMode {
 @export var heavy_recovery: float = 0.5
 
 @export_group("Visuals")
-## Sprite set the wielder switches to: frames/<sprite_set>_<layer>.tres.
-## Sets without swing art (unarmed) attack without a swing animation.
-@export var sprite_set: StringName = &"unarmed"
 ## Ground swoosh drawn over the hit area. Null = no swoosh (fists).
 @export var slash_effect: SlashEffectData
 

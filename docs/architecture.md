@@ -9,14 +9,14 @@ Engine: Godot 4.6 (GDScript; tested on 4.6.3). Tests: gdUnit4 6.2.3 (`addons/gdU
 
 - **Small reusable components.** Every entity (player, wolf, void creature) is a
   scene root with component nodes as children. Player and enemies share the
-  exact same health, stamina, damage and status effect components. Enemies
+  exact same health, stamina, damage and combat components. Enemies
   add vision, hearing and AI components on top.
-- **Data in Resources.** Weapons, items, status effects and abilities are
+- **Data in Resources.** Weapons, items and abilities are
   `Resource` files (`.tres`) edited in the Inspector. Runtime state lives in
   components or `RefCounted` instances, never in the shared Resource.
 - **Modular items.** An item holds a list of `ItemAbility` Resources.
-  Behaviour like "this sword causes bleed" is an ability in that list, not a
-  subclass.
+  New on-hit or on-use behaviour is an ability in that list, not a
+  subclass. (On-hit modifiers such as bleed are left out for now.)
 - **Wiring by exported references.** Components find each other through
   `@export` fields set in the entity scene (for example
   `HurtboxComponent.health`), not by hard-coded node paths. That keeps each
@@ -33,14 +33,8 @@ flowchart LR
         ItemData["ItemData"]
         WeaponData["WeaponData"]
         ItemAbility["ItemAbility"]
-        ApplyStatus["ApplyStatusOnHitAbility"]
-        StatusEffectData["StatusEffectData"]
-        BleedData["BleedEffectData"]
         WeaponData -- extends --> ItemData
         ItemData -- "abilities[]" --> ItemAbility
-        ApplyStatus -- extends --> ItemAbility
-        ApplyStatus -- effect --> StatusEffectData
-        BleedData -- extends --> StatusEffectData
     end
 
     subgraph Damage["Damage model"]
@@ -63,18 +57,13 @@ flowchart LR
     subgraph Target["Any receiving entity"]
         Hurtbox["HurtboxComponent (Area3D)"]
         Health["HealthComponent"]
-        Effects["StatusEffectComponent"]
         Hurtbox -- "final damage" --> Health
-        Hurtbox -- "apply effects" --> Effects
-        Effects -- "ticks damage (bleed)" --> Health
-        Health -- "died → clear effects" --> Effects
     end
 
     WeaponData -- equipped in --> Weapon
     Weapon -- "build_hit / perform_attack<br/>(abilities modify hit)" --> HitData
     Hitbox -- "receive_hit (each target)" --> Hurtbox
     Hurtbox -- uses --> Calc
-    StatusEffectData -- "create_instance → StatusEffect" --> Effects
 
     Hurtbox -. "stunned / knocked_back" .-> Later["Movement, AI (later)"]
     Health -. "health_changed / died" .-> HUD["HUD (later)"]
@@ -98,7 +87,7 @@ controller.
 
 ```mermaid
 flowchart TB
-    Creature["Creature (creature.gd / creature.tscn)<br/>Health, Stamina, StatusEffects, Hurtbox,<br/>Movement, Facing, visual slot"]
+    Creature["Creature (creature.gd / creature.tscn)<br/>Health, Stamina, Hurtbox,<br/>Movement, Facing, visual slot"]
     CData["CreatureData (.tres)<br/>speed, vitals, pixel size,<br/>hurt flash"]
     VData["VoidData<br/>+ facing ring, model_scene"]
     Void2["VoidCreature (void_creature.gd / .tscn)<br/>+ Weapon, Hitbox, MeleeAttack,<br/>FacingIndicator, PixelModel"]
@@ -124,7 +113,7 @@ flowchart TB
         Ring["FacingIndicator<br/>ring + nub (data toggles)"]
         Atk["MeleeAttackComponent + HitboxComponent"]
         Slash["SlashEffectComponent<br/>ground swoosh + heavy telegraph"]
-        Core["Health, Stamina, StatusEffects,<br/>Hurtbox, Weapon (fists default)"]
+        Core["Health, Stamina,<br/>Hurtbox, Weapon (fists default)"]
         Glue -- "move(input, view yaw)" --> Move
         Glue -- "face_towards(aim or walk dir)" --> Face
         Glue -- "update(attack held)" --> Atk
@@ -162,7 +151,7 @@ flowchart TB
 
 `entities/creature/creature.gd` + `creature.tscn` · `CharacterBody3D`
 
-- Components: Health, Stamina, StatusEffects, Hurtbox (layer 3), Movement,
+- Components: Health, Stamina, Hurtbox (layer 3), Movement,
   Facing, a PixelModel named `Model` with no model set, and a capsule (0.3 × 1 m;
   scenes that inherit it swap the shapes).
 - `visual` (exported) is what draws it: a `PixelModel` (wolf, void creatures).
@@ -180,7 +169,7 @@ flowchart TB
   visual to `death` (glow off, no turning) and activates the
   `RagdollComponent` (see below), pushed by the killing hit: the one the
   hurtbox's `hit_incoming` announced and is still applying. A death outside a
-  hit (bleeding) gets a small random push. Without a RagdollComponent the
+  hit gets a small random push. Without a RagdollComponent the
   visual's own `death` plays. `revive()` is a debug and test helper: it
   tears the ragdoll down and restores the body, and no gameplay calls it.
 - Every creature is in the `creature` group (corpses ignore those bodies).
@@ -667,9 +656,8 @@ Menus never change scenes themselves. They emit signals, and when their
 1. `WeaponComponent.perform_attack(kind)` checks the stamina cost (doubled
    without the weapon's skill), spends it, and builds a `HitData` from the
    equipped `WeaponData` (or `unarmed` fists).
-2. Each `ItemAbility` on the weapon gets `modify_hit(hit)` (an
-   `ApplyStatusOnHitAbility` would append e.g. bleed to `hit.status_effects`).
-   No v0 weapon has any on-hit ability yet, so hits deal direct damage only.
+2. Each `ItemAbility` on the weapon gets `modify_hit(hit)`. No v0 weapon
+   has any on-hit ability, so hits deal direct damage only.
 0. `MeleeAttackComponent` turns the attack button into a light (tap) or
    heavy (hold) attack, locks facing, and at the strike moment calls
    `perform_attack` and then `HitboxComponent.strike` along the locked aim.
@@ -679,11 +667,12 @@ Menus never change scenes themselves. They emit signals, and when their
 4. The hurtbox first asks the ParryComponent (a parry stops everything and
    the swing goes no further), then resolves armor with `DamageCalculator`,
    lets a raised shield take its share, sends the result to
-   `HealthComponent.take_damage`, applies status effects (not on blocked
-   hits), and emits `knocked_back`, `stunned` (not on blocked hits) and
+   `HealthComponent.take_damage`, and emits `knocked_back`, `stunned` (not on blocked hits) and
    `hit_received`.
-5. A perfect parry stuns the attacker (MeleeAttackComponent); a block that
-   empties the stamina stuns the blocker (OffHandComponent).
+5. A perfect parry stuns the attacker (`MeleeAttackComponent.stunned`); a
+   block that empties the stamina stuns the blocker
+   (`OffHandComponent.stunned`). VoidCreature connects both, and the
+   hurtbox's `stunned`, to its StunComponent.
 
 ## Ground slash effect
 
@@ -779,7 +768,7 @@ res://
   addons/gdUnit4/      test framework
   autoload/            scene_router.gd (SceneRouter)
   components/          reusable entity components (one folder each)
-    damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
+    combat/  damage/  health/  hurtbox/  stamina/  weapon/
   components/          ... plus attack/, control/, equipment/, facing/, hitbox/, inventory/, loot/, movement/, pickup/, visuals/
   game/                game.tscn, game.gd (Game: player, camera, HUD, loads a World)
   entities/            characters/ (Character, CharacterData, player/, void_brute/, wolf/),
@@ -853,29 +842,12 @@ past-tense signals.
 - `DamageType.Kind`: `NORMAL` (fists, swords, daggers), `PIERCE` (spears),
   `BLUNT` (maces, after v0). Used by melee now and by ranged and magic later.
 - `HitData` (`RefCounted`): amount, damage type, armor penetration, stun
-  duration, knockback, heavy flag, status effects, source node. One per hit.
+  duration, knockback, heavy flag, source node, and the parry/block marks
+  the target's hurtbox sets. One per hit.
 - `DamageCalculator.resolve(hit, armor)`: flat armor reduction minus
   penetration, never below zero. Pierce weapons set high penetration, blunt
   weapons lower penetration plus a stun. The single place to change the
   formula when armor arrives.
-
-### Status effects
-
-`components/status_effects/`
-
-- `StatusEffectData` (abstract `Resource`): shared tuning with an `id`
-  (`&"bleed"`). `create_instance(potency)` makes a runtime `StatusEffect`.
-- `StatusEffect` (abstract `RefCounted`): one active stack on one target;
-  implements `tick(delta, target)` and `is_finished()`.
-- `BleedEffectData` / `BleedEffect`: `damage_per_second` until
-  `total_damage` is dealt, then it wears off. Potions don't remove it.
-- `StatusEffectComponent` (`Node`): holds active effects and ticks them.
-  Each `apply()` adds a new stack, so bleeds stack. `resistances` maps
-  effect id to 0..1 (armor that resists bleed will fill this); it scales the
-  stack's potency, and 1.0 makes the owner immune. Refuses effects on a dead
-  owner and clears all effects on `died`.
-- To add an effect: subclass both `StatusEffectData` and `StatusEffect`.
-  Nothing else changes.
 
 ### Items and abilities
 
@@ -887,7 +859,6 @@ past-tense signals.
   `modify_hit(hit)` (WeaponComponent), `on_equipped(wearer)` /
   `on_unequipped(wearer)` (EquipmentComponent), `on_consumed(user)`
   (ConsumableData). Add hooks as systems need them.
-- `ApplyStatusOnHitAbility`: adds its `effect` to every hit.
 - Consumable effects: `HealAbility(amount)`, `RestoreStaminaAbility(amount)`,
   `CureInjuryAbility`. They find the user's `HealthComponent` /
   `StaminaComponent` by node name.
@@ -1106,9 +1077,9 @@ live-pixelated characters.
 - Timing: `light_strike_time` (press to strike, 0.14 s for the sword),
   `light_recovery`, `heavy_charge_time` (time to max charge, 0.6 s for the sword),
   `heavy_recovery`.
-- Visuals: `sprite_set` (`unarmed`, `sword`; dagger and spear borrow the
-  sword art until theirs exists) and `slash_effect` (ground swoosh, see
-  Ground slash effect; null for fists).
+- Visuals: `slash_effect` (ground swoosh, see Ground slash effect; null for
+  fists). Model, grip and holster places and the attack clips
+  (`AttackAnimation`) are in the Model and Animation groups.
 - Parry (see ParryComponent): `parry_mode` (`PERFECT_ONLY` for fists),
   `parry_window` (0.25 s sword), `perfect_parry_window` (0.1 s sword, 0.08
   fists), `parry_recovery` (0.35 s), `parry_arc_degrees` (120) and
@@ -1116,8 +1087,7 @@ live-pixelated characters.
   an attacker it perfect-parries).
 - v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`,
   `generic_dagger.tres`, `generic_spear.tres` (pierce). No on-hit modifiers
-  (bleed or other damage over time) yet; the bleed ability and effect stay in
-  code, unused, ready to add back to a weapon's `abilities`.
+  (bleed or other damage over time) for now; the old bleed code was removed.
   Numbers are placeholders to tune. `tools/generate_v0_weapons.gd` created
   them; edit them in the Inspector from now on.
 
@@ -1164,8 +1134,9 @@ live-pixelated characters.
   release), `struck(kind, targets)`, `attack_finished`, `parried(hit)`.
   `cancel()` drops the attack (death, weapon swap, stun).
 - A parried strike: a normal parry just plays the recovery; a perfect parry
-  cuts the swing (`cancel()`, back to READY) and stuns the attacker's
-  `stun` for `hit.parry_stun_duration`.
+  cuts the swing (`cancel()`, back to READY) and emits
+  `stunned(hit.parry_stun_duration)`, which the body passes to its
+  StunComponent.
 
 ### HitboxComponent
 
@@ -1187,12 +1158,12 @@ live-pixelated characters.
 
 - `receive_hit(hit) -> float`, in order:
   1. Parry: `parry.try_deflect(hit)`. Parried = nothing at all is applied
-     (no damage, effects, stun or knockback); `hit_parried(hit)`, returns 0.
+     (no damage, stun or knockback); `hit_parried(hit)`, returns 0.
   2. Armor via `DamageCalculator`.
   3. Block: `off_hand.absorb(hit, damage)` takes the shield's share and sets
-     `hit.blocked`. A blocked hit applies no status effects and no stun, and
+     `hit.blocked`. A blocked hit causes no stun, and
      its knockback is scaled by `1 - damage_reduction`.
-  4. Damage to `health`, effects to `status_effects`, then `knocked_back`,
+  4. Damage to `health`, then `knocked_back`,
      `stunned`, `hit_received` signals.
   Dead owners ignore hits. One HitData can reach several targets, so
   `hit.blocked` is reset first; the HitData's own numbers are never changed.
@@ -1212,8 +1183,8 @@ live-pixelated characters.
   Marks `hit.blocked`; `hit_blocked(hit)`. Blocking slows movement
   (`move_multiplier` 0.6).
 - Guard break: a block that empties the stamina drops the block, emits
-  `guard_broken(hit)` and stuns the wielder for `ShieldData.guard_break_stun`
-  (0.6 s).
+  `guard_broken(hit)` and then `stunned(ShieldData.guard_break_stun)` (0.6 s),
+  which the body passes to its StunComponent.
 - A shield press also opens the parry window (ParryComponent): a hit inside
   it is parried; after it the hold is a normal block.
 
@@ -1253,9 +1224,10 @@ live-pixelated characters.
   `is_stunned()`, `time_left`, `tick(delta)` (from `_physics_process`),
   `clear()`. Signals `stun_started(duration)`, `stun_ended`. Cleared on death
   and by `Creature.revive()`.
-- Sources: `HurtboxComponent.stunned` (heavy and blunt hits; Creature
-  connects it), a perfect parry (MeleeAttackComponent), a broken guard
-  (OffHandComponent).
+- Sources, all signals named `stunned(duration)` that the body connects:
+  `HurtboxComponent` (heavy and blunt hits; Creature), a perfect parry
+  (`MeleeAttackComponent`) and a broken guard (`OffHandComponent`), both
+  connected by VoidCreature.
 - A stunned Creature ignores its controller's move, aim and turning (it
   slows to a stop). A VoidCreature cancels its attack and drops its block
   and parry; buttons held through the stun count again only once let go.
@@ -1275,6 +1247,17 @@ live-pixelated characters.
   triggers it on parries the player takes part in: 0.06 s, perfect 0.1 s.
   It never stomps on a time scale something else set, and `enabled = false`
   turns it off (tests that step real frames).
+
+### BoneFrames
+
+`components/visuals/bone_frames.gd` · static helper
+
+- Shared by WeaponVisualComponent and ShieldVisualComponent to hang items
+  on a humanoid skeleton: `attach` (a BoneAttachment3D), `find_skeleton`,
+  `hand_target` (the hand frame: along the hand, the character's front),
+  `body_target` (the model's own axes at a bone) and `bone_offset` (a
+  model-space target turned into the offset under the attachment), all from
+  the rest pose so they hold for any humanoid on the shared bone map.
 
 ## UI and scenes
 
@@ -1478,7 +1461,7 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`, 4 `items`
 
 - `tests/unit/components/`: one suite per component.
 - `tests/integration/melee_hit_pipeline_test.gd`: attacker and target built
-  from real components; sword hit deals direct damage only (no bleed), spear vs armor, attacking
+  from real components; sword hit deals direct damage only, spear vs armor, attacking
   until death.
 - `tests/unit/ui/`: router, main menu, map select, pause menu, death screen,
   inventory screen.
@@ -1553,7 +1536,7 @@ Physics layers: 1 `world` (ground, crates, bodies), 3 `hurtboxes`, 4 `items`
    windows, parry stun.~~ Done: ParryComponent, OffHandComponent (block,
    guard break), StunComponent, NPC parries and shield guard.
 3. Dodge (sidestep) with weight-based distance.
-4. Wolf bite as a natural-weapon `WeaponData` with bleed.
+4. Wolf bite as a natural-weapon `WeaponData`.
 5. ~~Inventory and equipment slots, consumables (potions, food).~~ Done (basic):
    see Inventory and equipment. Later: clothing visuals from
    `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and

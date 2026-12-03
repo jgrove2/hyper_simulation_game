@@ -3,12 +3,11 @@ extends Area3D
 ## The receiving end of every hit. Shared by player and enemies.
 ##
 ## In order: a parry (ParryComponent) turns the hit aside completely: no
-## damage, effects, stun or knockback. Then armor. Then a raised shield
-## (OffHandComponent) takes its share of the damage; a blocked hit applies no
-## status effects and no stun, and its knockback shrinks by the shield's
-## damage_reduction. Otherwise the final damage goes to HealthComponent, the
-## hit's status effects apply, and stuns and knockback are announced for
-## movement/animation to react to.
+## damage, stun or knockback. Then armor. Then a raised shield
+## (OffHandComponent) takes its share of the damage; a blocked hit causes no
+## stun, and its knockback shrinks by the shield's damage_reduction. The final
+## damage goes to HealthComponent, and stuns and knockback are announced for
+## movement and animation to react to.
 
 ## A hit is about to be applied (before damage, so before any death it causes).
 signal hit_incoming(hit: HitData)
@@ -19,7 +18,6 @@ signal stunned(duration: float)
 signal knocked_back(strength: float, source: Node)
 
 @export var health: HealthComponent
-@export var status_effects: StatusEffectComponent
 ## Optional: a parry turns hits from the front aside.
 @export var parry: ParryComponent
 ## Optional: a raised shield takes damage out of hits from the front.
@@ -46,9 +44,6 @@ func receive_hit(hit: HitData) -> float:
 		if hit.blocked:
 			knockback *= 1.0 - off_hand.get_damage_reduction()
 	var dealt := health.take_damage(damage) if health != null else 0.0
-	if not hit.blocked and status_effects != null:
-		for effect in hit.status_effects:
-			status_effects.apply(effect)
 	if knockback > 0.0:
 		knocked_back.emit(knockback, hit.source)
 	if hit.causes_stun() and not hit.blocked:

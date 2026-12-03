@@ -3,8 +3,8 @@ extends Resource
 ## Base Resource for every item: weapons, shields, pelts, fangs, potions.
 ##
 ## Behaviour beyond plain stats lives in [member abilities]: a list of
-## ItemAbility Resources. Adding bleed to a sword means adding an
-## ApplyStatusOnHitAbility to its list, not writing a new weapon class.
+## ItemAbility Resources. A new on-hit or on-use behaviour is a new ability
+## added to the list, not a new item class.
 
 @export var id: StringName = &""
 @export var display_name: String = ""

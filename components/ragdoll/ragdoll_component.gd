@@ -26,7 +26,7 @@ const SETTLE_TURN := 0.06
 const SETTLE_TIME := 0.25
 ## How much of a push goes up.
 const LIFT := 0.25
-## Push of a death with nobody behind it (bleeding out), in points of knockback.
+## Push of a death with no hit behind it, in points of knockback.
 const SOURCELESS_KNOCKBACK := 0.5
 ## BODY: kilograms, and the spin that tips the body onto its side (rad/s).
 const BODY_MASS := 40.0

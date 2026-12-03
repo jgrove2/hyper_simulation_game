@@ -4,15 +4,17 @@ extends Node3D
 ##
 ## Sits at the wielder's feet, raised by the data's height. Listens to a
 ## MeleeAttackComponent and reads the active weapon's SlashEffectData (none =
-## draws nothing). On
-## attack_started it turns to the locked aim and fits a ring sector from the
-## data's inner radius to the weapon's hit_radius over hit_arc_degrees. The
+## draws nothing). On attack_started it turns to the locked aim and fits a
+## ring sector from the data's inner radius to the weapon's hit_radius over
+## hit_arc_degrees. The
 ## sweep runs right to left and crosses the aim line on the strike frame;
 ## then it fades. Heavy swings can show a telegraph outline during the
 ## wind-up. On the strike it can flatten the grass inside the hit area.
 ## A heavy's telegraph fills with its charge and stays full while held at
 ## max; the heavy sweep starts on release and widens with the charge.
 ## Draws only: hits are decided by HitboxComponent.
+
+const SHADER := preload("res://components/visuals/slash_effect.gdshader")
 
 @export var attack: MeleeAttackComponent
 @export var weapon: WeaponComponent
@@ -23,8 +25,6 @@ extends Node3D
 @export var pixel_size: float = 0.06
 ## GrassField nodes are found through this group.
 @export var grass_group: StringName = &"grass_field"
-
-const SHADER := preload("res://components/visuals/slash_effect.gdshader")
 
 var sweep: MeshInstance3D
 var telegraph: MeshInstance3D
@@ -38,7 +38,7 @@ var sweep_start: float = INF
 var has_struck: bool = false
 var active: bool = false
 
-var _mesh_cache := {}
+var _mesh_cache: Dictionary[Vector3, ArrayMesh] = {}
 
 
 func _ready() -> void:

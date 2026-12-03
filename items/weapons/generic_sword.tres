@@ -42,7 +42,6 @@ light_stamina_cost = 12.0
 heavy_stamina_cost = 28.0
 required_skill = &"swords"
 light_strike_time = 0.24
-sprite_set = &"sword"
 slash_effect = SubResource("Resource_84o5h")
 model_scene = ExtResource("6_model")
 sheath_scene = ExtResource("7_sheath")

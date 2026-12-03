@@ -75,6 +75,10 @@ var _stun_flinch: bool = false
 var _guard_broke: bool = false
 
 
+static func get_hold_time(anim: AttackAnimation) -> float:
+	return anim.hold_time if anim.hold_time > 0.0 else anim.contact_time
+
+
 func _ready() -> void:
 	if attack != null:
 		attack.attack_started.connect(_on_attack_started)
@@ -143,6 +147,14 @@ func get_clip_speed() -> float:
 	return 1.0
 
 
+func is_parry_guard_playing() -> bool:
+	return _parry_serial != 0 and model != null and model.get_action_serial() == _parry_serial
+
+
+func is_stagger_playing() -> bool:
+	return _stun_serial != 0 and model != null and model.get_action_serial() == _stun_serial
+
+
 ## Eases the model's spine weight to the playing attack's, and back to its
 ## own once no attack overrides it.
 func _update_spine_weight(delta: float) -> void:
@@ -156,10 +168,6 @@ func _update_spine_weight(delta: float) -> void:
 	)
 	if not is_playing() and model.action_spine_weight == _model_spine_weight:
 		_model_spine_weight = NAN
-
-
-static func get_hold_time(anim: AttackAnimation) -> float:
-	return anim.hold_time if anim.hold_time > 0.0 else anim.contact_time
 
 
 func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
@@ -232,14 +240,6 @@ func _set_bare_fists(closed: bool) -> void:
 	_bare_fists = closed
 	model.set_fist(&"Left", closed)
 	model.set_fist(&"Right", closed)
-
-
-func is_parry_guard_playing() -> bool:
-	return _parry_serial != 0 and model != null and model.get_action_serial() == _parry_serial
-
-
-func is_stagger_playing() -> bool:
-	return _stun_serial != 0 and model != null and model.get_action_serial() == _stun_serial
 
 
 func _on_parry_started() -> void:

@@ -24,7 +24,6 @@ light_strike_time = 0.18
 light_recovery = 0.5
 heavy_charge_time = 0.75
 heavy_recovery = 0.6
-sprite_set = &"sword"
 slash_effect = SubResource("Resource_63iww")
 parry_mode = 1
 parry_window = 0.2

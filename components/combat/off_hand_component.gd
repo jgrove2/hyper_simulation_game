@@ -5,26 +5,23 @@ extends Node
 ## The body decides when blocking is allowed (set_blocking). HurtboxComponent
 ## passes every hit's damage through [method absorb], which marks blocked
 ## hits (HitData.blocked). A block that empties the stamina breaks the guard:
-## the block drops and the wielder is stunned for the shield's
-## guard_break_stun.
+## the block drops and [signal stunned] asks for the shield's guard_break_stun.
 
 signal shield_changed(shield: ShieldData)
 signal blocking_changed(blocking: bool)
 signal hit_blocked(hit: HitData)
 ## A blocked hit emptied the stamina (comes after hit_blocked).
 signal guard_broken(hit: HitData)
+## The broken guard knocks the wielder off balance (comes after guard_broken).
+signal stunned(duration: float)
 
 @export var facing: FacingComponent
 @export var stamina: StaminaComponent
 ## Where the protected arc is measured from.
 @export var wielder: Node3D
-## Optional: stunned when the guard breaks.
-@export var stun: StunComponent
 
 var shield: ShieldData
 var blocking: bool = false
-## The last hit that was blocked (so it gets no normal hit reaction).
-var last_blocked: HitData
 
 
 func equip(new_shield: ShieldData) -> void:
@@ -79,7 +76,6 @@ func is_blocked(hit: HitData) -> bool:
 func absorb(hit: HitData, damage: float) -> float:
 	if not is_blocked(hit):
 		return damage
-	last_blocked = hit
 	hit.blocked = true
 	var stopped := damage * shield.damage_reduction
 	var cost := stopped * shield.stamina_per_blocked_damage
@@ -96,5 +92,4 @@ func _break_guard(hit: HitData) -> void:
 	var stun_time := shield.guard_break_stun
 	set_blocking(false)
 	guard_broken.emit(hit)
-	if stun != null:
-		stun.stun(stun_time)
+	stunned.emit(stun_time)

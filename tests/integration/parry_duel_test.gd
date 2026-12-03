@@ -115,7 +115,6 @@ func test_normal_parry_takes_no_damage_and_leaves_the_attacker_free() -> void:
 	assert_bool(hit.parried).is_true()
 	assert_bool(hit.perfect_parry).is_false()
 	assert_float(defender.health.current_health).is_equal(defender.health.max_health)
-	assert_bool(defender.status_effects.has_effect(&"bleed")).is_false()
 	assert_bool(attacker.is_stunned()).is_false()
 	assert_int(attacker.attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
 

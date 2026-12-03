@@ -64,28 +64,21 @@ func test_hit_source_is_wielder() -> void:
 	assert_object(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).source).is_same(wielder)
 
 
-func test_v0_weapons_apply_no_status_effects() -> void:
-	for data: WeaponData in [FISTS, SWORD, DAGGER, SPEAR]:
-		_weapon.equip(data)
-		assert_array(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects).is_empty()
-		assert_array(_weapon.build_hit(WeaponComponent.AttackKind.HEAVY).status_effects).is_empty()
+## Doubles a hit's damage: stands in for any on-hit ability.
+class DoubleDamageAbility:
+	extends ItemAbility
 
-
-func test_weapon_without_abilities_has_no_effects() -> void:
-	_weapon.equip(SPEAR)
-	assert_array(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects).is_empty()
+	func modify_hit(hit: HitData) -> void:
+		hit.amount *= 2.0
 
 
 func test_custom_ability_can_modify_hit() -> void:
 	var weapon := WeaponData.new()
 	weapon.base_damage = 10.0
-	var ability := ApplyStatusOnHitAbility.new()
-	ability.effect = BleedEffectData.new()
+	var ability := DoubleDamageAbility.new()
 	weapon.abilities = [ability, ability]
 	_weapon.equip(weapon)
-	assert_int(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).status_effects.size()).is_equal(
-		2
-	)
+	assert_float(_weapon.build_hit(WeaponComponent.AttackKind.LIGHT).amount).is_equal(40.0)
 
 
 func test_stamina_cost_skilled() -> void:

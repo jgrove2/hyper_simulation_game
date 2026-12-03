@@ -27,6 +27,12 @@ enum AttackKind { LIGHT, HEAVY }
 @export var known_skills: Array[StringName] = []
 
 
+## Share of the heavy bonus a heavy released at [param charge] (0..1) gets:
+## heavy_min_power at zero charge, 1 at full charge.
+static func heavy_power(data: WeaponData, charge: float) -> float:
+	return lerpf(data.heavy_min_power, 1.0, clampf(charge, 0.0, 1.0))
+
+
 func get_active_weapon() -> WeaponData:
 	return weapon if weapon != null else unarmed
 
@@ -51,12 +57,6 @@ func get_stamina_cost(kind: AttackKind) -> float:
 	if not is_skilled_with(data):
 		cost *= data.unskilled_stamina_multiplier
 	return cost
-
-
-## Share of the heavy bonus a heavy released at [param charge] (0..1) gets:
-## heavy_min_power at zero charge, 1 at full charge.
-static func heavy_power(data: WeaponData, charge: float) -> float:
-	return lerpf(data.heavy_min_power, 1.0, clampf(charge, 0.0, 1.0))
 
 
 ## Builds the hit for an attack without spending stamina. Heavy hits scale

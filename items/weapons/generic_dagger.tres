@@ -56,7 +56,6 @@ light_strike_time = 0.1
 light_recovery = 0.3
 heavy_charge_time = 0.4
 heavy_recovery = 0.4
-sprite_set = &"sword"
 slash_effect = SubResource("Resource_juw3m")
 model_scene = ExtResource("6_model")
 sheath_scene = ExtResource("7_sheath")

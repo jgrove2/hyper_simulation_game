@@ -1,10 +1,9 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://entities/void_creature/void_creature.gd" id="1_void"]
 [ext_resource type="Resource" path="res://entities/void_creature/generic_void.tres" id="16_data"]
 [ext_resource type="Script" path="res://components/health/health_component.gd" id="2_health"]
 [ext_resource type="Script" path="res://components/stamina/stamina_component.gd" id="3_stamina"]
-[ext_resource type="Script" path="res://components/status_effects/status_effect_component.gd" id="4_effects"]
 [ext_resource type="Script" path="res://components/hurtbox/hurtbox_component.gd" id="5_hurtbox"]
 [ext_resource type="Script" path="res://components/weapon/weapon_component.gd" id="6_weapon"]
 [ext_resource type="Resource" path="res://items/weapons/fists.tres" id="7_fists"]
@@ -45,17 +44,12 @@ script = ExtResource("2_health")
 [node name="StaminaComponent" type="Node" parent="."]
 script = ExtResource("3_stamina")
 
-[node name="StatusEffectComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
-script = ExtResource("4_effects")
-health = NodePath("../HealthComponent")
-
-[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health", "status_effects", "parry", "off_hand")]
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health", "parry", "off_hand")]
 collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_hurtbox")
 health = NodePath("../HealthComponent")
-status_effects = NodePath("../StatusEffectComponent")
 parry = NodePath("../ParryComponent")
 off_hand = NodePath("../OffHandComponent")
 
@@ -91,13 +85,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
 script = ExtResource("17_hitbox")
 own_hurtbox = NodePath("../HurtboxComponent")
 
-[node name="MeleeAttackComponent" type="Node" parent="." node_paths=PackedStringArray("weapon", "hitbox", "facing", "stamina", "stun")]
+[node name="MeleeAttackComponent" type="Node" parent="." node_paths=PackedStringArray("weapon", "hitbox", "facing", "stamina")]
 script = ExtResource("18_attack")
 weapon = NodePath("../WeaponComponent")
 hitbox = NodePath("../HitboxComponent")
 facing = NodePath("../FacingComponent")
 stamina = NodePath("../StaminaComponent")
-stun = NodePath("../StunComponent")
 
 [node name="StunComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
 script = ExtResource("42_stun")
@@ -109,12 +102,11 @@ weapon = NodePath("../WeaponComponent")
 facing = NodePath("../FacingComponent")
 wielder = NodePath("..")
 
-[node name="OffHandComponent" type="Node" parent="." node_paths=PackedStringArray("facing", "stamina", "wielder", "stun")]
+[node name="OffHandComponent" type="Node" parent="." node_paths=PackedStringArray("facing", "stamina", "wielder")]
 script = ExtResource("40_off_hand")
 facing = NodePath("../FacingComponent")
 stamina = NodePath("../StaminaComponent")
 wielder = NodePath("..")
-stun = NodePath("../StunComponent")
 
 [node name="WeaponVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "weapon", "attack", "animator")]
 script = ExtResource("20_weapon_visual")

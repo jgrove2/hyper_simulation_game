@@ -15,54 +15,21 @@ extends SkeletonModifier3D
 @export var tip_curl_degrees: float = 85.0
 
 ## Curl per side, 0..1. Keys: &"Left", &"Right".
-var amounts := {&"Left": 0.0, &"Right": 0.0}
+var amounts: Dictionary = {&"Left": 0.0, &"Right": 0.0}
 
-var _bones := {}  # side -> bone index (-1 when missing)
-var _axes := {}  # side -> curl axis in the bone's own space
-var _tips := {}  # side -> outer finger bone index (-1 when missing)
-var _tip_axes := {}  # side -> curl axis in the outer bone's own space
-
-
-func _process_modification() -> void:
-	var skeleton := get_skeleton()
-	if skeleton == null:
-		return
-	for side: StringName in amounts:
-		var amount: float = amounts[side]
-		var bone := _bone(skeleton, side)
-		if bone < 0:
-			continue
-		_bend(skeleton, bone, _axes[side], curl_degrees * amount)
-		if _tips[side] >= 0:
-			_bend(skeleton, _tips[side], _tip_axes[side], tip_curl_degrees * amount)
+## Side -> finger bone index (-1 when missing).
+var _bones: Dictionary[StringName, int] = {}
+## Side -> curl axis in the finger bone's own space.
+var _axes: Dictionary[StringName, Vector3] = {}
+## Side -> outer finger bone index (-1 when missing).
+var _tips: Dictionary[StringName, int] = {}
+## Side -> curl axis in the outer bone's own space.
+var _tip_axes: Dictionary[StringName, Vector3] = {}
 
 
 static func _bend(skeleton: Skeleton3D, bone: int, axis: Vector3, degrees: float) -> void:
 	var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 	skeleton.set_bone_pose_rotation(bone, rest * Quaternion(axis, deg_to_rad(degrees)))
-
-
-## The finger bone of [param side] ("Left" or "Right"), or -1.
-func _bone(skeleton: Skeleton3D, side: StringName) -> int:
-	if _bones.has(side):
-		return _bones[side]
-	var bone := -1
-	for bone_name in [
-		"mixamorig_%sHandMiddle1" % side,
-		"mixamorig:%sHandMiddle1" % side,
-		"%sMiddleProximal" % side
-	]:
-		bone = skeleton.find_bone(bone_name)
-		if bone >= 0:
-			break
-	_bones[side] = bone
-	if bone >= 0:
-		_axes[side] = _curl_axis(skeleton, bone)
-		var children := skeleton.get_bone_children(bone)
-		_tips[side] = children[0] if not children.is_empty() else -1
-		if _tips[side] >= 0:
-			_tip_axes[side] = _curl_axis(skeleton, _tips[side])
-	return bone
 
 
 ## In the T-pose rest the fingers point out along the arm and the palm faces
@@ -80,3 +47,40 @@ static func _curl_axis(skeleton: Skeleton3D, bone: int) -> Vector3:
 	along = along.normalized()
 	var axis_model := along.cross(Vector3.DOWN).normalized()
 	return (rest.basis.inverse() * axis_model).normalized()
+
+
+func _process_modification() -> void:
+	var skeleton := get_skeleton()
+	if skeleton == null:
+		return
+	for side: StringName in amounts:
+		var amount: float = amounts[side]
+		var bone := _bone(skeleton, side)
+		if bone < 0:
+			continue
+		_bend(skeleton, bone, _axes[side], curl_degrees * amount)
+		if _tips[side] >= 0:
+			_bend(skeleton, _tips[side], _tip_axes[side], tip_curl_degrees * amount)
+
+
+## The finger bone of [param side] ("Left" or "Right"), or -1.
+func _bone(skeleton: Skeleton3D, side: StringName) -> int:
+	if _bones.has(side):
+		return _bones[side]
+	var bone := -1
+	for bone_name: String in [
+		"mixamorig_%sHandMiddle1" % side,
+		"mixamorig:%sHandMiddle1" % side,
+		"%sMiddleProximal" % side
+	]:
+		bone = skeleton.find_bone(bone_name)
+		if bone >= 0:
+			break
+	_bones[side] = bone
+	if bone >= 0:
+		_axes[side] = _curl_axis(skeleton, bone)
+		var children := skeleton.get_bone_children(bone)
+		_tips[side] = children[0] if not children.is_empty() else -1
+		if _tips[side] >= 0:
+			_tip_axes[side] = _curl_axis(skeleton, _tips[side])
+	return bone

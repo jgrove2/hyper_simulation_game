@@ -192,7 +192,7 @@ func test_sword_kills_the_wolf() -> void:
 	zoo.player.global_position = wolf.global_position + Vector3(1, 0, 0)
 	var brain := zoo.player.controller
 	brain.aim_override = Vector3.LEFT
-	# Direct damage only (no bleed yet): 14 per hit vs 90 HP needs 7 landed hits.
+	# 14 per hit vs 90 HP needs 7 landed hits.
 	for swing in 24:
 		brain.attack_override = true
 		await runner.simulate_frames(2, 20)
