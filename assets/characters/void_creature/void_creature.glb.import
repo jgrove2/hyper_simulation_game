@@ -40,7 +40,7 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:Armature/Skeleton3D": {
-"retarget/bone_map": Resource("res://assets/characters/humanoid_bone_map.tres")
+"retarget/bone_map": Resource("res://assets/characters/shared/humanoid_bone_map.tres")
 }
 }
 }

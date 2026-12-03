@@ -13,8 +13,8 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/dagger_stab.res" id="11_dagger_stab"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block.res" id="12_shield_block"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block_idle.res" id="13_shield_block_idle"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/Sword_Block.res" id="14_sword_block"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/Hit_Knockback.res" id="15_hit_knockback"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_block.res" id="14_sword_block"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hit_knockback.res" id="15_hit_knockback"]
 
 [resource]
 _data = {

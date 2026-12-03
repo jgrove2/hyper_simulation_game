@@ -78,14 +78,14 @@ func test_player_is_the_void_creature_and_turns_to_the_ring() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
 	assert_object(zoo.player).is_instanceof(VoidCreature)
-	assert_object(zoo.player.model.get_model()).is_not_null()
+	assert_object(zoo.player.visual.get_model()).is_not_null()
 	assert_object(_npc(zoo)).is_instanceof(VoidCreature)
-	assert_vector(Vector2(zoo.player.model.get_capture_viewport().size)).is_equal(Vector2(128, 128))
+	assert_vector(Vector2(zoo.player.visual.get_capture_viewport().size)).is_equal(Vector2(128, 128))
 	# A diagonal aim: the 4-way facing snaps, the model turns all the way.
 	var aim := Vector3(1, 0, -1).normalized()
 	zoo.player.controller.aim_override = aim
 	await runner.simulate_frames(30)
-	assert_vector(zoo.player.model.get_forward()).is_equal_approx(aim, Vector3.ONE * 0.01)
+	assert_vector(zoo.player.visual.get_forward()).is_equal_approx(aim, Vector3.ONE * 0.01)
 	(
 		assert_vector(
 			zoo.player.facing_indicator.get_nub_position().normalized() * Vector3(1, 0, 1)

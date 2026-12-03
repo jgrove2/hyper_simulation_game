@@ -35,7 +35,6 @@ var _attack_blocked: bool = false
 @onready var facing_indicator: FacingIndicator = $FacingIndicator
 @onready var hitbox: HitboxComponent = $HitboxComponent
 @onready var attack: MeleeAttackComponent = $MeleeAttackComponent
-@onready var model: PixelModel = $Model
 @onready var off_hand: OffHandComponent = $OffHandComponent
 @onready var parry: ParryComponent = $ParryComponent
 @onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
@@ -56,21 +55,21 @@ func apply_data() -> void:
 	if data is VoidData:
 		var void_data := data as VoidData
 		facing_indicator.visible = void_data.show_facing_indicator
-		if model.locomotion != void_data.locomotion:
-			model.locomotion = void_data.locomotion
-		if model.actions != void_data.combat_animations:
-			model.actions = void_data.combat_animations
-		if void_data.model_scene != null and model.model_scene != void_data.model_scene:
-			model.model_scene = void_data.model_scene
-		model.locomotion_speed = void_data.jog_animation_speed
+		if visual.locomotion != void_data.locomotion:
+			visual.locomotion = void_data.locomotion
+		if visual.actions != void_data.combat_animations:
+			visual.actions = void_data.combat_animations
+		if void_data.model_scene != null and visual.model_scene != void_data.model_scene:
+			visual.model_scene = void_data.model_scene
+		visual.locomotion_speed = void_data.jog_animation_speed
 	super()
 	if data is VoidData:
 		var void_data := data as VoidData
-		model.pixel_size = model.capture_size.y / float(void_data.capture_pixels)
-		model.emission_strength = void_data.eye_glow
-		model.glow_halo = void_data.eye_halo
-		model.soft_glow_radius = void_data.eye_soft_glow_radius
-		model.soft_glow = void_data.eye_soft_glow
+		visual.pixel_size = visual.capture_size.y / float(void_data.capture_pixels)
+		visual.emission_strength = void_data.eye_glow
+		visual.glow_halo = void_data.eye_halo
+		visual.soft_glow_radius = void_data.eye_soft_glow_radius
+		visual.soft_glow = void_data.eye_soft_glow
 	_apply_appearance()
 
 
@@ -149,7 +148,7 @@ func _cancel_actions() -> void:
 ## its walk or idle pose while it swings. The velocity steers the jog blend
 ## (forward, backward or strafing, relative to where the creature faces).
 func _update_sprite_state() -> void:
-	model.move_velocity = velocity
+	visual.move_velocity = velocity
 	if not is_stunned() and attack.is_attacking() and visual.has_state(&"attack"):
 		visual.set_state(&"attack", attack.get_animation_speed())
 	else:
