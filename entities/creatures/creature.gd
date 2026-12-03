@@ -2,9 +2,9 @@ class_name Creature
 extends CharacterBody3D
 ## A living body: the shared base for voids, animals and monsters.
 ##
-## Holds the components every creature has: health, stamina, status effects,
-## hurtbox, movement, facing and a [member visual]. Each physics step it
-## asks its [member controller] (the brain slot) where to go and aim, moves,
+## Holds the components every creature has: health, stamina, hurtbox,
+## movement, facing and a [member visual]. Each physics step it asks its
+## [member controller] (the brain slot) where to go and aim, moves,
 ## faces the aim or the walking direction, runs [method _update_actions] (a
 ## VoidCreature attacks there) and picks the visual state. With no controller it
 ## just stands there. Hits show the hurt animation or, without hurt art, a
@@ -20,13 +20,13 @@ extends CharacterBody3D
 
 var _hurt_left: float = 0.0
 ## The last hit taken, and whether it is being applied right now (a death
-## during it was caused by it; a later one, by bleeding, was not).
+## during it was caused by it and pushes the ragdoll; any other death has no
+## hit behind it).
 var _last_hit: HitData
 var _taking_hit: bool = false
 
 @onready var health: HealthComponent = $HealthComponent
 @onready var stamina: StaminaComponent = $StaminaComponent
-@onready var status_effects: StatusEffectComponent = $StatusEffectComponent
 @onready var hurtbox: HurtboxComponent = $HurtboxComponent
 @onready var movement: MovementComponent = $MovementComponent
 @onready var facing: FacingComponent = $FacingComponent
@@ -94,7 +94,6 @@ func revive() -> void:
 	_cancel_actions()
 	if stun != null:
 		stun.clear()
-	status_effects.clear_all()
 	_last_hit = null
 	health.reset()
 	stamina.reset()

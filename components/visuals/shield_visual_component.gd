@@ -8,8 +8,8 @@ extends Node
 @export var off_hand: OffHandComponent
 @export var weapon_visual: WeaponVisualComponent
 
-## Per model copy: {hand, holster, shield} nodes and their two offsets.
-var _rigs: Array[Dictionary] = []
+## One per model copy.
+var _rigs: Array[Rig] = []
 var _serial: int = 0
 var _flinch_left: float = 0.0
 
@@ -43,57 +43,53 @@ func get_shield_nodes() -> Array[Node3D]:
 
 func rebuild() -> void:
 	for rig in _rigs:
-		for key in ["hand", "holster"]:
-			# Already freed when the model itself was rebuilt.
-			if is_instance_valid(rig[key]):
-				var node: Node = rig[key]
-				node.get_parent().remove_child(node)
-				node.queue_free()
+		rig.free_attachments()
 	_rigs.clear()
 	var data := off_hand.shield
 	if data == null or data.model_scene == null:
 		return
 	for copy in model.get_model_copies():
-		var root: Node3D = copy[0]
-		var skeletons := root.find_children("*", "Skeleton3D", true, false)
-		if skeletons.is_empty():
-			continue
-		var skeleton := skeletons[0] as Skeleton3D
-		var hand := skeleton.find_bone(data.hand_bone)
-		var back := skeleton.find_bone(data.holster_bone)
-		if hand < 0 or back < 0:
-			push_warning(
-				(
-					"ShieldVisualComponent: bone %s or %s not found"
-					% [data.hand_bone, data.holster_bone]
-				)
-			)
-			continue
-		var rig := {}
-		rig.hand = _attach(skeleton, data.hand_bone, "ShieldHand")
-		rig.holster = _attach(skeleton, data.holster_bone, "ShieldHolster")
-		rig.hand_offset = WeaponVisualComponent._bone_offset(
-			root,
-			skeleton,
-			hand,
-			WeaponVisualComponent.hand_target(
-				root, skeleton, hand, data.hand_position, data.hand_rotation_degrees
-			)
-		)
-		rig.holster_offset = WeaponVisualComponent._bone_offset(
-			root,
-			skeleton,
-			back,
-			WeaponVisualComponent._body_target(
-				root, skeleton, back, data.holster_position, data.holster_rotation_degrees
-			)
-		)
-		rig.shield = data.model_scene.instantiate() as Node3D
-		rig.shield.name = "Shield"
-		rig.holster.add_child(rig.shield)
-		model.dress(rig.shield, copy[1])
-		_rigs.append(rig)
+		var rig := _build_rig(copy[0], copy[1], data)
+		if rig != null:
+			_rigs.append(rig)
 	_place()
+
+
+## Puts [param data]'s shield on one model copy. Null when the skeleton
+## lacks the bones.
+func _build_rig(root: Node3D, for_capture: bool, data: ShieldData) -> Rig:
+	var skeleton := BoneFrames.find_skeleton(root)
+	if skeleton == null:
+		return null
+	var hand := skeleton.find_bone(data.hand_bone)
+	var back := skeleton.find_bone(data.holster_bone)
+	if hand < 0 or back < 0:
+		push_warning(
+			"ShieldVisualComponent: bone %s or %s not found" % [data.hand_bone, data.holster_bone]
+		)
+		return null
+	var rig := Rig.new()
+	rig.hand = BoneFrames.attach(skeleton, data.hand_bone, "ShieldHand")
+	rig.holster = BoneFrames.attach(skeleton, data.holster_bone, "ShieldHolster")
+	rig.hand_offset = BoneFrames.bone_offset(
+		root,
+		skeleton,
+		hand,
+		BoneFrames.hand_target(root, skeleton, hand, data.hand_position, data.hand_rotation_degrees)
+	)
+	rig.holster_offset = BoneFrames.bone_offset(
+		root,
+		skeleton,
+		back,
+		BoneFrames.body_target(
+			root, skeleton, back, data.holster_position, data.holster_rotation_degrees
+		)
+	)
+	rig.shield = data.model_scene.instantiate() as Node3D
+	rig.shield.name = "Shield"
+	rig.holster.add_child(rig.shield)
+	model.dress(rig.shield, for_capture)
+	return rig
 
 
 func _place() -> void:
@@ -101,19 +97,10 @@ func _place() -> void:
 		# A model rebuild frees the nodes before rebuild() runs.
 		if not is_instance_valid(rig.shield):
 			continue
-		var node: Node3D = rig.shield
 		var parent: Node3D = rig.hand if weapon_visual.drawn else rig.holster
-		if node.get_parent() != parent:
-			node.reparent(parent, false)
-		node.transform = rig.hand_offset if weapon_visual.drawn else rig.holster_offset
-
-
-func _attach(skeleton: Skeleton3D, bone: StringName, node_name: String) -> BoneAttachment3D:
-	var attachment := BoneAttachment3D.new()
-	attachment.name = node_name
-	attachment.bone_name = bone
-	skeleton.add_child(attachment)
-	return attachment
+		if rig.shield.get_parent() != parent:
+			rig.shield.reparent(parent, false)
+		rig.shield.transform = rig.hand_offset if weapon_visual.drawn else rig.holster_offset
 
 
 func _on_blocking_changed(blocking: bool) -> void:
@@ -138,3 +125,22 @@ func _hold_guard() -> void:
 func _is_action_over() -> bool:
 	var clip := model.get_action_clip()
 	return clip == &"" or model.get_action_time() >= model.get_action_length(clip) - 0.2
+
+
+## The shield's nodes on one model copy.
+class Rig:
+	## Attachments that follow the hand and the holster bone.
+	var hand: BoneAttachment3D
+	var holster: BoneAttachment3D
+	var shield: Node3D
+	var hand_offset: Transform3D
+	var holster_offset: Transform3D
+
+	## Frees the attachments (and the shield on one) unless the model's own
+	## rebuild already did.
+	func free_attachments() -> void:
+		for node: Variant in [hand, holster]:
+			if is_instance_valid(node):
+				var attachment := node as Node
+				attachment.get_parent().remove_child(attachment)
+				attachment.queue_free()

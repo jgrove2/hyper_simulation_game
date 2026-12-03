@@ -16,17 +16,15 @@ var stun_duration: float = 0.0
 ## Push strength applied to the target.
 var knockback: float = 0.0
 var is_heavy: bool = false
-## Status effects to apply to whoever this hit lands on.
-var status_effects: Array[StatusEffectData] = []
 ## The node that caused the hit (attacker entity), may be null.
 var source: Node = null
 
 ## Set by the target's HurtboxComponent while the hit is received:
-## Turned aside by a parry (no damage, no effects).
+## Turned aside by a parry (no damage, stun or knockback).
 var parried: bool = false
 ## The parry came inside the perfect window: the attacker is stunned.
 var perfect_parry: bool = false
-## Taken on a raised shield (less damage, no effects or stun, less push).
+## Taken on a raised shield (less damage, no stun, less push).
 var blocked: bool = false
 ## Seconds the attacker is stunned for (the defender's weapon's
 ## perfect_parry_stun_duration). 0 unless perfect_parry.

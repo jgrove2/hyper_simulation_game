@@ -1,10 +1,9 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://entities/creatures/creature.gd" id="1_creature"]
 [ext_resource type="Resource" path="res://entities/creatures/wolf/wolf_data.tres" id="2_data"]
 [ext_resource type="Script" path="res://components/health/health_component.gd" id="3_health"]
 [ext_resource type="Script" path="res://components/stamina/stamina_component.gd" id="4_stamina"]
-[ext_resource type="Script" path="res://components/status_effects/status_effect_component.gd" id="5_effects"]
 [ext_resource type="Script" path="res://components/hurtbox/hurtbox_component.gd" id="6_hurtbox"]
 [ext_resource type="Script" path="res://components/movement/movement_component.gd" id="7_movement"]
 [ext_resource type="Script" path="res://components/facing/facing_component.gd" id="8_facing"]
@@ -33,17 +32,12 @@ script = ExtResource("3_health")
 [node name="StaminaComponent" type="Node" parent="."]
 script = ExtResource("4_stamina")
 
-[node name="StatusEffectComponent" type="Node" parent="." node_paths=PackedStringArray("health")]
-script = ExtResource("5_effects")
-health = NodePath("../HealthComponent")
-
-[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health", "status_effects")]
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health")]
 collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("6_hurtbox")
 health = NodePath("../HealthComponent")
-status_effects = NodePath("../StatusEffectComponent")
 
 [node name="Shape" type="CollisionShape3D" parent="HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.55, 0)

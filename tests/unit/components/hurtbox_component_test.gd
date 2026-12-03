@@ -1,27 +1,20 @@
 extends GdUnitTestSuite
 
 var _health: HealthComponent
-var _effects: StatusEffectComponent
 var _hurtbox: HurtboxComponent
 
 
 func before_test() -> void:
 	_health = HealthComponent.new()
 	_health.injury_ratio = 0.0
-	_effects = StatusEffectComponent.new()
-	_effects.health = _health
 	_hurtbox = HurtboxComponent.new()
 	_hurtbox.health = _health
-	_hurtbox.status_effects = _effects
 	add_child(_health)
-	add_child(_effects)
 	add_child(_hurtbox)
-	_effects.set_physics_process(false)
 
 
 func after_test() -> void:
 	_hurtbox.free()
-	_effects.free()
 	_health.free()
 
 
@@ -40,13 +33,6 @@ func test_armor_is_applied() -> void:
 	_hurtbox.armor = 5.0
 	_hurtbox.receive_hit(_hit(20.0))
 	assert_float(_health.current_health).is_equal(85.0)
-
-
-func test_status_effects_are_applied() -> void:
-	var hit := _hit(1.0)
-	hit.status_effects.append(BleedEffectData.new())
-	_hurtbox.receive_hit(hit)
-	assert_bool(_effects.has_effect(&"bleed")).is_true()
 
 
 func test_stun_signal() -> void:
@@ -116,7 +102,6 @@ func _guarded(parry: bool, shield: bool) -> Node3D:
 func _nasty_hit(source: Node) -> HitData:
 	var hit := _hit(20.0)
 	hit.source = source
-	hit.status_effects.append(BleedEffectData.new())
 	hit.stun_duration = 0.5
 	hit.knockback = 2.0
 	return hit
@@ -138,7 +123,6 @@ func test_parried_hit_does_nothing_and_is_marked() -> void:
 	var hit := _nasty_hit(attacker)
 	assert_float(_hurtbox.receive_hit(hit)).is_equal(0.0)
 	assert_float(_health.current_health).is_equal(_health.max_health)
-	assert_bool(_effects.has_effect(&"bleed")).is_false()
 	assert_array(seen.stuns).is_empty()
 	assert_array(seen.pushes).is_empty()
 	assert_array(seen.parried).contains_exactly([hit])
@@ -154,7 +138,7 @@ func test_sourceless_hit_is_never_parried() -> void:
 	assert_float(_health.current_health).is_equal(_health.max_health - 20.0)
 
 
-func test_blocked_hit_has_no_effects_or_stun_and_less_knockback() -> void:
+func test_blocked_hit_has_no_stun_and_less_knockback() -> void:
 	var attacker := _guarded(false, true)
 	var seen := {}
 	_record(seen)
@@ -162,7 +146,6 @@ func test_blocked_hit_has_no_effects_or_stun_and_less_knockback() -> void:
 	_hurtbox.receive_hit(hit)
 	assert_bool(hit.blocked).is_true()
 	assert_float(_health.current_health).is_equal_approx(_health.max_health - 6.0, 0.001)
-	assert_bool(_effects.has_effect(&"bleed")).is_false()
 	assert_array(seen.stuns).is_empty()
 	assert_array(seen.pushes).has_size(1)
 	assert_float(seen.pushes[0]).is_equal_approx(2.0 * (1.0 - SHIELD.damage_reduction), 0.001)
@@ -170,7 +153,7 @@ func test_blocked_hit_has_no_effects_or_stun_and_less_knockback() -> void:
 	assert_float(hit.knockback).is_equal(2.0)
 
 
-func test_unblocked_hit_from_behind_still_bleeds_and_stuns() -> void:
+func test_unblocked_hit_from_behind_still_stuns() -> void:
 	var attacker := _guarded(false, true)
 	attacker.global_position = Vector3(0, 0, 1)
 	var seen := {}
@@ -178,6 +161,5 @@ func test_unblocked_hit_from_behind_still_bleeds_and_stuns() -> void:
 	var hit := _nasty_hit(attacker)
 	_hurtbox.receive_hit(hit)
 	assert_bool(hit.blocked).is_false()
-	assert_bool(_effects.has_effect(&"bleed")).is_true()
 	assert_array(seen.stuns).contains_exactly([0.5])
 	assert_array(seen.pushes).contains_exactly([2.0])

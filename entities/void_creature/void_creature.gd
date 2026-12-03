@@ -47,6 +47,9 @@ func _ready() -> void:
 	weapon.weapon_changed.connect(_on_weapon_changed)
 	attack.struck.connect(_on_struck)
 	parry.parried.connect(_on_parried)
+	if stun != null:
+		attack.stunned.connect(stun.stun)
+		off_hand.stunned.connect(stun.stun)
 
 
 func apply_data() -> void:
