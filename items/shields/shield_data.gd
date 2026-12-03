@@ -37,3 +37,7 @@ extends ItemData
 @export var block_clip: StringName
 ## Seconds of block_clip shown before the guard pose comes back.
 @export var block_clip_time: float = 0.3
+
+
+func get_world_model() -> PackedScene:
+	return model if model != null else model_scene

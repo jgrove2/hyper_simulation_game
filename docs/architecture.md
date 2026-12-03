@@ -777,7 +777,7 @@ res://
   assets/characters/   void_creature/ (rigged .glb, source .blend)
   items/               item_data.gd, abilities/, weapons/, equipment/, consumables/, loadout/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/
-  ui/inventory/        inventory_screen.tscn
+  ui/inventory/        inventory_screen.tscn, item_screen.gd (shared base), bag_grid.gd, inventory_cell.gd
   ui/container/        container_screen.tscn (loot menu: two bags)
   ui/loot/             loot_prompt.gd ("[F] Loot ...")
   ui/chat_bubble/      chat_bubble.gd (ChatBubble, reusable)
@@ -913,8 +913,9 @@ past-tense signals.
   EquipmentData. The inventory preview copies the shield too.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
-  as `nearby` and keeps one `focused`. Score = distance + `facing_weight`
-  (0.4 m) per radian away from `FacingComponent.aim_vector`; lowest wins, and
+  as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the
+  LootComponent) = distance + `facing_weight` (0.4 m) per radian away from
+  `FacingComponent.aim_vector`; lowest wins, and
   the focus only moves to an item `stickiness` (20%) better. `set_hovered()`
   (mouse over an item or tag) overrides the score.
   - Interact (F): letting go takes `focused`, however long it was held. It
@@ -935,7 +936,7 @@ past-tense signals.
 - `PickupPrompt` (`ui/pickup/pickup_prompt.gd`, `CanvasLayer` on
   `character.tscn`, player brain): the outline on the focused item (what F takes) whenever one
   is in reach; in reveal mode also a compact `LootTag` over it,
-  "[F] Health Potion 1/3". Consumes Esc while
+  "[F] Health Potion 1/3" (the key from `KeyCap.label_for(action)`). Consumes Esc while
   revealing (cancel); no other input.
 - `LootLabels` (`ui/loot_labels/`, `CanvasLayer` on `character.tscn` (player brain)): in reveal
   mode only, one pooled `LootTag` (icon from `ItemIcons`, short name, category
@@ -948,7 +949,7 @@ past-tense signals.
 
 ### ItemPickup
 
-`world/pickups/item_pickup.tscn` · `RigidBody3D` (group `item_pickup`,
+`entities/pickups/item_pickup.tscn` · `RigidBody3D` (group `item_pickup`,
 layer 4 `items`, mask world + items)
 
 - `item`, `count`. A physics object: it falls, tumbles and settles, then
@@ -964,8 +965,8 @@ layer 4 `items`, mask world + items)
   ring, and an item settling within 0.5 m of another hops clear.
 - Passive: the PickupComponent finds it and calls
   `give_to(inventory)`, which takes exactly one item.
-- Look: `ItemData.model` (bread, potion), or `WeaponData.model_scene`, else
-  placeholder boxes; centred on the body with a collision box fitted to it (at
+- Look: `ItemData.get_world_model()` (`model`; weapons and shields fall back
+  to their `model_scene`), else placeholder boxes, built by `PickupModel`; centred on the body with a collision box fitted to it (at
   least 0.05 m thick for models, 0.08 m for boxes).
 - Drawn as pixel art by `ItemCapture`, one shared low-res capture per
   viewport that uses PixelModel's toon look, texel size and outline. It
@@ -1024,12 +1025,13 @@ flowchart LR
   bag and connects the LootComponent's `loot_requested` to
   `open_container(lootable)`. Player's bag left, container right (title =
   its name, Take All, "Nothing left"), the selected item's details below.
-  The cells are the inventory's own `InventoryCell`s with `source` set to
-  their bag: drag and drop within and between bags, double-click / Enter
+  Each side is a `BagGrid` of the inventory's own `InventoryCell`s, each with
+  `source` set to its bag: drag and drop within and between bags, double-click / Enter
   sends a stack to the other side. Opens and pauses like the
-  InventoryScreen (pause menu blocked; not over another menu or for a dead
-  owner); Esc, I or F close it (read in `_input`, before the inventory
+  InventoryScreen (both extend `ItemScreen`: pause menu blocked; not over
+  another menu or for a dead owner); Esc, I or F close it (read in `_input`, before the inventory
   screen and pause menu see them). No dropping into the world from here.
+  It takes any LootableComponent, so a chest needs no change here.
 - `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `character.tscn` (player brain)):
   "[F] Loot Void Brute" (" (empty)" when empty) over the LootComponent's
   target.
@@ -1038,8 +1040,8 @@ flowchart LR
 
 `ui/chat_bubble/chat_bubble.gd` · `Control` (class `ChatBubble`, no scene)
 
-Reusable speech bubble over a point in the 3D world, for pickups now and
-NPC dialogue or other prompts later. Screen-space UI drawn over the scene,
+Reusable speech bubble over a point in the 3D world, for NPC dialogue or
+other prompts (nothing in the game shows one yet; loot uses `LootTag`). Screen-space UI drawn over the scene,
 not through the pixel pipeline, so it stays crisp next to the
 live-pixelated characters.
 
@@ -1053,8 +1055,8 @@ live-pixelated characters.
 - Content: `set_text(text)`, `add_text(text, size, color)`,
   `set_content(control)` / `add_content(control)` for any Control (rows,
   lists), `clear_content()`, `get_content()`. `make_label()` gives a label
-  in the bubble style and `ChatBubble.make_key_cap("F")` a black key cap
-  for button hints. `get_text()` joins the label text (tests).
+  in the bubble style; put a `KeyCap` in a row for button hints.
+  `get_text()` joins the label text (tests).
 - `popup()` (scale-and-fade pop, `pop_time` 0.1 s) and `dismiss()`;
   signals `popped_up`, `dismissed`.
 - Put it under a CanvasLayer (or any canvas) of the viewport that renders
@@ -1398,18 +1400,22 @@ images and whole-pixel bending. The details are inferred and adjustable.
   weight ("Weight 4.5 / 30.0", flags overload), the bag as an 8-wide grid
   of `InventoryCell`s (icon plus stack count), the selected item's details
   and Use/Equip/Unequip (label follows the item) and Drop (one item).
+- `ItemScreen` (`ui/inventory/item_screen.gd`): the base of this screen and
+  the ContainerScreen. Pausing and blocking the pause menu, the selected
+  cell and its details (`ItemData.get_details()`), and `_connect_cell()`,
+  which wires a cell's signals and forwards drops on it to the screen's
+  `can_drop` / `handle_drop` (`Control.set_drag_forwarding`).
+- `BagGrid` (`ui/inventory/bag_grid.gd`, `GridContainer`): one
+  InventoryComponent as cells; grows with the bag and emits `cell_created`.
 - `InventoryCell` (`ui/inventory/inventory_cell.gd`, `PanelContainer`): one
-  bag cell or equipment slot. Click selects, double-click or Enter
-  activates (use, equip, or take off), and Godot drag and drop moves items:
-  bag to bag (`move_slot`), bag to a slot the item fits (`equip_from_slot`),
-  slot to bag (`unequip_to`). The screen's `can_drop` / `handle_drop` do
-  the work. `screen` may be any node answering those calls (the
-  ContainerScreen uses the same cells); the drag payload carries `source`,
-  the cell's bag, for screens that show two.
-- `WorldDropArea` (`ui/inventory/world_drop_area.gd`): the dimmed backdrop.
-  An item dragged off the panel and let go there is dropped into the world:
-  a bag cell drops its whole stack, a slot drops the worn item
-  (`drop_payload_to_world`).
+  bag cell or equipment slot. It knows no screen: a click emits
+  `select_requested`, double-click or Enter `activated` (use, equip, or take
+  off), and dragging hands over an `InventoryDragData` (kind, index,
+  `source` bag). Drops: bag to bag (`move_slot`), bag to a slot the item
+  fits (`equip_from_slot`), slot to bag (`unequip_to`).
+- The dimmed backdrop forwards drops to the screen: an item dragged off the
+  panel and let go there is dropped into the world: a bag cell drops its
+  whole stack, a slot drops the worn item (`drop_payload_to_world`).
 - Drops spawn an ItemPickup `drop_distance` 0.5 m in front of the owner at
   `drop_height` 0.7 m and toss it forward; it ignores collisions with the
   owner so it never lands on them, and falls once the screen closes and the
@@ -1427,8 +1433,7 @@ images and whole-pixel bending. The details are inferred and adjustable.
 `items/item_icons.gd`, `items/icons/`
 
 - `ItemIcons.get_icon(item)`, in order: `ItemData.icon` when set; else a
-  render of the item's 3D model (`ItemData.model`, or a weapon's
-  `model_scene`), made once per item id in a small transparent SubViewport
+  render of the item's 3D model (`ItemData.get_world_model()`), made once per item id in a small transparent SubViewport
   (own World3D, orthographic three-quarter view; long blades laid on the
   diagonal) and cached; else `items/icons/<id>.png`; else
   `items/icons/unknown_item.png`. Renders are drawn smooth, PNGs with

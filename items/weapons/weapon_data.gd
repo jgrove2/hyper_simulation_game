@@ -116,3 +116,11 @@ enum ParryMode {
 ## Seconds an attacker stays stunned after this weapon's wielder perfect-
 ## parries it.
 @export var perfect_parry_stun_duration: float = 1.5
+
+
+func get_world_model() -> PackedScene:
+	return model if model != null else model_scene
+
+
+func _get_summary() -> String:
+	return "Weapon, damage %.0f" % base_damage

@@ -29,7 +29,7 @@ signal dropped(pickups: Array[ItemPickup])
 
 ## Where each hand item was when the creature died (taken at death, dropped
 ## at the end of the frame: deaths come in the middle of physics).
-var _drop_points: Dictionary = {}
+var _drop_points: Dictionary[int, Transform3D] = {}
 
 
 func _ready() -> void:
@@ -37,17 +37,6 @@ func _ready() -> void:
 		body = get_parent()
 	if health != null:
 		health.died.connect(_on_died)
-
-
-func _on_died() -> void:
-	_drop_points = {}
-	if equipment == null:
-		return
-	if equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND) != null:
-		_drop_points[EquipmentComponent.Slot.MAIN_HAND] = _weapon_transform()
-	if equipment.get_equipped(EquipmentComponent.Slot.OFF_HAND) is ShieldData:
-		_drop_points[EquipmentComponent.Slot.OFF_HAND] = _fallback_transform(0.9)
-	drop_now.call_deferred()
 
 
 ## Drops the hand items and stows the rest now. Returns the pickups.
@@ -73,10 +62,21 @@ func drop_now() -> Array[ItemPickup]:
 		for slot in EquipmentComponent.Slot.values():
 			if equipment.get_equipped(slot) != null:
 				equipment.unequip(slot)
-	_drop_points = {}
+	_drop_points.clear()
 	if not pickups.is_empty():
 		dropped.emit(pickups)
 	return pickups
+
+
+func _on_died() -> void:
+	_drop_points.clear()
+	if equipment == null:
+		return
+	if equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND) != null:
+		_drop_points[EquipmentComponent.Slot.MAIN_HAND] = _weapon_transform()
+	if equipment.get_equipped(EquipmentComponent.Slot.OFF_HAND) is ShieldData:
+		_drop_points[EquipmentComponent.Slot.OFF_HAND] = _fallback_transform(0.9)
+	drop_now.call_deferred()
 
 
 func _spawn(item: ItemData, at: Transform3D) -> ItemPickup:

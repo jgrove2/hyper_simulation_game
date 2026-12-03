@@ -2,8 +2,8 @@ class_name ItemIcons
 extends RefCounted
 ## Finds the icon for an item, in this order:
 ## 1. [member ItemData.icon] when set (hand-made art wins).
-## 2. A render of the item's 3D model: ItemData's "model" scene, or a
-##    weapon's or shield's model_scene. Rendered once per item id as pixel art, the way
+## 2. A render of the item's 3D model ([method ItemData.get_world_model]).
+##    Rendered once per item id as pixel art, the way
 ##    PixelModel draws characters and held weapons: toon-shaded into a low-res
 ##    capture, then given a 1-texel outline by pixel_display.gdshader. Cached,
 ##    so the icon is always the real asset. Draw it with nearest filtering.
@@ -20,7 +20,7 @@ const RENDER_SIZE := 22
 const GAME_PITCH := deg_to_rad(35.0)
 const DISPLAY_SHADER := preload("res://components/visuals/pixel_display.gdshader")
 
-static var _cache: Dictionary = {}
+static var _cache: Dictionary[String, Texture2D] = {}
 static var _host: Node
 
 
@@ -33,7 +33,7 @@ static func get_icon(item: ItemData) -> Texture2D:
 	if _cache.has(key) and is_instance_valid(_cache[key]):
 		return _cache[key]
 	var texture: Texture2D = null
-	var scene := get_model_scene(item)
+	var scene := item.get_world_model()
 	if scene != null:
 		texture = _render(key, scene)
 	if texture == null:
@@ -49,19 +49,6 @@ static func get_icon(item: ItemData) -> Texture2D:
 ## Whether [param texture] is a live render (not a pixel-art file).
 static func is_render(texture: Texture2D) -> bool:
 	return texture is ViewportTexture
-
-
-## The item's 3D model: ItemData.model when the item has one, else a
-## weapon's or shield's model_scene. Null when there is none.
-static func get_model_scene(item: ItemData) -> PackedScene:
-	var model: Variant = item.get(&"model")
-	if model is PackedScene:
-		return model
-	if item is WeaponData and (item as WeaponData).model_scene != null:
-		return (item as WeaponData).model_scene
-	if item is ShieldData and (item as ShieldData).model_scene != null:
-		return (item as ShieldData).model_scene
-	return null
 
 
 ## Frees the renders (tests, or after models change in the editor).
@@ -194,7 +181,7 @@ static func _frame(pivot: Node3D, model: Node3D, camera: Camera3D) -> void:
 static func _bounds(node: Node3D, to_parent: Transform3D) -> AABB:
 	var result := AABB()
 	var first := true
-	var stack: Array = [[node, to_parent * node.transform]]
+	var stack: Array[Array] = [[node, to_parent * node.transform]]
 	while not stack.is_empty():
 		var entry: Array = stack.pop_back()
 		var current: Node3D = entry[0]

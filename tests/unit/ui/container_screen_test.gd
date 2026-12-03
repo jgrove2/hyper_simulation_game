@@ -135,9 +135,7 @@ func test_drop_from_elsewhere_or_empty_cell_is_refused() -> void:
 	assert_bool(_screen.can_drop(empty, _screen.get_player_cell(0))).is_false()
 	# A payload from the inventory screen (no source bag) is not ours.
 	_bag.add_item(BREAD)
-	var foreign := {
-		"inventory_drag": true, "kind": InventoryCell.Kind.BAG, "index": 0, "source": null
-	}
+	var foreign := InventoryDragData.new(InventoryCell.Kind.BAG, 0, null)
 	assert_bool(_screen.can_drop(foreign, _screen.get_container_cell(0))).is_false()
 	assert_bool(_screen.can_drop("not a payload", _screen.get_container_cell(0))).is_false()
 

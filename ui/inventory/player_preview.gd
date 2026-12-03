@@ -58,6 +58,18 @@ func _ready() -> void:
 	_viewport.add_child(sun)
 
 
+func _gui_input(event: InputEvent) -> void:
+	# Ctrl is read per event, so letting go of it mid-drag stops the turning.
+	if (
+		event is InputEventMouseMotion
+		and event.ctrl_pressed
+		and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+		and not get_viewport().gui_is_dragging()
+	):
+		turn(event.relative.x * turn_per_pixel)
+		accept_event()
+
+
 ## Shows a copy of [param creature] (data, appearance, weapon, shield).
 func show_creature(creature: VoidCreature) -> void:
 	clear()
@@ -112,28 +124,16 @@ func clear() -> void:
 	source = null
 
 
-func _on_source_shield_changed(_shield: ShieldData) -> void:
-	sync_weapon()
-
-
 func turn(radians: float) -> void:
 	yaw = wrapf(yaw + radians, -PI, PI)
 	_apply_yaw()
+
+
+func _on_source_shield_changed(_shield: ShieldData) -> void:
+	sync_weapon()
 
 
 func _apply_yaw() -> void:
 	if body != null:
 		# The camera looks down -Z, so +Z faces it.
 		body.facing.face_towards(Vector3(sin(yaw), 0.0, cos(yaw)))
-
-
-func _gui_input(event: InputEvent) -> void:
-	# Ctrl is read per event, so letting go of it mid-drag stops the turning.
-	if (
-		event is InputEventMouseMotion
-		and event.ctrl_pressed
-		and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
-		and not get_viewport().gui_is_dragging()
-	):
-		turn(event.relative.x * turn_per_pixel)
-		accept_event()

@@ -48,7 +48,7 @@ func _action(name: StringName) -> InputEventAction:
 	return event
 
 
-func _bag(index: int) -> Dictionary:
+func _bag(index: int) -> InventoryDragData:
 	return _screen.cells[index].get_payload()
 
 
@@ -102,11 +102,11 @@ func test_cells_show_icons_and_counts() -> void:
 
 func test_items_with_models_get_rendered_icons() -> void:
 	# The sword has a 3D model: its icon is a live render of it.
-	assert_object(ItemIcons.get_model_scene(SWORD)).is_not_null()
+	assert_object(SWORD.get_world_model()).is_not_null()
 	assert_bool(ItemIcons.is_render(ItemIcons.get_icon(SWORD))).is_true()
 	assert_object(ItemIcons.get_icon(SWORD)).is_same(ItemIcons.get_icon(SWORD))
 	# No model yet: the placeholder pixel icon by id.
-	assert_object(ItemIcons.get_model_scene(CAP)).is_null()
+	assert_object(CAP.get_world_model()).is_null()
 	assert_str(ItemIcons.get_icon(CAP).resource_path).is_equal("res://items/icons/leather_cap.png")
 	for item in [POTION, BREAD, VEST]:
 		assert_object(ItemIcons.get_icon(item)).is_not_null()
@@ -176,7 +176,7 @@ func test_drag_shield_to_off_hand_equips_it_and_the_preview_shows_it() -> void:
 
 
 func test_shield_icon_is_a_render_of_its_model() -> void:
-	assert_object(ItemIcons.get_model_scene(SHIELD)).is_same(SHIELD.model_scene)
+	assert_object(SHIELD.get_world_model()).is_same(SHIELD.model_scene)
 	assert_bool(ItemIcons.is_render(ItemIcons.get_icon(SHIELD))).is_true()
 
 
@@ -198,7 +198,7 @@ func test_cannot_drop_slot_onto_slot_or_consumable_onto_slot() -> void:
 
 func test_drag_off_panel_drops_whole_stack_in_world() -> void:
 	_inventory.add_item(POTION, 3)
-	assert_bool(_screen.world_drop._can_drop_data(Vector2.ZERO, _bag(0))).is_true()
+	assert_bool(_screen.can_drop_to_world(_bag(0))).is_true()
 	var pickup := _screen.drop_payload_to_world(_bag(0))
 	assert_object(pickup).is_not_null()
 	# The ground holds no stacks: it splits into singles at the end of the frame.

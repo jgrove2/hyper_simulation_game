@@ -39,6 +39,21 @@ var _style: StyleBoxFlat
 var _shown_item: ItemData
 
 
+static func category_color(item: ItemData) -> Color:
+	if item is WeaponData:
+		return WEAPON_COLOR
+	if item is EquipmentData:
+		return ARMOR_COLOR
+	if item is ConsumableData:
+		return CONSUMABLE_COLOR
+	return OTHER_COLOR
+
+
+static func short_name(item: ItemData) -> String:
+	var text := item.display_name
+	return text if text.length() <= MAX_NAME else text.left(MAX_NAME - 1).strip_edges() + "…"
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
@@ -105,21 +120,6 @@ func get_text() -> String:
 		if label.visible and label.text != "":
 			parts.append(label.text)
 	return " ".join(parts)
-
-
-static func category_color(item: ItemData) -> Color:
-	if item is WeaponData:
-		return WEAPON_COLOR
-	if item is EquipmentData:
-		return ARMOR_COLOR
-	if item is ConsumableData:
-		return CONSUMABLE_COLOR
-	return OTHER_COLOR
-
-
-static func short_name(item: ItemData) -> String:
-	var text := item.display_name
-	return text if text.length() <= MAX_NAME else text.left(MAX_NAME - 1).strip_edges() + "…"
 
 
 func _update_text() -> void:

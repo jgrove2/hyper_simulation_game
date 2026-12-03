@@ -14,3 +14,7 @@ extends ItemData
 ## Clothing mesh on the shared skeleton. Optional; unused until clothing
 ## visuals exist.
 @export var mesh_scene: PackedScene
+
+
+func _get_summary() -> String:
+	return "%s, armor %.0f" % [EquipmentComponent.slot_name(slot), armor]

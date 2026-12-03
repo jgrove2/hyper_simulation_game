@@ -30,26 +30,11 @@ enum Slot { MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS, FEET }
 
 ## Worn items by slot. MAIN_HAND is never stored here (see [member weapon]),
 ## nor OFF_HAND when there is an [member off_hand].
-var _worn: Dictionary = {}
+var _worn: Dictionary[int, ItemData] = {}
 ## The hurtbox's own armor before equipment (natural armor).
 var _base_armor: float = 0.0
 var _last_weapon: WeaponData
 var _last_shield: ShieldData
-
-
-func _ready() -> void:
-	if wearer == null:
-		wearer = get_parent()
-	if hurtbox != null:
-		_base_armor = hurtbox.armor
-	if weapon != null:
-		_last_weapon = weapon.weapon
-		weapon.weapon_changed.connect(_on_weapon_changed)
-	if off_hand == null and wearer != null:
-		off_hand = wearer.get_node_or_null(^"OffHandComponent") as OffHandComponent
-	if off_hand != null:
-		_last_shield = off_hand.shield
-		off_hand.shield_changed.connect(_on_shield_changed)
 
 
 static func slot_name(slot: Slot) -> String:
@@ -69,6 +54,21 @@ static func slot_for(item: ItemData) -> int:
 
 static func can_equip(item: ItemData) -> bool:
 	return slot_for(item) != -1
+
+
+func _ready() -> void:
+	if wearer == null:
+		wearer = get_parent()
+	if hurtbox != null:
+		_base_armor = hurtbox.armor
+	if weapon != null:
+		_last_weapon = weapon.weapon
+		weapon.weapon_changed.connect(_on_weapon_changed)
+	if off_hand == null and wearer != null:
+		off_hand = wearer.get_node_or_null(^"OffHandComponent") as OffHandComponent
+	if off_hand != null:
+		_last_shield = off_hand.shield
+		off_hand.shield_changed.connect(_on_shield_changed)
 
 
 func get_equipped(slot: Slot) -> ItemData:

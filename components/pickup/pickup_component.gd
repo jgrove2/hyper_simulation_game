@@ -53,7 +53,7 @@ signal refused(pickup: ItemPickup)
 @export var pin_distance: float = 0.5
 ## ...or turning this far (degrees).
 @export var pin_angle_degrees: float = 60.0
-## Input action that picks up (shown in the prompt).
+## Input action that picks up (its key is shown in the prompt).
 @export var action: StringName = &"interact"
 
 ## The item interact takes, or null.
@@ -86,15 +86,15 @@ func _ready() -> void:
 		body = get_parent()
 
 
+func _physics_process(_delta: float) -> void:
+	update()
+
+
 ## A release that happens while the game is paused or the window is away is
 ## not a choice: forget the press.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		cancel()
-
-
-func _physics_process(_delta: float) -> void:
-	update()
 
 
 ## One step: refresh what is in reach and act on the buttons.
@@ -163,15 +163,11 @@ func get_focus_number() -> int:
 	return nearby.find(focused) + 1
 
 
-## Lower is better: ground distance plus the penalty for facing away.
+## Lower is better: see [ReachScore].
 func score(pickup: ItemPickup) -> float:
-	var offset := pickup.global_position - body.global_position
-	offset.y = 0.0
-	var dist := offset.length()
-	var look := _facing_vector()
-	if look == Vector3.ZERO or dist < 0.05:
-		return dist
-	return dist + facing_weight * look.angle_to(offset)
+	return ReachScore.score(
+		body.global_position, pickup.global_position, _facing_vector(), facing_weight
+	)
 
 
 ## Pickups within reach, best score first.
@@ -179,7 +175,7 @@ func find_in_reach() -> Array[ItemPickup]:
 	var found: Array[ItemPickup] = []
 	if body == null or not body.is_inside_tree():
 		return found
-	var scores := {}
+	var scores: Dictionary[ItemPickup, float] = {}
 	for node in body.get_tree().get_nodes_in_group(&"item_pickup"):
 		var pickup := node as ItemPickup
 		if pickup == null or pickup.item == null or pickup.is_queued_for_deletion():
@@ -206,23 +202,6 @@ func pick_up(pickup: ItemPickup) -> bool:
 		_forget(pickup)
 	picked_up.emit(item, 1)
 	return true
-
-
-## The interact key's label, e.g. "F".
-func get_key_label() -> String:
-	return key_label(action)
-
-
-static func key_label(action_name: StringName) -> String:
-	if InputMap.has_action(action_name):
-		for event in InputMap.action_get_events(action_name):
-			if event is InputEventKey:
-				var key := event as InputEventKey
-				var code := (
-					key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-				)
-				return OS.get_keycode_string(code)
-	return String(action_name).capitalize()
 
 
 ## Interact was let go: take the focused item.
@@ -253,8 +232,7 @@ func _can_act() -> bool:
 
 
 func _ground_distance(pickup: ItemPickup) -> float:
-	var offset := pickup.global_position - body.global_position
-	return Vector2(offset.x, offset.z).length()
+	return ReachScore.ground_distance(body.global_position, pickup.global_position)
 
 
 func _facing_vector() -> Vector3:

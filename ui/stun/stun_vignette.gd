@@ -3,11 +3,6 @@ extends CanvasLayer
 ## A faint red vignette over the screen while the player is stunned.
 ## Built in code: one full-screen ColorRect with a small shader.
 
-@export var stun: StunComponent
-@export var color: Color = Color(0.75, 0.05, 0.05, 0.45)
-## Seconds the vignette takes to fade in or out.
-@export var fade_time: float = 0.12
-
 const SHADER := """
 shader_type canvas_item;
 uniform vec4 tint : source_color;
@@ -18,6 +13,11 @@ void fragment() {
 	COLOR = vec4(tint.rgb, tint.a * edge * strength);
 }
 """
+
+@export var stun: StunComponent
+@export var color: Color = Color(0.75, 0.05, 0.05, 0.45)
+## Seconds the vignette takes to fade in or out.
+@export var fade_time: float = 0.12
 
 var _rect: ColorRect
 var _material: ShaderMaterial

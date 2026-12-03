@@ -27,7 +27,6 @@ extends RigidBody3D
 signal picked_up(by: Node, item: ItemData, count: int)
 ## Came to rest (again, after a toss).
 signal landed
-signal highlight_changed(on: bool)
 
 ## Physics layer bit for items (layer 4).
 const ITEMS_LAYER := 1 << 3
@@ -87,11 +86,59 @@ var _tip_progress: float = -1.0
 var _tip_from: Transform3D
 var _tip_axis: Vector3
 var _tip_pivot: Vector3
-## Where the current toss should come down, while in flight. Null otherwise.
-var _landing_spot: Variant = null
+## Where the current toss should come down, while [member _has_landing_spot].
+var _landing_spot: Vector3
+var _has_landing_spot: bool = false
 var _toss_velocity: Vector3
 var _nudges: int = 0
 var _split_queued: bool = false
+
+
+## Tosses [param pickups] (already in the tree) from [param center] so they
+## land in a ring, at least SCATTER_SPACING apart.
+static func scatter(pickups: Array[ItemPickup], center: Vector3) -> void:
+	var offsets := ring_offsets(pickups.size(), SCATTER_SPACING + SCATTER_MARGIN)
+	for i in pickups.size():
+		pickups[i].global_position = center
+		var time := pickups[i]._flight_time(SCATTER_LIFT)
+		pickups[i].toss(offsets[i] / time + Vector3.UP * SCATTER_LIFT)
+
+
+## [param amount] ground offsets on a ring, at least [param spacing] apart
+## and at least that far from the middle.
+static func ring_offsets(amount: int, spacing: float = SCATTER_SPACING) -> Array[Vector3]:
+	var offsets: Array[Vector3] = []
+	var radius := spacing
+	if amount > 1:
+		radius = maxf(spacing, spacing / (2.0 * sin(PI / amount)))
+	for i in amount:
+		offsets.append(Vector3(0, 0, radius).rotated(Vector3.UP, TAU * i / amount))
+	return offsets
+
+
+## The ground offset from [param from] nearest to [param wanted] that is
+## [param spacing] away from every spot in [param taken].
+static func find_clear_spot(from: Vector3, wanted: Vector3, taken: Array[Vector2], spacing: float) -> Vector3:
+	var candidates: Array[Vector3] = [wanted]
+	for ring in range(1, 5 + ceili(sqrt(taken.size()))):
+		for i in 12 * ring:
+			candidates.append(wanted + Vector3(0, 0, ring * spacing * 0.75).rotated(Vector3.UP, TAU * i / (12.0 * ring)))
+	for offset in candidates:
+		var spot := Vector2(from.x + offset.x, from.z + offset.z)
+		var clear := true
+		for other in taken:
+			if spot.distance_to(other) < spacing:
+				clear = false
+				break
+		if clear:
+			return offset
+	return wanted
+
+
+func _enter_tree() -> void:
+	# Also when moved to another place in the tree.
+	if _model != null:
+		_show_in_capture()
 
 
 func _ready() -> void:
@@ -110,20 +157,14 @@ func _ready() -> void:
 	_queue_split()
 
 
-func _enter_tree() -> void:
-	# Also when moved to another place in the tree.
-	if _model != null:
-		_show_in_capture()
+func _physics_process(delta: float) -> void:
+	update_settling(delta)
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_capture):
 		_capture.remove(self)
 	_capture = null
-
-
-func _physics_process(delta: float) -> void:
-	update_settling(delta)
 
 
 ## One step towards rest: freezes the body once it has been still a while.
@@ -151,7 +192,7 @@ func update_settling(delta: float) -> void:
 ## bread on its crust) instead of lying down.
 func is_balanced_on_end() -> bool:
 	var box := get_box_size()
-	var sides := [box.x, box.y, box.z]
+	var sides: Array[float] = [box.x, box.y, box.z]
 	var up := _upright_axis()
 	if absf((global_basis[up] as Vector3).normalized().y) < 0.9:
 		return false
@@ -193,15 +234,6 @@ func toss(velocity: Vector3, spin: Vector3 = Vector3.ZERO) -> void:
 	_queue_split()
 
 
-## The throw itself: wakes the item and steers it to a clear landing spot.
-func _launch(velocity: Vector3, spin: Vector3 = Vector3.ZERO) -> void:
-	wake()
-	# In flight it passes through other items; its landing spot is clear.
-	collision_mask = 1
-	linear_velocity = _steer_clear(velocity)
-	angular_velocity = spin.limit_length(MAX_SPIN)
-
-
 ## Unfreezes a settled item so it falls again.
 func wake() -> void:
 	freeze = false
@@ -212,29 +244,7 @@ func wake() -> void:
 	_still_time = 0.0
 	_moving_time = 0.0
 	_tip_progress = -1.0
-	_landing_spot = null
-
-
-## Tosses [param pickups] (already in the tree) from [param center] so they
-## land in a ring, at least SCATTER_SPACING apart.
-static func scatter(pickups: Array[ItemPickup], center: Vector3) -> void:
-	var offsets := ring_offsets(pickups.size(), SCATTER_SPACING + SCATTER_MARGIN)
-	for i in pickups.size():
-		pickups[i].global_position = center
-		var time := pickups[i]._flight_time(SCATTER_LIFT)
-		pickups[i].toss(offsets[i] / time + Vector3.UP * SCATTER_LIFT)
-
-
-## [param amount] ground offsets on a ring, at least [param spacing] apart
-## and at least that far from the middle.
-static func ring_offsets(amount: int, spacing: float = SCATTER_SPACING) -> Array[Vector3]:
-	var offsets: Array[Vector3] = []
-	var radius := spacing
-	if amount > 1:
-		radius = maxf(spacing, spacing / (2.0 * sin(PI / amount)))
-	for i in amount:
-		offsets.append(Vector3(0, 0, radius).rotated(Vector3.UP, TAU * i / amount))
-	return offsets
+	_has_landing_spot = false
 
 
 ## Puts exactly one item in [param inventory]; nothing is ever equipped.
@@ -265,16 +275,6 @@ func set_highlighted(on: bool) -> void:
 		_outline.build(_display)
 	if _outline != null:
 		_outline.visible = on
-	highlight_changed.emit(on)
-
-
-## The model scene the item shows, or null for the placeholder.
-static func get_model_scene(of: ItemData) -> PackedScene:
-	if of == null:
-		return null
-	if of.model == null and of is WeaponData:
-		return (of as WeaponData).model_scene
-	return of.model
 
 
 ## The quad in the world that shows the item's pixel picture.
@@ -299,29 +299,19 @@ func get_box_size() -> Vector3:
 	return Vector3.ZERO
 
 
-## Box around every mesh under [param root], in root's own space.
-static func mesh_bounds(root: Node3D) -> AABB:
-	var bounds := AABB()
-	var first := true
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if mesh.mesh == null:
-			continue
-		var box := local_transform(mesh, root) * mesh.mesh.get_aabb()
-		bounds = box if first else bounds.merge(box)
-		first = false
-	return bounds
+## Lowest point of the collision box, below the centre (metres).
+func get_drop_to_lowest() -> float:
+	var half := get_box_size() * 0.5
+	return absf(global_basis.x.y) * half.x + absf(global_basis.y.y) * half.y + absf(global_basis.z.y) * half.z
 
 
-## [param node]'s transform relative to its ancestor [param root].
-static func local_transform(node: Node3D, root: Node3D) -> Transform3D:
-	var xform := Transform3D.IDENTITY
-	var current: Node = node
-	while current != null and current != root:
-		if current is Node3D:
-			xform = (current as Node3D).transform * xform
-		current = current.get_parent()
-	return xform
+## The throw itself: wakes the item and steers it to a clear landing spot.
+func _launch(velocity: Vector3, spin: Vector3 = Vector3.ZERO) -> void:
+	wake()
+	# In flight it passes through other items; its landing spot is clear.
+	collision_mask = 1
+	linear_velocity = _steer_clear(velocity)
+	angular_velocity = spin.limit_length(MAX_SPIN)
 
 
 ## The local axis that points most nearly straight up (or down).
@@ -400,12 +390,6 @@ func _come_to_rest() -> void:
 		_settle()
 
 
-## Lowest point of the collision box, below the centre (metres).
-func get_drop_to_lowest() -> float:
-	var half := get_box_size() * 0.5
-	return absf(global_basis.x.y) * half.x + absf(global_basis.y.y) * half.y + absf(global_basis.z.y) * half.z
-
-
 ## Rests it on the ground exactly: a thin box may have dug in a little.
 func _snap_to_ground() -> void:
 	if not is_inside_tree():
@@ -429,7 +413,7 @@ func _settle() -> void:
 	angular_velocity = Vector3.ZERO
 	freeze = true
 	_settled = true
-	_landing_spot = null
+	_has_landing_spot = false
 	collision_mask = ITEMS_MASK
 	_tip_progress = -1.0
 	landed.emit()
@@ -473,52 +457,27 @@ func _steer_clear(velocity: Vector3) -> Vector3:
 		var other := node as ItemPickup
 		if other == null or other == self or other.is_queued_for_deletion():
 			continue
-		var spot: Vector3 = other._landing_spot if other._landing_spot != null else other.global_position
+		var spot := other._landing_spot if other._has_landing_spot else other.global_position
 		# Not tossed yet but at the same place (about to be scattered): no spot.
-		if other._landing_spot == null and not other.freeze and spot.distance_to(global_position) < 0.01:
+		if not other._has_landing_spot and not other.freeze and spot.distance_to(global_position) < 0.01:
 			continue
 		taken.append(Vector2(spot.x, spot.z))
 	var best := find_clear_spot(global_position, wanted, taken, SCATTER_SPACING + SCATTER_MARGIN - 0.01)
 	_landing_spot = global_position + best
+	_has_landing_spot = true
 	var flat := velocity if best == wanted else best / time
 	return Vector3(flat.x, velocity.y, flat.z)
 
 
-## The ground offset from [param from] nearest to [param wanted] that is
-## [param spacing] away from every spot in [param taken].
-static func find_clear_spot(from: Vector3, wanted: Vector3, taken: Array[Vector2], spacing: float) -> Vector3:
-	var candidates: Array[Vector3] = [wanted]
-	for ring in range(1, 5 + ceili(sqrt(taken.size()))):
-		for i in 12 * ring:
-			candidates.append(wanted + Vector3(0, 0, ring * spacing * 0.75).rotated(Vector3.UP, TAU * i / (12.0 * ring)))
-	for offset in candidates:
-		var spot := Vector2(from.x + offset.x, from.z + offset.z)
-		var clear := true
-		for other in taken:
-			if spot.distance_to(other) < spacing:
-				clear = false
-				break
-		if clear:
-			return offset
-	return wanted
-
-
 func _build_look() -> void:
-	_model = Node3D.new()
-	_model.name = "Model"
+	_model = PickupModel.build(item)
 	add_child(_model)
-	var scene := get_model_scene(item)
-	var min_thickness := MIN_THICKNESS
-	if scene != null and scene.can_instantiate():
-		_model.add_child(scene.instantiate())
-		min_thickness = MIN_MODEL_THICKNESS
-	else:
-		_build_placeholder()
-	var bounds := mesh_bounds(_model)
+	var bounds := PickupModel.mesh_bounds(_model)
 	# Centre the look on the body so it tumbles around its middle.
 	_model.position = -bounds.get_center()
 	var shape := BoxShape3D.new()
 	# Not too thin, so flat items (blades) rest steadily.
+	var min_thickness := MIN_MODEL_THICKNESS if PickupModel.has_model(item) else MIN_THICKNESS
 	shape.size = bounds.size.max(Vector3.ONE * min_thickness)
 	_shape = CollisionShape3D.new()
 	_shape.name = "Shape"
@@ -533,32 +492,8 @@ func _show_in_capture() -> void:
 		_display.free()
 		_outline = null
 	_capture = ItemCapture.of(get_viewport())
-	_display = _capture.add(self, _model, mesh_bounds(_model).size.length() * 0.5)
+	_display = _capture.add(self, _model, PickupModel.mesh_bounds(_model).size.length() * 0.5)
 	add_child(_display, false, Node.INTERNAL_MODE_BACK)
 	if highlighted:
 		highlighted = false
 		set_highlighted(true)
-
-
-func _build_placeholder() -> void:
-	var material := StandardMaterial3D.new()
-	var parts: Array
-	if item is WeaponData:
-		material.albedo_color = Color(0.75, 0.77, 0.8)
-		material.metallic = 0.6
-		material.roughness = 0.35
-		parts = [[Vector3(0.06, 0.7, 0.02), Vector3(0, 0.1, 0)], [Vector3(0.3, 0.05, 0.05), Vector3(0, -0.25, 0)], [Vector3(0.05, 0.18, 0.05), Vector3(0, -0.36, 0)]]
-	elif item is ConsumableData:
-		material.albedo_color = Color(0.8, 0.2, 0.25)
-		parts = [[Vector3(0.18, 0.22, 0.18), Vector3(0, -0.2, 0)], [Vector3(0.07, 0.1, 0.07), Vector3(0, -0.04, 0)]]
-	else:
-		material.albedo_color = Color(0.55, 0.42, 0.3)
-		parts = [[Vector3(0.3, 0.25, 0.2), Vector3(0, -0.2, 0)]]
-	for part in parts:
-		var box := BoxMesh.new()
-		box.size = part[0]
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = box
-		mesh.set_surface_override_material(0, material)
-		mesh.position = part[1]
-		_model.add_child(mesh)

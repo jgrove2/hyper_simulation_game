@@ -62,7 +62,7 @@ func get_display_name() -> String:
 	if not display_name.is_empty():
 		return display_name
 	if body != null and body.has_method(&"get_display_name"):
-		var name_text: String = body.get_display_name()
+		var name_text: String = body.call(&"get_display_name")
 		if not name_text.is_empty():
 			return name_text
 	return "Container"
@@ -72,9 +72,9 @@ func get_display_name() -> String:
 func get_world_position() -> Vector3:
 	if anchor != null and anchor.is_inside_tree():
 		return anchor.global_position
-	var hips: Variant = _hips_position()
+	var hips := _get_hips()
 	if hips != null:
-		return hips
+		return (hips.global_transform * hips.get_bone_global_pose(0)).origin
 	return body.global_position if body != null and body.is_inside_tree() else Vector3.ZERO
 
 
@@ -89,15 +89,13 @@ func notify_closed() -> void:
 	closed.emit()
 
 
-## The root bone of a creature's simulated skeleton (the one the ragdoll
-## moves), or null.
-func _hips_position() -> Variant:
-	if body == null or not body.is_inside_tree() or not &"visual" in body:
+## The skeleton whose root bone is the creature's hips (the one the ragdoll
+## moves), or null when [member body] is no creature with one.
+func _get_hips() -> Skeleton3D:
+	var creature := body as Creature
+	if creature == null or not creature.is_inside_tree() or creature.visual == null:
 		return null
-	var visual: Variant = body.get(&"visual")
-	if not visual is PixelModel:
-		return null
-	var skeleton := (visual as PixelModel).get_simulation_skeleton()
+	var skeleton := creature.visual.get_simulation_skeleton()
 	if skeleton == null or skeleton.get_bone_count() == 0 or not skeleton.is_inside_tree():
 		return null
-	return (skeleton.global_transform * skeleton.get_bone_global_pose(0)).origin
+	return skeleton

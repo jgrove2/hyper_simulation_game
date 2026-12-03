@@ -11,6 +11,13 @@ extends CanvasLayer
 ##     is exhausted.
 ## Each bar shows "current / max" over it. The HUD ignores the mouse.
 
+const HEALTH_COLOR := Color(0.78, 0.16, 0.16)
+const CHIP_COLOR := Color(0.95, 0.8, 0.6)
+const INJURY_COLOR := Color(0.22, 0.12, 0.16)
+const STAMINA_COLOR := Color(0.9, 0.78, 0.2)
+const EXHAUSTED_COLOR := Color(0.7, 0.42, 0.18)
+const BACK_COLOR := Color(0.08, 0.08, 0.1, 0.85)
+
 ## Seconds the damage chip waits before it drains.
 @export var chip_delay: float = 0.5
 ## Share of max health the chip drains per second.
@@ -29,13 +36,6 @@ extends CanvasLayer
 		stamina = value
 		if is_node_ready():
 			_connect_stamina()
-
-const HEALTH_COLOR := Color(0.78, 0.16, 0.16)
-const CHIP_COLOR := Color(0.95, 0.8, 0.6)
-const INJURY_COLOR := Color(0.22, 0.12, 0.16)
-const STAMINA_COLOR := Color(0.9, 0.78, 0.2)
-const EXHAUSTED_COLOR := Color(0.7, 0.42, 0.18)
-const BACK_COLOR := Color(0.08, 0.08, 0.1, 0.85)
 
 var health_fill: ColorRect
 var health_chip: ColorRect
@@ -57,15 +57,15 @@ func _ready() -> void:
 	_connect_stamina()
 
 
+func _process(delta: float) -> void:
+	_update_chip(delta)
+	_update_pulse(delta)
+
+
 ## Shows [param creature]'s health and stamina.
 func bind(creature: Creature) -> void:
 	health = creature.health
 	stamina = creature.stamina
-
-
-func _process(delta: float) -> void:
-	_update_chip(delta)
-	_update_pulse(delta)
 
 
 func get_health_ratio() -> float:
@@ -80,7 +80,11 @@ func get_stamina_ratio() -> float:
 	return stamina_fill.anchor_right
 
 
-# --- building -------------------------------------------------------------
+
+
+func is_showing_exhausted() -> bool:
+	return stamina_fill.color.is_equal_approx(EXHAUSTED_COLOR)
+
 
 func _build() -> void:
 	var root := MarginContainer.new()
@@ -88,7 +92,7 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	root.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for side in ["left", "bottom"]:
+	for side: String in ["left", "bottom"]:
 		root.add_theme_constant_override("margin_" + side, 20)
 	add_child(root)
 	var column := VBoxContainer.new()
@@ -131,7 +135,7 @@ func _make_fill(bar: Control, fill_name: String, color: Color) -> ColorRect:
 	fill.anchor_top = 0.0
 	fill.anchor_bottom = 1.0
 	fill.anchor_right = 1.0
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		fill.set_offset(side, 0.0)
 	bar.add_child(fill)
 	return fill
@@ -151,7 +155,7 @@ func _make_label(bar: Control) -> Label:
 	return label
 
 
-# --- health ---------------------------------------------------------------
+
 
 func _connect_health() -> void:
 	if health == null:
@@ -207,7 +211,7 @@ func _apply_chip() -> void:
 	health_chip.anchor_right = chip_ratio
 
 
-# --- stamina --------------------------------------------------------------
+
 
 func _connect_stamina() -> void:
 	if stamina == null:
@@ -235,10 +239,6 @@ func _on_stamina_changed(current: float, maximum: float) -> void:
 		return
 	stamina_fill.anchor_right = clampf(current / maximum, 0.0, 1.0) if maximum > 0.0 else 0.0
 	stamina_label.text = "%d / %d" % [floori(current), roundi(maximum)]
-
-
-func is_showing_exhausted() -> bool:
-	return stamina_fill.color.is_equal_approx(EXHAUSTED_COLOR)
 
 
 func _update_stamina_color() -> void:

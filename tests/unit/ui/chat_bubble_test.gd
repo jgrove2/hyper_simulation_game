@@ -39,7 +39,9 @@ func test_text_and_custom_content() -> void:
 	_bubble.set_text("Hello there")
 	assert_str(_bubble.get_text()).is_equal("Hello there")
 	var row := HBoxContainer.new()
-	row.add_child(ChatBubble.make_key_cap("F"))
+	var key_cap := KeyCap.new()
+	key_cap.set_key("F")
+	row.add_child(key_cap)
 	var label := Label.new()
 	label.text = "pickup"
 	row.add_child(label)

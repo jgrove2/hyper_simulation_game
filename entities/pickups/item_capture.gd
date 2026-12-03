@@ -27,7 +27,8 @@ const CELL_STEP := 16
 ## Angle used when there is no camera (like PixelModel's).
 const FALLBACK_PITCH := deg_to_rad(35.0)
 
-static var _captures: Dictionary = {}
+## Viewport instance id -> its ItemCapture.
+static var _captures: Dictionary[int, Object] = {}
 
 ## Texels per side of a cell, and cells per side of the capture.
 var cell_size: int = CELL_STEP
@@ -38,23 +39,12 @@ var _camera: Camera3D
 var _material: ShaderMaterial
 var _sun: DirectionalLight3D
 ## ItemPickup -> Entry.
-var _entries: Dictionary = {}
+var _entries: Dictionary[Node3D, Entry] = {}
 var _basis: Basis = Basis(Vector3.RIGHT, -FALLBACK_PITCH)
 var _light: Vector3
 var _fallback_light: Vector3
 var _relayout: bool = true
 var _redraws: int = 0
-
-
-class Entry:
-	var pivot: Node3D
-	var display: MeshInstance3D
-	var materials: Array[ShaderMaterial] = []
-	## Texels per side the item needs at any turn.
-	var texels: int
-	var cell: int = -1
-	var seen: Transform3D
-	var dirty: bool = true
 
 
 ## The capture shared by everything in [param viewport].
@@ -103,6 +93,10 @@ func _init() -> void:
 	_material.set_shader_parameter(&"image", _viewport.get_texture())
 	_fallback_light = look.fallback_light_direction
 	look.free()
+
+
+func _process(_delta: float) -> void:
+	update()
 
 
 func _notification(what: int) -> void:
@@ -161,10 +155,6 @@ func get_item_count() -> int:
 ## How often the capture was redrawn (tests).
 func get_redraw_count() -> int:
 	return _redraws
-
-
-func _process(_delta: float) -> void:
-	update()
 
 
 ## Moves every quad and redraws the capture if anything in it changed.
@@ -293,3 +283,14 @@ func _build_quad(entry: Entry) -> void:
 	var mesh := entry.display.mesh as ArrayMesh
 	mesh.clear_surfaces()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+class Entry:
+	var pivot: Node3D
+	var display: MeshInstance3D
+	var materials: Array[ShaderMaterial] = []
+	## Texels per side the item needs at any turn.
+	var texels: int
+	var cell: int = -1
+	var seen: Transform3D
+	var dirty: bool = true
