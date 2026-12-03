@@ -88,6 +88,8 @@ var state: State = State.IDLE
 var target: Node3D
 ## Where it returns to: where the body was at the first tick.
 var home_position: Vector3
+## Rolls for parries and shield guards. Seed it for repeatable fights.
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _has_home: bool = false
 var _move: Vector3 = Vector3.ZERO
@@ -113,7 +115,16 @@ var _guard_decided: bool = false
 var _guard_up: bool = false
 ## The target's attack component it listens to.
 var _watched: MeleeAttackComponent
-var rng := RandomNumberGenerator.new()
+
+
+## Ground direction between two points, unit length (zero when they meet).
+static func flat_direction(from: Vector3, to: Vector3) -> Vector3:
+	return Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+
+
+## Ground distance between two points.
+static func flat_distance(from: Vector3, to: Vector3) -> float:
+	return Vector2(to.x - from.x, to.z - from.z).length()
 
 
 func _ready() -> void:
@@ -134,51 +145,6 @@ func _physics_process(delta: float) -> void:
 ## World-space moves: x = +X (east), y = +Z (south).
 func get_view_yaw() -> float:
 	return 0.0
-
-
-## The state that follows [param current]. [param distance] is to the target
-## (INF without one), [param reach] the weapon's hit radius, [param ready]
-## whether the weapon is drawn, [param busy] whether a swing is under way.
-func next_state(
-	current: State, distance: float, reach: float, ready: bool, busy: bool, at_home: bool
-) -> State:
-	match current:
-		State.IDLE:
-			return State.ALERT if distance <= notice_distance else State.IDLE
-		State.RETURN:
-			if distance <= notice_distance:
-				return State.ALERT
-			return State.IDLE if at_home else State.RETURN
-	if current == State.ATTACK and busy:
-		return State.ATTACK
-	if distance > give_up_distance:
-		return State.RETURN
-	if not ready:
-		return State.ALERT
-	var range_now := reach if current == State.ATTACK else reach * approach_ratio
-	return State.ATTACK if distance <= range_now else State.CHASE
-
-
-## Whether a swing may start now.
-func can_swing(
-	distance: float, reach: float, aimed: bool, is_exhausted: bool, busy: bool, pause_left: float
-) -> bool:
-	return distance <= reach and aimed and not is_exhausted and not busy and pause_left <= 0.0
-
-
-## Seconds the attack button stays down, safely a light attack.
-func get_tap_time() -> float:
-	return minf(tap_time, attack.hold_threshold * 0.5)
-
-
-## Ground direction between two points, unit length (zero when they meet).
-static func flat_direction(from: Vector3, to: Vector3) -> Vector3:
-	return Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
-
-
-## Ground distance between two points.
-static func flat_distance(from: Vector3, to: Vector3) -> float:
-	return Vector2(to.x - from.x, to.z - from.z).length()
 
 
 ## Thinks one step. Called from _physics_process; tests call it directly.
@@ -219,30 +185,7 @@ func tick(delta: float) -> void:
 		State.CHASE:
 			_walk_to(target.global_position)
 		State.ATTACK:
-			var aimed := (
-				target != null
-				and HitboxComponent.is_in_arc(
-					body.global_position,
-					facing.aim_vector,
-					target.global_position,
-					_get_arc() * aim_arc_ratio
-				)
-			)
-			var swing_ready := can_swing(
-				distance,
-				reach,
-				aimed,
-				stamina.is_exhausted(),
-				busy or _attack_held or is_parry_planned(),
-				_pause_left
-			)
-			if swing_ready and (parry == null or not parry.is_busy()):
-				_attack_held = true
-				_tap_left = get_tap_time()
-				_pause_left = attack_pause
-			elif not swing_ready:
-				# Between swings: a shield goes up while the target is in reach.
-				guard_wanted = distance <= reach and not busy and not _attack_held
+			guard_wanted = _update_attack(distance, reach, busy)
 		State.RETURN:
 			_holster_weapon()
 			_walk_to(home_position)
@@ -255,27 +198,39 @@ func tick(delta: float) -> void:
 		_has_safe_move = false
 
 
-func _read_move_input() -> Vector2:
-	var move := _move
-	if _move != Vector3.ZERO and _has_safe_move and agent.avoidance_enabled:
-		move = _safe_move
-	return Vector2(move.x, move.z)
+## The state that follows [param current]. [param distance] is to the target
+## (INF without one), [param reach] the weapon's hit radius, [param ready]
+## whether the weapon is drawn, [param busy] whether a swing is under way.
+func next_state(
+	current: State, distance: float, reach: float, ready: bool, busy: bool, at_home: bool
+) -> State:
+	match current:
+		State.IDLE:
+			return State.ALERT if distance <= notice_distance else State.IDLE
+		State.RETURN:
+			if distance <= notice_distance:
+				return State.ALERT
+			return State.IDLE if at_home else State.RETURN
+	if current == State.ATTACK and busy:
+		return State.ATTACK
+	if distance > give_up_distance:
+		return State.RETURN
+	if not ready:
+		return State.ALERT
+	var range_now := reach if current == State.ATTACK else reach * approach_ratio
+	return State.ATTACK if distance <= range_now else State.CHASE
 
 
-func _read_aim() -> Variant:
-	return _aim
+## Whether a swing may start now.
+func can_swing(
+	distance: float, reach: float, aimed: bool, is_exhausted: bool, busy: bool, pause_left: float
+) -> bool:
+	return distance <= reach and aimed and not is_exhausted and not busy and pause_left <= 0.0
 
 
-func _read_attack_held() -> bool:
-	return _attack_held
-
-
-func _read_toggle_weapon_pressed() -> bool:
-	return _toggle_pressed
-
-
-func _read_block_held() -> bool:
-	return _block_held
+## Seconds the attack button stays down, safely a light attack.
+func get_tap_time() -> float:
+	return minf(tap_time, attack.hold_threshold * 0.5)
 
 
 func is_stunned() -> bool:
@@ -325,6 +280,29 @@ func on_target_strike_in(seconds: float) -> void:
 	)
 	if delay >= 0.0:
 		_parry_press_in = delay
+
+
+func _read_move_input() -> Vector2:
+	var move := _move
+	if _move != Vector3.ZERO and _has_safe_move and agent.avoidance_enabled:
+		move = _safe_move
+	return Vector2(move.x, move.z)
+
+
+func _read_aim() -> Variant:
+	return _aim
+
+
+func _read_attack_held() -> bool:
+	return _attack_held
+
+
+func _read_toggle_weapon_pressed() -> bool:
+	return _toggle_pressed
+
+
+func _read_block_held() -> bool:
+	return _block_held
 
 
 func _set_state(new_state: State) -> void:
@@ -406,6 +384,45 @@ func _watch(new_target: Node3D) -> void:
 		_watched.strike_in.connect(on_target_strike_in)
 
 
+## Taps a light attack when the target is in reach and aimed at and the
+## pause after the last swing is over. Returns whether a shield should go up
+## instead (between swings, with the target in reach).
+func _update_attack(distance: float, reach: float, busy: bool) -> bool:
+	var aimed := (
+		target != null
+		and HitboxComponent.is_in_arc(
+			body.global_position,
+			facing.aim_vector,
+			target.global_position,
+			_get_arc() * aim_arc_ratio
+		)
+	)
+	var swing_ready := can_swing(
+		distance,
+		reach,
+		aimed,
+		stamina.is_exhausted(),
+		busy or _attack_held or is_parry_planned(),
+		_pause_left
+	)
+	if swing_ready and (parry == null or not parry.is_busy()):
+		_attack_held = true
+		_tap_left = get_tap_time()
+		_pause_left = attack_pause
+		return false
+	return not swing_ready and distance <= reach and not busy and not _attack_held
+
+
+## Lets go of the attack button in time; the pause runs between swings.
+func _update_tap(delta: float, busy: bool) -> void:
+	if _attack_held:
+		_tap_left -= delta
+		if _tap_left <= 0.0:
+			_attack_held = false
+	elif not busy:
+		_pause_left = maxf(_pause_left - delta, 0.0)
+
+
 ## Counts down to the planned parry press, then holds block for a tap.
 func _update_parry_press(delta: float) -> void:
 	if _parry_tap_left > 0.0:
@@ -429,21 +446,6 @@ func _update_guard(wanted: bool) -> void:
 	if not _guard_decided:
 		_guard_decided = true
 		_guard_up = rng.randf() < block_chance
-
-
-func _on_parried(_hit: HitData, perfect: bool) -> void:
-	if perfect:
-		_pause_left = punish_pause
-
-
-## Lets go of the attack button in time; the pause runs between swings.
-func _update_tap(delta: float, busy: bool) -> void:
-	if _attack_held:
-		_tap_left -= delta
-		if _tap_left <= 0.0:
-			_attack_held = false
-	elif not busy:
-		_pause_left = maxf(_pause_left - delta, 0.0)
 
 
 func _draw_weapon() -> void:
@@ -492,6 +494,11 @@ func _has_navigation() -> bool:
 		NavigationServer3D.map_get_iteration_id(map) > 0
 		and not NavigationServer3D.map_get_regions(map).is_empty()
 	)
+
+
+func _on_parried(_hit: HitData, perfect: bool) -> void:
+	if perfect:
+		_pause_left = punish_pause
 
 
 func _on_velocity_computed(safe_velocity: Vector3) -> void:

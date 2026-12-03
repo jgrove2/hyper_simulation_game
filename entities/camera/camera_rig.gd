@@ -71,11 +71,6 @@ func get_target_yaw() -> float:
 	return yaw_steps * PI / 2.0
 
 
-## Yaw sprites should use: the snapped target, so frames flip once per turn.
-func get_view_yaw() -> float:
-	return get_target_yaw()
-
-
 func rotate_step(direction: int) -> void:
 	yaw_steps += direction
 	if _yaw_tween != null:
@@ -93,11 +88,6 @@ func rotate_step(direction: int) -> void:
 	rotated.emit(yaw_steps)
 
 
-func _set_yaw(yaw: float) -> void:
-	current_yaw = yaw
-	rotation.y = yaw
-
-
 func zoom_by(amount: float) -> void:
 	target_zoom = clampf(target_zoom + amount, zoom_min, zoom_max)
 
@@ -105,6 +95,11 @@ func zoom_by(amount: float) -> void:
 func snap_to_target() -> void:
 	if target != null:
 		global_position = target.global_position + Vector3.UP * look_height
+
+
+func _set_yaw(yaw: float) -> void:
+	current_yaw = yaw
+	rotation.y = yaw
 
 
 func _follow(delta: float) -> void:

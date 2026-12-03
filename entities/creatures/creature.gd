@@ -15,9 +15,14 @@ extends CharacterBody3D
 @export var data: CreatureData
 ## The brain. Null = stands still (animals until their AI exists).
 @export var controller: EntityController
-## What draws the creature: a PixelModel (a 3D model drawn as live pixel art).
-## Takes set_state / has_state / flash / stop_flash.
-@export var visual: Node3D
+## What draws the creature: a 3D model drawn as live pixel art.
+@export var visual: PixelModel
+
+var _hurt_left: float = 0.0
+## The last hit taken, and whether it is being applied right now (a death
+## during it was caused by it; a later one, by bleeding, was not).
+var _last_hit: HitData
+var _taking_hit: bool = false
 
 @onready var health: HealthComponent = $HealthComponent
 @onready var stamina: StaminaComponent = $StaminaComponent
@@ -32,12 +37,6 @@ extends CharacterBody3D
 @onready var collision: CollisionShape3D = $Collision
 @onready var hurtbox_shape: CollisionShape3D = $HurtboxComponent/Shape
 
-var _hurt_left: float = 0.0
-## The last hit taken, and whether it is being applied right now (a death
-## during it was caused by it; a later one, by bleeding, was not).
-var _last_hit: HitData
-var _taking_hit: bool = false
-
 
 func _ready() -> void:
 	add_to_group(&"grass_trampler")
@@ -48,6 +47,25 @@ func _ready() -> void:
 	hurtbox.hit_received.connect(_on_hit_received)
 	if stun != null:
 		hurtbox.stunned.connect(stun.stun)
+
+
+func _physics_process(delta: float) -> void:
+	if health.is_dead():
+		return
+	# A stunned body ignores its controller: it slows to a stop and can't turn.
+	var stunned := is_stunned()
+	var has_brain := controller != null and not stunned
+	var input := controller.get_move_input() if has_brain else Vector2.ZERO
+	var view_yaw := controller.get_view_yaw() if controller != null else 0.0
+	var aim: Variant = controller.get_aim() if has_brain else null
+	var world_dir := movement.move(input, view_yaw, delta)
+	# Aim (mouse, stick, AI target) wins; otherwise face where we walk.
+	# Ignored while an attack has facing locked.
+	if not stunned:
+		facing.face_towards(aim if aim != null else world_dir)
+	_update_actions(delta)
+	_hurt_left = maxf(_hurt_left - delta, 0.0)
+	_update_sprite_state()
 
 
 ## Pushes [member data] into the components. Call again after swapping data.
@@ -63,8 +81,8 @@ func apply_data() -> void:
 	stamina.reset()
 	if ragdoll != null:
 		ragdoll.profile = data.ragdoll_profile
-	if visual is PixelModel:
-		(visual as PixelModel).pixel_size = data.sprite_pixel_size
+	if visual != null:
+		visual.pixel_size = data.sprite_pixel_size
 
 
 ## Brings a dead creature back on its feet at full health. For debugging and
@@ -96,25 +114,6 @@ func is_hurt() -> bool:
 
 func is_stunned() -> bool:
 	return stun != null and stun.is_stunned()
-
-
-func _physics_process(delta: float) -> void:
-	if health.is_dead():
-		return
-	# A stunned body ignores its controller: it slows to a stop and can't turn.
-	var stunned := is_stunned()
-	var has_brain := controller != null and not stunned
-	var input := controller.get_move_input() if has_brain else Vector2.ZERO
-	var view_yaw := controller.get_view_yaw() if controller != null else 0.0
-	var aim: Variant = controller.get_aim() if has_brain else null
-	var world_dir := movement.move(input, view_yaw, delta)
-	# Aim (mouse, stick, AI target) wins; otherwise face where we walk.
-	# Ignored while an attack has facing locked.
-	if not stunned:
-		facing.face_towards(aim if aim != null else world_dir)
-	_update_actions(delta)
-	_hurt_left = maxf(_hurt_left - delta, 0.0)
-	_update_sprite_state()
 
 
 ## Hook for subclasses that act each step (VoidCreature: attacks).
