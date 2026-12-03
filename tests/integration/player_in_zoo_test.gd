@@ -2,8 +2,18 @@ extends GdUnitTestSuite
 ## The real zoo with the real player: spawning, camera-relative movement and
 ## the death screen hookup.
 
-const ZOO := "res://worlds/zoo/zoo.tscn"
+const ZOO := "res://game/game.tscn"
 
+
+
+## The Void Brute the zoo's spawner made.
+func _npc(game: Game) -> Character:
+	return (game.world.get_node("%VoidBruteSpawner") as Spawner).get_creature() as Character
+
+
+## The wolf the zoo's spawner made.
+func _wolf(game: Game) -> Creature:
+	return (game.world.get_node("%WolfSpawner") as Spawner).get_creature()
 
 func before_test() -> void:
 	SceneRouter.navigation_enabled = false
@@ -15,9 +25,9 @@ func after_test() -> void:
 
 
 ## The zoo with its hostile NPC switched off, so it leaves the player alone.
-func _calm(runner: GdUnitSceneRunner) -> Zoo:
-	var zoo := runner.scene() as Zoo
-	zoo.npc.controller = null
+func _calm(runner: GdUnitSceneRunner) -> Game:
+	var zoo := runner.scene() as Game
+	_npc(zoo).controller = null
 	return zoo
 
 
@@ -26,7 +36,7 @@ func test_player_spawns_at_spawn_point() -> void:
 	var zoo := _calm(runner)
 	assert_object(zoo.player).is_not_null()
 	assert_vector(zoo.player.global_position).is_equal_approx(
-		zoo.player_spawn.global_position, Vector3.ONE * 0.01
+		zoo.world.player_spawn.global_position, Vector3.ONE * 0.01
 	)
 	assert_object(zoo.camera_rig.target).is_same(zoo.player)
 
@@ -69,7 +79,7 @@ func test_player_is_the_void_creature_and_turns_to_the_ring() -> void:
 	var zoo := _calm(runner)
 	assert_object(zoo.player).is_instanceof(VoidCreature)
 	assert_object(zoo.player.model.get_model()).is_not_null()
-	assert_object(zoo.npc).is_instanceof(VoidCreature)
+	assert_object(_npc(zoo)).is_instanceof(VoidCreature)
 	assert_vector(Vector2(zoo.player.model.get_capture_viewport().size)).is_equal(Vector2(128, 128))
 	# A diagonal aim: the 4-way facing snaps, the model turns all the way.
 	var aim := Vector3(1, 0, -1).normalized()
@@ -88,7 +98,7 @@ func test_player_starts_with_fists_and_picks_up_sword() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
 	assert_object(zoo.player.weapon.weapon).is_null()
-	var sword := zoo.get_node("%SwordPickup") as ItemPickup
+	var sword := zoo.world.get_node("%SwordPickup") as ItemPickup
 	zoo.player.global_position = sword.global_position + Vector3(0, 0, 0.8)
 	# PickupComponent works per physics tick, and rendered frames may not
 	# contain one. physics_frame fires before a tick, so await it twice.
@@ -152,7 +162,7 @@ func test_inventory_screen_shows_picked_up_potions() -> void:
 func test_player_sword_kills_the_npc_which_stays_dead() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
-	var npc := zoo.npc
+	var npc := _npc(zoo)
 	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
 	zoo.player.weapon_visual.draw(false)
 	zoo.player.global_position = npc.global_position + Vector3(0, 0, 1)
@@ -176,7 +186,7 @@ func test_player_sword_kills_the_npc_which_stays_dead() -> void:
 func test_sword_kills_the_wolf() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
-	var wolf := zoo.wolf
+	var wolf := _wolf(zoo)
 	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
 	zoo.player.weapon_visual.draw(false)
 	zoo.player.global_position = wolf.global_position + Vector3(1, 0, 0)
@@ -202,7 +212,7 @@ func test_sword_kills_the_wolf() -> void:
 func test_wolf_sits_still_as_pixel_model() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
-	var wolf := zoo.wolf
+	var wolf := _wolf(zoo)
 	var start := wolf.global_position
 	await runner.simulate_frames(30)
 	assert_object(wolf.controller).is_null()

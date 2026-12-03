@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## PickupPrompt: the small tag and outline on the focused item.
 
 const PICKUP := preload("res://entities/pickups/item_pickup.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const BREAD := preload("res://items/consumables/bread.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")

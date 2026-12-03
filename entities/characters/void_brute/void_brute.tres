@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://entities/characters/character_data.gd" id="1_profile"]
+[ext_resource type="Resource" path="res://entities/characters/void_brute/void_brute_body.tres" id="2_body"]
+[ext_resource type="Script" path="res://entities/void_creature/void_appearance.gd" id="3_appearance"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/full_beard.tres" id="4_beard"]
+[ext_resource type="Script" path="res://items/loadout/loadout.gd" id="5_loadout"]
+[ext_resource type="Script" path="res://items/item_data.gd" id="6_item"]
+[ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="7_sword"]
+[ext_resource type="Resource" path="res://items/equipment/leather_vest.tres" id="8_vest"]
+[ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="9_cap"]
+[ext_resource type="Script" path="res://items/loadout/loadout_entry.gd" id="10_entry"]
+[ext_resource type="Resource" path="res://items/consumables/health_potion.tres" id="11_potion"]
+[ext_resource type="Resource" path="res://items/consumables/bread.tres" id="12_bread"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("3_appearance")
+skin_shade = 6
+eye_color = Color(1, 0.1, 0.08, 1)
+face_shape = ExtResource("4_beard")
+
+[sub_resource type="Resource" id="Entry_potion"]
+script = ExtResource("10_entry")
+item = ExtResource("11_potion")
+count = 2
+
+[sub_resource type="Resource" id="Entry_bread"]
+script = ExtResource("10_entry")
+item = ExtResource("12_bread")
+count = 1
+
+[sub_resource type="Resource" id="Resource_gear"]
+script = ExtResource("5_loadout")
+equipped = Array[ExtResource("6_item")]([ExtResource("7_sword"), ExtResource("8_vest"), ExtResource("9_cap")])
+bag = Array[ExtResource("10_entry")]([SubResource("Entry_potion"), SubResource("Entry_bread")])
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Void Brute"
+unique = true
+body = ExtResource("2_body")
+appearance = SubResource("Resource_look")
+loadout = SubResource("Resource_gear")
+parry_chance = 0.35
+reaction_time = 0.15
+parry_jitter = 0.05

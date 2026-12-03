@@ -90,8 +90,9 @@ effect, hurtbox, movement, facing and visual bindings, plus a brain slot
 (`EntityController`). A `VoidCreature` is a Creature that also carries a
 weapon, a hitbox and a melee attack, drawn by a `PixelModel` (a rigged 3D
 model rendered as live pixel art). The player is not special: it is a
-VoidCreature with a PlayerController, and every humanoid NPC is an `Npc`: a
-VoidCreature with an NpcController, a bag and gear, made from an NpcProfile. Animals (the wolf) are plain Creatures
+VoidCreature. Every humanoid, player or NPC, is the one shared `Character`
+scene: a VoidCreature with a bag, gear and a brain, made into someone by a
+`CharacterData` Resource (body, look, gear, brain). Animals (the wolf) are plain Creatures
 drawn by a PixelModel, with their own CreatureData and, later, an AI
 controller.
 
@@ -138,20 +139,22 @@ flowchart TB
     Ctrl{{"EntityController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
     PC["PlayerController<br/>WASD / left stick, mouse / right stick aim,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
     AI["NpcController<br/>notice, draw, chase, light attacks, return"] -- is a --> Ctrl
-    Player["Player (player.tscn) =<br/>VoidCreature + PlayerController + player_data.tres"] --> Void
+    Player["Player = Character<br/>from player.tres (brain PLAYER)"] --> CharNode
     Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
     PC -- get_target_yaw --> Rig
-    Zoo["Zoo (zoo.gd)"] -- "spawns at %PlayerSpawn" --> Player
-    Zoo -- "spawns, wires to PlayerController" --> Rig
-    Zoo -- "health → DeathScreen" --> Death["DeathScreen"]
-    Zoo -- "ragdoll → DeathScreen (waits)" --> Death
-    Zoo --> NpcNode["Npc (npc.tscn) = VoidCreature + NpcController<br/>+ bag + equipment, from an NpcProfile"]
-    Profile["NpcProfile (.tres)<br/>body, appearance, Loadout"] --> NpcNode
-    NpcNode -- is a --> Void
+    Game["Game (game.gd)"] -- "spawns at the world's %PlayerSpawn" --> Player
+    Game -- "spawns, wires to PlayerController" --> Rig
+    Game -- "health → DeathScreen" --> Death["DeathScreen"]
+    Game -- "ragdoll → DeathScreen (waits)" --> Death
+    Game -- "load_world" --> Zoo["Zoo (World)"]
+    Zoo --> Spawner["Spawner (Marker3D)"]
+    Spawner --> CharNode["Character (character.tscn) = VoidCreature<br/>+ bag + equipment + brain nodes"]
+    Profile["CharacterData (.tres)<br/>scene, body, appearance, Loadout, brain"] --> Spawner
+    CharNode -- is a --> Void
     Nav["NavigationRegion3D<br/>(zoo_navigation_mesh.tres)"] -- paths --> AI
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
-    Zoo -- "places" --> WolfNode["Wolf<br/>(Creature, no controller)"]
+    Spawner -- "wolf.tres → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
     GLB["void_creature.glb<br/>(tools/rig_void_creature.py)"] --> Model
 ```
 
@@ -507,32 +510,52 @@ stateDiagram-v2
   path it walks straight. The agent's avoidance steers around other agents
   (NPCs); the player and the wolf are not agents. Off when dead.
 
-### Npc, NpcProfile and Loadout
+### Character, CharacterData and Loadout
 
-`entities/npc/` and `items/loadout/`
+`entities/characters/` and `items/loadout/`
 
-- `Npc` (`npc.gd`, `npc.tscn`, group `npc`): inherits `void_creature.tscn`
-  and adds NavigationAgent3D, NpcController, InventoryComponent and
-  EquipmentComponent (wired like the player's; no pickups), plus a
-  LootableComponent (opens once dead) and a DropOnDeathComponent (see Looting
-  and containers). `profile` is applied in `_ready`. `get_display_name()`.
-- `NpcProfile` (`Resource`): `display_name`, `unique` (a named one-off; only
-  a label for now), `body` (VoidData), `appearance`, `loadout`, and defence
-  habits pushed into the NpcController at spawn (`apply_combat`):
-  `parry_chance`, `reaction_time`, `parry_jitter`, `block_chance`.
+- `Character` (`character.gd`, `character.tscn`): the one humanoid scene for
+  the player and every NPC. Inherits `void_creature.tscn` and adds
+  InventoryComponent and EquipmentComponent, plus the nodes of every brain:
+  PlayerController with PickupComponent, LootComponent and their prompts
+  (PickupPrompt, LootLabels, PickupFeed, LootPrompt, StunVignette);
+  NpcController with NavigationAgent3D; LootableComponent and
+  DropOnDeathComponent for a lootable corpse. The exported `player_nodes`,
+  `ai_nodes` and `loot_nodes` list them. In `_ready` it keeps the ones its
+  data's brain needs, frees the rest, sets `controller` and joins `player`
+  or `npc`. Without data it is a hostile NPC. `character_data` is applied in
+  `_ready` (body and look first, gear and defence habits after).
+  `get_display_name()`, `get_brain()`.
+- `CharacterData` (`Resource`): `display_name`, `unique` (a named one-off;
+  only a label for now), `scene` (null = `character.tscn`; the wolf brings
+  `wolf.tscn`), `body` (CreatureData: mesh and stats), `appearance` (null
+  keeps the character's own look, else the body's), `loadout`, `brain`
+  (NONE, PLAYER, AI), `drops_loot`, and defence habits pushed into the
+  NpcController at spawn (`apply_combat`): `parry_chance`, `reaction_time`,
+  `parry_jitter`, `block_chance`. `instantiate()` builds the scene with the
+  data set, not yet in the tree.
 - `Loadout` (`Resource`): `equipped` items, `bag` (`LoadoutEntry`: item and
   count), `start_drawn`. `apply(inventory, equipment)` puts each item in the
   bag and equips it, then fills the bag. Weapons start holstered.
-- `NpcSpawner.spawn(profile, transform, parent)` makes one from code.
-- `unique/void_brute.tres`: the zoo's NPC. 150 health, NIGHT skin, red eyes,
-  full beard, sword, leather vest and cap; 2 health potions and a bread in the
-  bag (loot).
+- Data: `player/player.tres` (brain PLAYER, no loot, body
+  `player_body.tres` with the facing ring), `void_brute/void_brute.tres`
+  (the zoo's NPC: body `void_brute_body.tres`, NIGHT skin, red eyes, full
+  beard, sword, leather vest and cap; 2 health potions and a bread in the
+  bag as loot) and `wolf/wolf.tres` (scene `wolf.tscn`, no brain).
+- Adding a new brain: a value in `CharacterData.Brain`, its nodes in
+  `character.tscn` and their list on Character.
 
-### Player
+### Spawner
 
-`entities/player/player.tscn`: an inherited scene of `void_creature.tscn` that adds
-the PlayerController child, `player_data.tres` and the `player` group.
-Nothing else is player-specific.
+`worlds/shared/spawner/spawner.gd` · `Marker3D`
+
+- Levels place characters through spawners, never directly. `spawn()`
+  builds one from `character_data`, turns its FacingComponent to `facing`
+  and adds it as a child (so it stands on the marker). With
+  `spawn_on_ready` (on) it spawns once when the level loads.
+  `spawned(creature)`, `spawned_creatures`, `get_creature()` (the last one).
+- Meant to be extended: wave or random spawners and the NPC creator call
+  `spawn()` or subclass it.
 
 ### World conventions
 
@@ -590,14 +613,25 @@ Nothing else is player-specific.
   back from `rotation.y`: the transform wraps that into -180..180, so easing
   from 270 to 360 used to sweep the long way round through 0.
 
-### Zoo spawn
+### Game and World
 
-- `world/zoo/zoo.gd` (`Zoo`) instantiates the player and camera rig at
-  `%PlayerSpawn`, gives the rig to the PlayerController and points the
-  DeathScreen at the player's health.
-- The player starts with fists. A sword `ItemPickup` lies 2 m north of the
-  spawn and `%Npc` (the hostile Void Brute) stands 11.5 m north at (0, 0, -11.5),
-  outside its notice range until the player walks up. Killed, it stays dead.
+- `game/game.tscn` (`Game`, `Node3D`) is the scene every map runs in. It
+  holds the player, the camera rig, the HUD (PlayerHud and the controls
+  help label) and the menus (PauseMenu, DeathScreen, InventoryScreen,
+  ContainerScreen). `_ready` loads `SceneRouter.current_map`'s world, or
+  `default_world` (the zoo) when the scene runs on its own.
+- `load_world(scene)` frees the current world, adds the new one as `World`,
+  spawns the player from `player_data` the first time (later it keeps the
+  same one), puts it at the world's `%PlayerSpawn`, makes or snaps the
+  camera rig, points the InventoryScreen's drops at the world and adds the
+  world's `hint` to the help text. `world_loaded(world)`.
+- `worlds/world.gd` (`World`, `Node3D`) is the root of every world: terrain,
+  props, pickups and Spawners only. `player_spawn` (`%PlayerSpawn`),
+  `hint`, `get_spawners()`.
+- In the zoo the player starts with fists. A sword `ItemPickup` lies 2 m
+  north of the spawn and `%VoidBruteSpawner` puts the hostile Void Brute
+  11.5 m north at (0, 0, -11.5), outside its notice range until the player
+  walks up. Killed, it stays dead.
 
 ## Scene flow and UI
 
@@ -612,7 +646,7 @@ flowchart LR
     Router -- "goto_map(game_zoo.tres)" --> Zoo
     Router -- "goto_main_menu" --> Main
     Router -- quit_game --> Quit(["Quit"])
-    subgraph Zoo["Zoo scene (world/zoo/zoo.tscn)"]
+    subgraph Zoo["Game scene (game/game.tscn) + the map's World"]
         Pause["PauseMenu (CanvasLayer)<br/>Esc / Start"]
         Death["DeathScreen (CanvasLayer)"]
         Death -- "disables while shown" --> Pause
@@ -747,7 +781,9 @@ res://
   components/          reusable entity components (one folder each)
     damage/  health/  hurtbox/  stamina/  status_effects/  weapon/
   components/          ... plus attack/, control/, equipment/, facing/, hitbox/, inventory/, loot/, movement/, pickup/, visuals/
-  entities/            creature/, void_creature/, player/, npc/, camera/, creatures/wolf/
+  game/                game.tscn, game.gd (Game: player, camera, HUD, loads a World)
+  entities/            characters/ (Character, CharacterData, player/, void_brute/, wolf/),
+                       creatures/ (Creature, wolf body), void_creature/, camera/, pickups/
   assets/creatures/    wolf/ (wolf.glb)
   assets/characters/   void_creature/ (rigged .glb, source .blend)
   items/               item_data.gd, abilities/, weapons/, equipment/, consumables/, loadout/
@@ -758,10 +794,10 @@ res://
   ui/chat_bubble/      chat_bubble.gd (ChatBubble, reusable)
   ui/pickup/           pickup_prompt.gd (tag on the focused item), pickup_feed.gd
   ui/loot_labels/      loot_labels.gd, loot_tag.gd, key_cap.gd (names of the loot)
-  world/maps/          map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
-  world/zoo/           zoo.tscn (placeholder), zoo_navigation_mesh.tres
-  world/grass/         grass_field.gd, grass.gdshader
-  world/pickups/       item_pickup.tscn, item_capture.gd (pixel look), item_outline.gd
+  worlds/              world.gd (World, the root of every world)
+  worlds/maps/         map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
+  worlds/zoo/          zoo.tscn (a World), zoo_navigation_mesh.tres
+  worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd)
   assets/
   tests/unit/  tests/integration/  tests/e2e/
   tools/               run_tests.sh, Resource generators, configure_project.gd
@@ -867,7 +903,7 @@ past-tense signals.
 ### Inventory and equipment
 
 `components/inventory/`, `components/equipment/`, `components/pickup/` ·
-`Node`s on `player.tscn` and `npc.tscn` (no pickups on NPCs)
+`Node`s on `character.tscn` (pickups only with the player brain)
 
 - `ItemStack` (`RefCounted`): item and count. Runtime state, never in the
   Resource. Same item = same Resource or same non-empty `id`.
@@ -926,11 +962,11 @@ past-tense signals.
   Everything goes into the bag; weapons are never equipped by picking them
   up. Dead creatures can't pick up.
 - `PickupPrompt` (`ui/pickup/pickup_prompt.gd`, `CanvasLayer` on
-  `player.tscn`): the outline on the focused item (what F takes) whenever one
+  `character.tscn`, player brain): the outline on the focused item (what F takes) whenever one
   is in reach; in reveal mode also a compact `LootTag` over it,
   "[F] Health Potion 1/3". Consumes Esc while
   revealing (cancel); no other input.
-- `LootLabels` (`ui/loot_labels/`, `CanvasLayer` on `player.tscn`): in reveal
+- `LootLabels` (`ui/loot_labels/`, `CanvasLayer` on `character.tscn` (player brain)): in reveal
   mode only, one pooled `LootTag` (icon from `ItemIcons`, short name, category
   tint) per item within `nearby_distance` (6 m) and on screen. Placed with
   `unproject_position`; `resolve_overlaps()` moves colliding tags up and a
@@ -1000,7 +1036,7 @@ flowchart LR
   freed when it settles). With `stow_worn_items` (on) the rest of the worn
   items go into the bag. Fists drop nothing. Deferred to the end of the
   frame (deaths come mid-physics); `drop_now()` does it at once. `dropped`.
-- `LootComponent` (`Node`, on `player.tscn`): each physics step (before the
+- `LootComponent` (`Node`, on `character.tscn` (player brain)): each physics step (before the
   PickupComponent) picks `target`, the lootable within `reach` (1.8 m) with
   the best score (ground distance + `facing_weight` per radian off the
   facing, like pickups). It shares interact (F) with item pickups: it wins
@@ -1023,7 +1059,7 @@ flowchart LR
   InventoryScreen (pause menu blocked; not over another menu or for a dead
   owner); Esc, I or F close it (read in `_input`, before the inventory
   screen and pause menu see them). No dropping into the world from here.
-- `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `player.tscn`):
+- `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `character.tscn` (player brain)):
   "[F] Loot Void Brute" (" (empty)" when empty) over the LootComponent's
   target.
 
@@ -1251,7 +1287,8 @@ button so keyboard and gamepad work without a mouse.
 `autoload/scene_router.gd`
 
 - `goto_main_menu()`, `goto_map_select()`, `goto_map(map)`,
-  `reload_current_map()`, `quit_game()`. Each scene change unpauses the tree
+  `reload_current_map()`, `quit_game()`. `goto_map` remembers the map and
+  loads the Game scene (`GAME_PATH`), which loads the map's world. Each scene change unpauses the tree
   and emits `scene_change_requested(path)`.
 - Remembers `current_map` so Retry reloads the right map (dying in the zoo
   resets the map). Going to the main menu forgets it.
@@ -1262,7 +1299,8 @@ button so keyboard and gamepad work without a mouse.
 
 `world/maps/`
 
-- `MapData` (`Resource`): id, display name, description, `scene_path`,
+- `MapData` (`Resource`): id, display name, description, `scene_path` (the
+  World scene),
   optional preview texture.
 - `MapCatalog` (`Resource`): ordered `maps` list. `map_catalog.tres` holds
   `game_zoo.tres` only. Add a map by adding a Resource, no code.
@@ -1304,17 +1342,18 @@ button so keyboard and gamepad work without a mouse.
   `pause_menu`. Retry → `SceneRouter.reload_current_map()`; Main Menu →
   main menu.
 
-### Zoo scene (placeholder)
+### Zoo world (placeholder)
 
-`world/zoo/zoo.tscn`
+`worlds/zoo/zoo.tscn` · a `World`
 
 - 40×40 ground with collision, sun, sky, four crates for reference,
-  `%PlayerSpawn`, a controls hint label, and instances of PauseMenu and
-  DeathScreen (wired together). `zoo.gd` spawns the player and camera rig.
+  `%PlayerSpawn` and a `hint` for the help text. No player, camera or
+  menus: the Game brings those.
 - Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
   onto the ground when the zoo loads. The potions and bread lie 1 m apart,
   and split into single items.
-- A sword pickup, `%Npc` (see Zoo spawn) and `%Wolf` at (-4, 0, -6).
+- A sword pickup and `Spawners`: `%VoidBruteSpawner` (see Game and World)
+  and `%WolfSpawner` at (-4, 0, -6), the wolf side-on (`facing` EAST).
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
   from the static colliders in the `navigation_source` group (Ground and
   Props, so the crates are obstacles; agent radius 0.5 m). Bake it again

@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## LootComponent: reach, facing, sharing interact with item pickups, and
 ## asking for the loot menu.
 
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const PICKUP := preload("res://entities/pickups/item_pickup.tscn")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const BREAD := preload("res://items/consumables/bread.tres")
@@ -139,7 +139,7 @@ func test_empty_follows_the_bag_and_open_state_is_reported() -> void:
 func test_creature_container_is_found_at_its_hips() -> void:
 	# A dead NPC's ragdoll lands away from its origin; reach is measured from
 	# the model's root bone.
-	var npc := (load("res://entities/npc/npc.tscn") as PackedScene).instantiate() as Npc
+	var npc := (load("res://entities/characters/character.tscn") as PackedScene).instantiate() as Character
 	add_child(auto_free(npc))
 	npc.global_position = Vector3(30, 0, 0)
 	var lootable := npc.get_node("LootableComponent") as LootableComponent

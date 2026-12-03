@@ -3,11 +3,21 @@ extends GdUnitTestSuite
 ## becomes lootable, F opens the loot menu (paused), items move between the
 ## bags, and closing it resumes the game.
 
-const ZOO := "res://worlds/zoo/zoo.tscn"
+const ZOO := "res://game/game.tscn"
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 
+
+
+## The Void Brute the zoo's spawner made.
+func _npc(game: Game) -> Character:
+	return (game.world.get_node("%VoidBruteSpawner") as Spawner).get_creature() as Character
+
+
+## The wolf the zoo's spawner made.
+func _wolf(game: Game) -> Creature:
+	return (game.world.get_node("%WolfSpawner") as Spawner).get_creature()
 
 func before_test() -> void:
 	SceneRouter.navigation_enabled = false
@@ -25,8 +35,8 @@ func _physics_frames(count: int) -> void:
 
 func test_kill_drop_loot_and_transfer() -> void:
 	var runner := scene_runner(ZOO)
-	var zoo := runner.scene() as Zoo
-	var npc := zoo.npc
+	var zoo := runner.scene() as Game
+	var npc := _npc(zoo)
 	npc.controller = null
 	npc.weapon_visual.draw(false)
 	var lootable := npc.get_node("LootableComponent") as LootableComponent

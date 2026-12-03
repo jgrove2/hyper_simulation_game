@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 
 const SCREEN := preload("res://ui/inventory/inventory_screen.tscn")
 const PAUSE_MENU := preload("res://ui/menus/pause_menu/pause_menu.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const BREAD := preload("res://items/consumables/bread.tres")

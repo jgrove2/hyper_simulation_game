@@ -2,7 +2,8 @@ extends Node
 ## Global scene navigation (autoload "SceneRouter").
 ##
 ## Every scene change goes through here so menus stay dumb: they emit signals
-## and the router decides what to load. Remembers the current map so the
+## and the router decides what to load. A map runs inside the Game scene,
+## which loads [member current_map]'s world. Remembers the current map so the
 ## death screen can reload it. Tests set [member navigation_enabled] to false
 ## and read [member last_requested_path] instead of changing scenes.
 
@@ -10,6 +11,7 @@ signal scene_change_requested(path: String)
 
 const MAIN_MENU_PATH := "res://ui/menus/main_menu/main_menu.tscn"
 const MAP_SELECT_PATH := "res://ui/menus/map_select/map_select.tscn"
+const GAME_PATH := "res://game/game.tscn"
 
 ## When false, requests are recorded but no scene is loaded and quit does
 ## nothing. For tests.
@@ -32,7 +34,7 @@ func goto_map(map: MapData) -> void:
 		push_error("SceneRouter.goto_map: map has no scene_path")
 		return
 	current_map = map
-	_change_scene(map.scene_path)
+	_change_scene(GAME_PATH)
 
 
 ## Reloads the current map from scratch (zoo reset after death).

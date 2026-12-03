@@ -9,3 +9,9 @@ export_credentials.cfg
 # gdUnit4 run output
 reports/
 gdunit4_testadapter/
+
+# Raw asset downloads (Mixamo FBX, UAL2 pack). The game uses the copies in
+# assets/characters/void_creature/animations/; only the rigged .blend is kept.
+assets/characters/void_creature/source/*
+!assets/characters/void_creature/source/.gdignore
+!assets/characters/void_creature/source/void_creature_rigged.blend

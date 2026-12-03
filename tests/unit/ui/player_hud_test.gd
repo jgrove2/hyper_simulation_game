@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 
 const HUD := preload("res://ui/hud/player_hud.tscn")
-const PLAYER := preload("res://entities/player/player.tscn")
+const PLAYER := preload("res://entities/characters/player/player.tres")
 
 var _hud: PlayerHud
 var _health: HealthComponent

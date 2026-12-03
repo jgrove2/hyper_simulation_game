@@ -62,7 +62,8 @@ func test_retry_reloads_current_map() -> void:
 	var routed := DEATH_SCREEN.instantiate() as DeathScreen
 	add_child(routed)
 	routed.retry_button.pressed.emit()
-	assert_str(SceneRouter.last_requested_path).is_equal(zoo.scene_path)
+	assert_str(SceneRouter.last_requested_path).is_equal(SceneRouter.GAME_PATH)
+	assert_object(SceneRouter.current_map).is_same(zoo)
 	routed.free()
 	SceneRouter.current_map = null
 	SceneRouter.navigation_enabled = true

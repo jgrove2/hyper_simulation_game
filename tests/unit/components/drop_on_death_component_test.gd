@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## ground as an ItemPickup, worn items go into the bag, and the corpse's
 ## LootableComponent opens.
 
-const NPC := preload("res://entities/npc/npc.tscn")
-const BRUTE := preload("res://entities/npc/unique/void_brute.tres")
+const NPC := preload("res://entities/characters/character.tscn")
+const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")
@@ -13,7 +13,7 @@ const BREAD := preload("res://items/consumables/bread.tres")
 const SHIELD := preload("res://items/shields/wooden_shield.tres")
 
 var _world: Node3D
-var _npc: Npc
+var _npc: Character
 
 
 func before_test() -> void:
@@ -24,8 +24,8 @@ func before_test() -> void:
 	shape.shape = WorldBoundaryShape3D.new()
 	ground.add_child(shape)
 	_world.add_child(ground)
-	_npc = NPC.instantiate() as Npc
-	_npc.profile = BRUTE
+	_npc = NPC.instantiate() as Character
+	_npc.character_data = BRUTE
 	_world.add_child(_npc)
 	_npc.controller = null
 
