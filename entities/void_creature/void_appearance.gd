@@ -10,7 +10,8 @@ extends Resource
 ## Skin shades, lightest to darkest. Voids are purple through black only.
 enum SkinShade { LILAC, AMETHYST, VIOLET, PLUM, INDIGO, AUBERGINE, NIGHT, VOID_BLACK }
 
-## VIOLET is the model's own skin colour.
+## VIOLET is the old void_creature.glb skin; void_male/void_female import a
+## darker violet (16062a) of their own, shown when no appearance is set.
 const SKIN_COLORS := {
 	SkinShade.LILAC: Color("6b4c9a"),
 	SkinShade.AMETHYST: Color("553089"),

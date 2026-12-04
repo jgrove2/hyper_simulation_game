@@ -10,7 +10,7 @@
 [ext_resource type="Script" path="res://components/movement/movement_component.gd" id="8_movement"]
 [ext_resource type="Script" path="res://components/facing/facing_component.gd" id="9_facing"]
 [ext_resource type="Script" path="res://components/visuals/pixel_model.gd" id="11_model"]
-[ext_resource type="PackedScene" path="res://assets/characters/void_creature/void_creature.glb" id="12_glb"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/void_male.glb" id="12_glb"]
 [ext_resource type="Script" path="res://components/visuals/facing_indicator.gd" id="15_indicator"]
 [ext_resource type="Script" path="res://components/hitbox/hitbox_component.gd" id="17_hitbox"]
 [ext_resource type="Script" path="res://components/attack/melee_attack_component.gd" id="18_attack"]
@@ -75,6 +75,7 @@ script = ExtResource("9_facing")
 script = ExtResource("11_model")
 facing = NodePath("../FacingComponent")
 model_scene = ExtResource("12_glb")
+void_surface = &"void_skin"
 
 [node name="FacingIndicator" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
 script = ExtResource("15_indicator")

@@ -44,9 +44,12 @@ func test_without_appearance_the_model_keeps_its_own_look() -> void:
 	var creature := _spawn()
 	var model := creature.visual
 	assert_object(creature.get_appearance()).is_null()
-	# Compared as hex: the imported colour went through a linear/sRGB round trip.
+	# The glb's own void_skin colour. Compared as hex: the imported colour
+	# went through a linear/sRGB round trip.
+	var body := model.get_model().find_child("Body", true, false) as MeshInstance3D
+	var imported := (body.mesh.surface_get_material(0) as BaseMaterial3D).albedo_color
 	assert_str(model.get_surface_color(&"void_skin").to_html(false)).is_equal(
-		VoidAppearance.skin_color_of(VoidAppearance.SkinShade.VIOLET).to_html(false)
+		imported.to_html(false)
 	)
 	(
 		assert_int(creature.appearance_component.get_shape_nodes(VoidBodyShape.Region.TOP).size())
@@ -55,7 +58,7 @@ func test_without_appearance_the_model_keeps_its_own_look() -> void:
 	creature.free()
 
 
-func test_skin_shade_paints_the_skin_but_not_the_shorts() -> void:
+func test_skin_shade_paints_the_skin_but_not_the_eyes() -> void:
 	var creature := _spawn(
 		VOID, _look(VoidAppearance.SkinShade.NIGHT, VoidAppearance.DEFAULT_EYE_COLOR)
 	)
@@ -63,7 +66,8 @@ func test_skin_shade_paints_the_skin_but_not_the_shorts() -> void:
 	assert_that(model.get_surface_color(&"void_skin")).is_equal(
 		VoidAppearance.skin_color_of(VoidAppearance.SkinShade.NIGHT)
 	)
-	assert_that(model.get_surface_color(&"leather_tan")).is_not_equal(
+	# The eyes are the Body mesh's second slot (void_eye) and keep their colour.
+	assert_that(model.get_surface_color(&"void_eye")).is_not_equal(
 		VoidAppearance.skin_color_of(VoidAppearance.SkinShade.NIGHT)
 	)
 	creature.free()
@@ -116,12 +120,14 @@ func test_shapes_hang_on_the_head_of_both_copies_in_the_skin_shade() -> void:
 	# The drawn shape is toon shaded in the skin shade, like the body; the
 	# beard a touch lighter (its tone) so it shows against the chest.
 	var plum := VoidAppearance.skin_color_of(VoidAppearance.SkinShade.PLUM)
-	var mesh := tops[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	# Without pixel art the game-world copy (the second) is the drawn one.
+	var drawn := 1 if creature.visual.pixel_mode == PixelModel.PixelMode.OFF else 0
+	var mesh := tops[drawn].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	assert_object(material).is_not_null()
 	assert_that(material.get_shader_parameter(&"albedo")).is_equal(plum)
 	var beard_mesh := (
-		faces[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		faces[drawn].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	)
 	var beard_material := beard_mesh.get_surface_override_material(0) as ShaderMaterial
 	assert_that(beard_material.get_shader_parameter(&"albedo")).is_equal(plum.lightened(BEARD.tone))

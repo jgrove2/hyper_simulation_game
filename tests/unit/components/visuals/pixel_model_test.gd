@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## PixelModel on its own: capture setup, pixel grid, turning, toon materials.
 
-const GLB := preload("res://assets/characters/void_creature/void_creature.glb")
+const GLB := preload("res://assets/characters/void_creature/void_male.glb")
 
 var _facing: FacingComponent
 var _model: PixelModel
@@ -16,6 +16,8 @@ func before_test() -> void:
 	_camera.position = Vector3(0, 6, 8)
 	add_child(_camera)
 	_model = PixelModel.new()
+	# Most of this suite is about the pixel capture; the game draws in 3D.
+	_model.pixel_mode = PixelModel.PixelMode.FULL
 	_model.facing = _facing
 	_model.model_scene = GLB
 	_model.camera_override = _camera
@@ -26,6 +28,12 @@ func after_test() -> void:
 	_model.free()
 	_camera.free()
 	_facing.free()
+
+
+func test_draws_in_3d_by_default() -> void:
+	var model := PixelModel.new()
+	assert_int(model.pixel_mode).is_equal(PixelModel.PixelMode.OFF)
+	model.free()
 
 
 func test_capture_resolution_follows_pixel_size() -> void:
@@ -50,7 +58,7 @@ func test_capture_world_is_private() -> void:
 func test_shadow_copy_only_casts_shadows() -> void:
 	var shadow := _model.get_node("ShadowPivot") as Node3D
 	var meshes := shadow.find_children("*", "MeshInstance3D", true, false)
-	assert_int(meshes.size()).is_equal(2)
+	assert_int(meshes.size()).is_equal(1)
 	for mesh in meshes:
 		assert_int((mesh as MeshInstance3D).cast_shadow).is_equal(
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -61,8 +69,8 @@ func test_shadow_copy_only_casts_shadows() -> void:
 
 
 func test_every_surface_gets_a_toon_material() -> void:
-	# Body (skin, eyes) + shorts (leather, waistband).
-	assert_int(_model.get_toon_materials().size()).is_equal(4)
+	# One Body mesh: skin and eyes.
+	assert_int(_model.get_toon_materials().size()).is_equal(2)
 	var glowing := 0
 	for material in _model.get_toon_materials():
 		var emission: Color = material.get_shader_parameter(&"emission")
@@ -239,3 +247,104 @@ func test_no_procedural_fall_while_ragdolling() -> void:
 	_model._process(1.0)
 	var fall := _model.get_node("ShadowPivot/Fall") as Node3D
 	assert_vector(fall.rotation).is_equal_approx(Vector3.ZERO, Vector3.ONE * 0.001)
+
+
+# --- Void skin and pixel modes ------------------------------------------------
+
+
+func _shader_of(material: ShaderMaterial) -> String:
+	return material.shader.resource_path.get_file()
+
+
+func _drawn_copy_meshes() -> Array[Node]:
+	return _model.get_model_copies()[1][0].find_children("*", "MeshInstance3D", true, false)
+
+
+func test_without_void_surface_every_surface_is_toon() -> void:
+	assert_int(_model.get_void_materials().size()).is_equal(0)
+	for material in _model.get_toon_materials():
+		assert_str(_shader_of(material)).is_equal("toon_model.gdshader")
+
+
+func test_void_surface_gets_the_void_skin_and_eyes_stay_toon() -> void:
+	_model.void_surface = &"void_skin"
+	assert_int(_model.get_toon_materials().size()).is_equal(2)
+	assert_int(_model.get_void_materials().size()).is_equal(1)
+	var skin := _model.get_void_materials()[0]
+	assert_str(_shader_of(skin)).is_equal("void_skin.gdshader")
+	var eyes := 0
+	for material in _model.get_toon_materials():
+		if _shader_of(material) == "toon_model.gdshader":
+			eyes += 1
+			var emission: Color = material.get_shader_parameter(&"emission")
+			assert_float(emission.get_luminance()).is_greater(0.1)
+	assert_int(eyes).is_equal(1)
+
+
+func test_void_rim_knobs_reach_the_skin_and_the_outline() -> void:
+	_model.void_surface = &"void_skin"
+	_model.void_rim_color = Color.RED
+	_model.void_rim_width = 0.4
+	_model.void_rim_strength = 2.0
+	var skin := _model.get_void_materials()[0]
+	assert_that(skin.get_shader_parameter(&"rim_color")).is_equal(Color.RED)
+	assert_float(skin.get_shader_parameter(&"rim_width")).is_equal(0.4)
+	# In a capture the rim is halved and capped lower (the outline carries it).
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(
+		2.0 * PixelModel.CAPTURE_RIM_SCALE
+	)
+	assert_float(skin.get_shader_parameter(&"rim_cap")).is_equal(PixelModel.CAPTURE_RIM_CAP)
+	# The pixel outline is the rim colour, dimmed.
+	var display := _model.get_display().material_override as ShaderMaterial
+	var outline: Color = display.get_shader_parameter(&"outline_color")
+	assert_float(outline.r).is_greater(outline.g)
+	# No rim: the plain outline is back.
+	_model.void_rim_strength = 0.0
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(0.0)
+	assert_that(display.get_shader_parameter(&"outline_color")).is_equal(_model.outline_color)
+
+
+func test_skin_shade_tints_the_void_rim_only() -> void:
+	_model.void_surface = &"void_skin"
+	var skin := _model.get_void_materials()[0]
+	_model.set_surface_color(&"void_skin", Color.GREEN)
+	assert_that(skin.get_shader_parameter(&"skin_tint")).is_equal(Color.GREEN)
+	_model.set_surface_color(&"void_skin", Color(0, 0, 0, 0))
+	var cleared: Color = skin.get_shader_parameter(&"skin_tint")
+	assert_float(cleared.a).is_equal(0.0)
+
+
+func test_off_mode_draws_the_game_world_copy_and_stops_the_capture() -> void:
+	_model.void_surface = &"void_skin"
+	_model.pixel_mode = PixelModel.PixelMode.OFF
+	assert_bool(_model.get_display().visible).is_false()
+	assert_int(_model.get_capture_viewport().render_target_update_mode).is_equal(
+		SubViewport.UPDATE_DISABLED
+	)
+	for node in _drawn_copy_meshes():
+		var mesh := node as MeshInstance3D
+		assert_bool(mesh.visible).is_true()
+		assert_int(mesh.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		assert_object(mesh.get_surface_override_material(0)).is_instanceof(ShaderMaterial)
+	# In the scene the rim is full strength, capped under the bloom threshold.
+	var skin := _model.get_void_materials()[0]
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(_model.void_rim_strength)
+	assert_float(skin.get_shader_parameter(&"rim_cap")).is_equal(PixelModel.SCENE_RIM_CAP)
+	# Back to pixel art.
+	_model.pixel_mode = PixelModel.PixelMode.FULL
+	assert_bool(_model.get_display().visible).is_true()
+	assert_int(_model.get_capture_viewport().render_target_update_mode).is_equal(
+		SubViewport.UPDATE_ALWAYS
+	)
+
+
+func test_bloom_boost_pushes_only_glowing_pixels() -> void:
+	_model.bloom_boost = 2.5
+	var display := _model.get_display().material_override as ShaderMaterial
+	assert_float(display.get_shader_parameter(&"glow_boost")).is_equal(2.5)
+	# In a capture the eyes stay within 0..1; the display boosts them.
+	for material in _model.get_toon_materials():
+		assert_float(material.get_shader_parameter(&"glow_boost")).is_equal(1.0)
+	_model.pixel_mode = PixelModel.PixelMode.OFF
+	for material in _model.get_toon_materials():
+		assert_float(material.get_shader_parameter(&"glow_boost")).is_equal(2.5)

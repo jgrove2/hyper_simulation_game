@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://entities/characters/character_data.gd" id="1_profile"]
+[ext_resource type="Resource" path="res://entities/void_creature/generic_void_female.tres" id="2_body"]
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="3_scene"]
+
+[resource]
+script = ExtResource("1_profile")
+display_name = "Void Dummy"
+unique = true
+scene = ExtResource("3_scene")
+body = ExtResource("2_body")
+brain = 0
+drops_loot = false

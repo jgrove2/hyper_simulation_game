@@ -145,7 +145,7 @@ flowchart TB
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
     Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
-    GLB["void_creature.glb<br/>(tools/blender/rig_void_creature.py)"] --> Model
+    GLB["void_male.glb / void_female.glb<br/>(tools/blender/build_void_mh.py)"] --> Model
 ```
 
 ### Creature
@@ -236,7 +236,7 @@ The player and every humanoid NPC use it.
 
 - `ragdoll_profile` defaults to `assets/characters/shared/humanoid_ragdoll.tres`.
 - Everything in CreatureData plus `show_facing_indicator` and
-  `model_scene` (defaults to `void_creature.glb`), `locomotion` (the idle
+  `model_scene` (defaults to `void_male.glb`), `locomotion` (the idle
   and jog AnimationLibrary), `jog_animation_speed` (2.4 m/s, the ground
   speed the jog clips show at 1×) and `capture_pixels`
   (128): the PixelModel captures a 2.4 m square at 128 × 128 px (about
@@ -249,16 +249,24 @@ The player and every humanoid NPC use it.
   Glowing surfaces keep their hue (no clipping to white) and are pulled
   4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
   show from the high camera, while the head hides them from behind.
-- `entities/void_creature/generic_void.tres` (ring off),
-  `entities/characters/player/player_body.tres` (ring on),
-  `entities/characters/void_npc/void_npc_body.tres` (shared by every void NPC).
+- Void skin and pixel mode knobs: see "Void skin and pixel modes".
+- `entities/void_creature/generic_void.tres` (ring off, male),
+  `entities/void_creature/generic_void_female.tres` (ring off, `void_female.glb`),
+  `entities/characters/player/player_body.tres` (ring on, male),
+  `entities/characters/void_npc/void_npc_body.tres` (shared by every male void NPC).
+- The zoo shows the female through `void_npc/void_dummy_female.tscn`
+  (void_npc.tscn with `configs/female_dummy.tres`: "Void Dummy", body
+  `generic_void_female.tres`, no brain, no loot) dropped under
+  `%FemaleDummySpawner` (4, 0, -6), beside the wolf zone.
 
 ### PixelModel
 
 `components/visuals/pixel_model.gd` · `Node3D`, plus `toon_model.gdshader`
 and `pixel_display.gdshader`
 
-- Live pixel art from a rigged 3D model. A SubViewport with its own
+- Draws a rigged 3D model, by default straight into the scene (`pixel_mode`
+  OFF, see "Void skin and pixel modes"). In the pixel art modes: live pixel
+  art from the model. A SubViewport with its own
   World3D holds a toon-shaded copy of the model and an orthographic camera
   that copies the game camera's angle; its texture (one texel per
   `pixel_size` metres; 128 × 128 px for the void's 2.4 m box) goes on a
@@ -334,6 +342,48 @@ and `pixel_display.gdshader`
   the picture that reaches underground as if it lay on the ground, and draws
   it a little in front of the grass. `end_ragdoll` gives it back to animation.
 
+### Void skin and pixel modes
+
+`components/visuals/void_skin.gdshader`, plus PixelModel's `pixel_mode` and
+"Void skin" exports.
+
+- The void's skin reflects no light. PixelModel gives every surface whose
+  imported material is named `void_surface` (`void_creature.tscn` sets
+  `&"void_skin"`) the void skin instead of toon shading: flat unshaded
+  black (no bands, highlights or received shadows) with a thin fresnel rim
+  in `void_rim_color` (#8a3cff) and a slow noise pulse. `void_rim_strength`
+  0 leaves pure black (and gives the pixel outline its plain colour back).
+  The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
+  use `void_skin`, so beards and hair turn void too.
+- An appearance's skin shade no longer colours the skin; `set_surface_color`
+  passes it to the void skin's `skin_tint`, which tints the rim (60%).
+  `get_surface_color` still reports it.
+- `PixelMode`: `OFF` (the default for every creature: the voids and the
+  wolves are drawn as real 3D) and `FULL` (pixel art). In OFF the
+  game-world copy, normally shadow only, is drawn with the toon/void
+  materials and casts shadows; the display is hidden and the capture stops
+  rendering; soft eye glows sit on the eyes. Changing the mode rebuilds both
+  copies. Pixel art stays so it can be switched back on (VoidData
+  `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
+  inventory icons are still pixel art: ItemCapture and ItemIcons dress
+  their copies with a FULL PixelModel. Soft eye glows find their spots from
+  the mesh's imported materials, so they work on the drawn game-world copy.
+- Rim tuning: in the scene the rim is wide and strong by default
+  (`void_rim_width` 0.5, `void_rim_strength` 1.6) so the outline reads at
+  the default zoom, capped at 0.95 (`SCENE_RIM_CAP`, under the bloom
+  threshold). In a capture it is halved (`CAPTURE_RIM_SCALE`; alone it
+  reads as scattered dots), capped at 0.8 (`CAPTURE_RIM_CAP`) and the
+  1-texel outline becomes the rim colour, darkened (`VOID_OUTLINE_DARKEN`).
+- Eye bloom: the zoo's WorldEnvironment has glow on (HDR threshold 1.05,
+  screen blend). `bloom_boost` (VoidData `eye_bloom`, 2.0) multiplies the
+  toon shader's glowing surfaces in OFF, or pixels at least `glow_threshold`
+  (0.85) bright in the display in FULL, so only the eyes pass 1 and bloom.
+- VoidData knobs: `pixel_mode`, `eye_bloom`, `void_rim_color`,
+  `void_rim_strength`, `void_rim_width`. VoidCreature copies them onto its
+  PixelModel in `apply_data` (the mode before the model, so a change
+  rebuilds once).
+- Screenshots: `reports/no_pixel/` (gitignored).
+
 ### RagdollComponent
 
 `components/ragdoll/ragdoll_component.gd` · `Node`, with `RagdollProfile` and
@@ -360,22 +410,39 @@ and `pixel_display.gdshader`
 
 ### Void creature model and rig
 
-`assets/characters/void_creature/void_creature.glb`, source in
-`source/void_creature_rigged.blend` (`.gdignore`d), built by
-`tools/blender/rig_void_creature.py`.
+`assets/characters/void_creature/void_male.glb` (default) and
+`void_female.glb`, built from the MakeHuman CC0 base mesh by
+`tools/blender/build_void_mh.py` (Blender; MakeHuman's own macro targets set
+sex, muscle and weight). Sources in `source/void_male_rigged.blend` and
+`source/void_female_rigged.blend` (`.gdignore`d; the T-pose `.fbx` files for
+Mixamo stay local). The old `void_creature.glb` (built by
+`tools/blender/rig_void_creature.py`, with a separate `Shorts` mesh) stays in
+the repo for now but nothing in the game uses it.
 
-- From the T-pose model in the project files (1.8 m), scaled to 1.5 m.
-  Two meshes, `Body` (skin, eyes) and `Shorts` (leather, waistband), both
-  skinned to one `Armature`.
+- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose.
+- One mesh, `Body`, skinned to one `Armature`. Material slot 0 is
+  `void_skin` (16062a, darker than the old model's VIOLET 350a5a), slot 1
+  `void_eye` (emissive violet). VoidAppearanceComponent and PixelModel find
+  them by material name, so recolouring and the eye glow work as before.
 - Skeleton uses Mixamo bone names (`mixamorig:Hips`, `Spine`, `Spine1`,
   `Spine2`, `Neck`, `Head`, `LeftShoulder/Arm/ForeArm/Hand`,
   `LeftHandMiddle1/4`, `LeftUpLeg/Leg/Foot/ToeBase`, the Right side, and the
-  `_End` leaves). Godot imports `:` as `_` (`mixamorig_Hips`), the same as
-  for Mixamo downloads. The import (`void_creature.glb.import`) runs it
-  through `assets/characters/shared/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
+  `_End` leaves), the same hierarchy as the old model. Godot imports `:` as
+  `_` (`mixamorig_Hips`), the same as for Mixamo downloads. The imports
+  (`void_male.glb.import`, `void_female.glb.import`, same settings as the old
+  `void_creature.glb.import`) run it through
+  `assets/characters/shared/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
   so in Godot it is the standard humanoid `%GeneralSkeleton` (`Hips`,
   `Chest`, `UpperChest`, `LeftUpperArm`, ...); the leaf bones keep their
-  `mixamorig_` names.
+  `mixamorig_` names. All locomotion, combat and UAL2 clips play on both.
+- Body shapes (hair, beards) were built around the old model's head and are
+  hung on the Head bone in model space, so on the new heads they sit close
+  but not exactly where they were made for (in the zoo the brute's beard
+  still reads as a beard). Rebuild them with
+  `tools/blender/build_void_body_shapes.py` against the new heads if they
+  need to fit tighter.
+- Rebuild: `blender -b -P tools/blender/build_void_mh.py -- <makehuman/data dir>
+  <out_dir> <male|female> [muscle] [weight] [male height]`.
 
 ### Humanoid animations
 
@@ -415,11 +482,9 @@ uses).
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.
-- Body weights from Blender's automatic (bone heat) weights; the shorts
-  copy the body's weights (Data Transfer, nearest face) so they follow
-  the hips and legs exactly.
-- Rebuild: `python rig_void_creature.py -- <tpose.blend> <out_dir> 1.5`
-  with `bpy==4.2.0` (or `blender -b -P`).
+- Body weights come from Blender's automatic (bone heat) weights
+  (`build_void_mh.py`; the old model's `rig_void_creature.py` did the same
+  and copied them onto its shorts).
 
 ### EntityController and PlayerController
 

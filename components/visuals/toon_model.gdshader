@@ -25,6 +25,10 @@ uniform float specular_size : hint_range(0.0, 1.0) = 0.12;
 // Pulls glowing surfaces this many metres towards the camera, so small
 // recessed eyes are not hidden by their sockets from above (0 = off).
 uniform float emission_depth_bias = 0.0;
+// Glowing surfaces are multiplied by this (above 1 = past white, so the
+// scene's glow blooms them). Only when drawn straight into the scene; a
+// pixel capture keeps 1 and its display does the boost.
+uniform float glow_boost = 1.0;
 // Hit flash: rgb mixed in by alpha.
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 
@@ -53,6 +57,7 @@ void fragment() {
 	float glow = max(emission.r, max(emission.g, emission.b));
 	if (glow > 0.0) {
 		color = mix(color, emission.rgb / max(glow, 1.0), clamp(glow, 0.0, 1.0));
+		color *= mix(1.0, glow_boost, clamp(glow, 0.0, 1.0));
 	}
 	ALBEDO = mix(color, flash_color.rgb, flash_color.a);
 }

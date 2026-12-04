@@ -13,6 +13,10 @@ uniform float glow_halo : hint_range(0.0, 1.0) = 0.0;
 // Brightness (max channel) a pixel needs to count as glowing.
 uniform float glow_threshold : hint_range(0.0, 1.0) = 0.85;
 
+// Pixels at least this bright (the eyes) are pushed past 1 by glow_boost so
+// the scene's glow (bloom) picks them up and nothing else.
+uniform float glow_boost = 1.0;
+
 // Sorts the picture as if it were this many metres nearer to the camera,
 // without moving it on screen (items lying in grass).
 uniform float depth_pull = 0.0;
@@ -64,6 +68,9 @@ void fragment() {
 			}
 		}
 		c.rgb = mix(c.rgb, max(c.rgb, glow), glow_halo);
+	}
+	if (glow_boost > 1.0 && max(c.r, max(c.g, c.b)) >= glow_threshold) {
+		c.rgb *= glow_boost;
 	}
 	ALBEDO = c.rgb;
 	DEPTH = FRAGCOORD.z;

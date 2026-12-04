@@ -110,6 +110,8 @@ static func _make_environment() -> Environment:
 ## PixelModel never enters the tree, so it builds no capture of its own.
 static func _dress(model: Node3D) -> void:
 	var look := PixelModel.new()
+	# Items stay pixel art: dress the copies for a capture.
+	look.pixel_mode = PixelModel.PixelMode.FULL
 	look.dress(model, true)
 	# The icon camera looks straight ahead, the game's looks down: turn the sun
 	# with it, so a face shown to the player is lit like in the world.
