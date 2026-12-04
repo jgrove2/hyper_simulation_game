@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="1_void_npc"]
+[ext_resource type="Resource" path="res://entities/characters/void_npc/configs/female_dummy.tres" id="2_dummy"]
+
+[node name="VoidDummyFemale" instance=ExtResource("1_void_npc")]
+character_data = ExtResource("2_dummy")

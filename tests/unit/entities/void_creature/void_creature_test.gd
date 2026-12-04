@@ -77,9 +77,10 @@ func test_draws_the_rigged_model_as_pixels() -> void:
 		"RightFoot"
 	]:
 		assert_int(skeleton.find_bone(bone)).is_greater_equal(0)
-	# Body and shorts are separate meshes on the same skeleton.
+	# One skinned Body mesh: skin and eyes are its two material slots.
 	var meshes := model.find_children("*", "MeshInstance3D", true, false)
-	assert_int(meshes.size()).is_equal(2)
+	assert_int(meshes.size()).is_equal(1)
+	assert_str(meshes[0].name).is_equal("Body")
 	for mesh in meshes:
 		assert_object((mesh as MeshInstance3D).skin).is_not_null()
 	creature.free()

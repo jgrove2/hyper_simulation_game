@@ -145,7 +145,7 @@ flowchart TB
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
     Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
-    GLB["void_creature.glb<br/>(tools/blender/rig_void_creature.py)"] --> Model
+    GLB["void_male.glb / void_female.glb<br/>(tools/blender/build_void_mh.py)"] --> Model
 ```
 
 ### Creature
@@ -236,7 +236,7 @@ The player and every humanoid NPC use it.
 
 - `ragdoll_profile` defaults to `assets/characters/shared/humanoid_ragdoll.tres`.
 - Everything in CreatureData plus `show_facing_indicator` and
-  `model_scene` (defaults to `void_creature.glb`), `locomotion` (the idle
+  `model_scene` (defaults to `void_male.glb`), `locomotion` (the idle
   and jog AnimationLibrary), `jog_animation_speed` (2.4 m/s, the ground
   speed the jog clips show at 1×) and `capture_pixels`
   (128): the PixelModel captures a 2.4 m square at 128 × 128 px (about
@@ -249,9 +249,14 @@ The player and every humanoid NPC use it.
   Glowing surfaces keep their hue (no clipping to white) and are pulled
   4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
   show from the high camera, while the head hides them from behind.
-- `entities/void_creature/generic_void.tres` (ring off),
-  `entities/characters/player/player_body.tres` (ring on),
-  `entities/characters/void_npc/void_npc_body.tres` (shared by every void NPC).
+- `entities/void_creature/generic_void.tres` (ring off, male),
+  `entities/void_creature/generic_void_female.tres` (ring off, `void_female.glb`),
+  `entities/characters/player/player_body.tres` (ring on, male),
+  `entities/characters/void_npc/void_npc_body.tres` (shared by every male void NPC).
+- The zoo shows the female through `void_npc/void_dummy_female.tscn`
+  (void_npc.tscn with `configs/female_dummy.tres`: "Void Dummy", body
+  `generic_void_female.tres`, no brain, no loot) dropped under
+  `%FemaleDummySpawner` (4, 0, -6), beside the wolf zone.
 
 ### PixelModel
 
@@ -360,22 +365,39 @@ and `pixel_display.gdshader`
 
 ### Void creature model and rig
 
-`assets/characters/void_creature/void_creature.glb`, source in
-`source/void_creature_rigged.blend` (`.gdignore`d), built by
-`tools/blender/rig_void_creature.py`.
+`assets/characters/void_creature/void_male.glb` (default) and
+`void_female.glb`, built from the MakeHuman CC0 base mesh by
+`tools/blender/build_void_mh.py` (Blender; MakeHuman's own macro targets set
+sex, muscle and weight). Sources in `source/void_male_rigged.blend` and
+`source/void_female_rigged.blend` (`.gdignore`d; the T-pose `.fbx` files for
+Mixamo stay local). The old `void_creature.glb` (built by
+`tools/blender/rig_void_creature.py`, with a separate `Shorts` mesh) stays in
+the repo for now but nothing in the game uses it.
 
-- From the T-pose model in the project files (1.8 m), scaled to 1.5 m.
-  Two meshes, `Body` (skin, eyes) and `Shorts` (leather, waistband), both
-  skinned to one `Armature`.
+- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose.
+- One mesh, `Body`, skinned to one `Armature`. Material slot 0 is
+  `void_skin` (16062a, darker than the old model's VIOLET 350a5a), slot 1
+  `void_eye` (emissive violet). VoidAppearanceComponent and PixelModel find
+  them by material name, so recolouring and the eye glow work as before.
 - Skeleton uses Mixamo bone names (`mixamorig:Hips`, `Spine`, `Spine1`,
   `Spine2`, `Neck`, `Head`, `LeftShoulder/Arm/ForeArm/Hand`,
   `LeftHandMiddle1/4`, `LeftUpLeg/Leg/Foot/ToeBase`, the Right side, and the
-  `_End` leaves). Godot imports `:` as `_` (`mixamorig_Hips`), the same as
-  for Mixamo downloads. The import (`void_creature.glb.import`) runs it
-  through `assets/characters/shared/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
+  `_End` leaves), the same hierarchy as the old model. Godot imports `:` as
+  `_` (`mixamorig_Hips`), the same as for Mixamo downloads. The imports
+  (`void_male.glb.import`, `void_female.glb.import`, same settings as the old
+  `void_creature.glb.import`) run it through
+  `assets/characters/shared/humanoid_bone_map.tres` (SkeletonProfileHumanoid),
   so in Godot it is the standard humanoid `%GeneralSkeleton` (`Hips`,
   `Chest`, `UpperChest`, `LeftUpperArm`, ...); the leaf bones keep their
-  `mixamorig_` names.
+  `mixamorig_` names. All locomotion, combat and UAL2 clips play on both.
+- Body shapes (hair, beards) were built around the old model's head and are
+  hung on the Head bone in model space, so on the new heads they sit close
+  but not exactly where they were made for (in the zoo the brute's beard
+  still reads as a beard). Rebuild them with
+  `tools/blender/build_void_body_shapes.py` against the new heads if they
+  need to fit tighter.
+- Rebuild: `blender -b -P tools/blender/build_void_mh.py -- <makehuman/data dir>
+  <out_dir> <male|female> [muscle] [weight] [male height]`.
 
 ### Humanoid animations
 
@@ -415,11 +437,9 @@ uses).
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.
-- Body weights from Blender's automatic (bone heat) weights; the shorts
-  copy the body's weights (Data Transfer, nearest face) so they follow
-  the hips and legs exactly.
-- Rebuild: `python rig_void_creature.py -- <tpose.blend> <out_dir> 1.5`
-  with `bpy==4.2.0` (or `blender -b -P`).
+- Body weights come from Blender's automatic (bone heat) weights
+  (`build_void_mh.py`; the old model's `rig_void_creature.py` did the same
+  and copied them onto its shorts).
 
 ### EntityController and PlayerController
 

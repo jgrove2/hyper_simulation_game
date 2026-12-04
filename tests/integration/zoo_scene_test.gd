@@ -54,10 +54,10 @@ func test_game_wiring() -> void:
 	assert_object(game.inventory_screen.drop_parent).is_same(game.world)
 	assert_bool(game.pause_menu.is_open()).is_false()
 	assert_str(game.help_label.text).contains(game.world.hint)
-	# The spawners made the brute, the wolf pack and the first of the void
-	# camp (the camp staggers its two) inside the world.
+	# The spawners made the brute, the wolf pack, the first of the void
+	# camp (the camp staggers its two) and the female dummy inside the world.
 	var spawners := game.world.get_spawners()
-	assert_int(spawners.size()).is_equal(3)
+	assert_int(spawners.size()).is_equal(4)
 	for spawner in spawners:
 		assert_object(spawner.get_creature()).is_not_null()
 		# The placeholders are gone; only what it spawned is under it.
@@ -67,6 +67,7 @@ func test_game_wiring() -> void:
 	var world := game.world
 	assert_int((world.get_node("%VoidBruteSpawner") as Spawner).get_alive().size()).is_equal(1)
 	assert_int((world.get_node("%WolfSpawner") as Spawner).get_alive().size()).is_equal(3)
+	assert_int((world.get_node("%FemaleDummySpawner") as Spawner).get_alive().size()).is_equal(1)
 	var camp := world.get_node("%VoidPackSpawner") as Spawner
 	assert_int(camp.get_template_count()).is_equal(2)
 	assert_int(camp.get_alive().size()).is_equal(1)

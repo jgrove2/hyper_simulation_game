@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## PixelModel on its own: capture setup, pixel grid, turning, toon materials.
 
-const GLB := preload("res://assets/characters/void_creature/void_creature.glb")
+const GLB := preload("res://assets/characters/void_creature/void_male.glb")
 
 var _facing: FacingComponent
 var _model: PixelModel
@@ -50,7 +50,7 @@ func test_capture_world_is_private() -> void:
 func test_shadow_copy_only_casts_shadows() -> void:
 	var shadow := _model.get_node("ShadowPivot") as Node3D
 	var meshes := shadow.find_children("*", "MeshInstance3D", true, false)
-	assert_int(meshes.size()).is_equal(2)
+	assert_int(meshes.size()).is_equal(1)
 	for mesh in meshes:
 		assert_int((mesh as MeshInstance3D).cast_shadow).is_equal(
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -61,8 +61,8 @@ func test_shadow_copy_only_casts_shadows() -> void:
 
 
 func test_every_surface_gets_a_toon_material() -> void:
-	# Body (skin, eyes) + shorts (leather, waistband).
-	assert_int(_model.get_toon_materials().size()).is_equal(4)
+	# One Body mesh: skin and eyes.
+	assert_int(_model.get_toon_materials().size()).is_equal(2)
 	var glowing := 0
 	for material in _model.get_toon_materials():
 		var emission: Color = material.get_shader_parameter(&"emission")

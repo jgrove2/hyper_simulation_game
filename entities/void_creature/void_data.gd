@@ -7,9 +7,10 @@ extends CreatureData
 ## Ground ring with facing nub. On for the player, off for NPCs.
 @export var show_facing_indicator: bool = false
 ## Rigged model (Mixamo bone names). Every void uses the same rig, so
-## animations made for one play on all of them.
+## animations made for one play on all of them. Default void_male.glb;
+## void_female.glb is the female body (generic_void_female.tres).
 @export
-var model_scene: PackedScene = preload("res://assets/characters/void_creature/void_creature.glb")
+var model_scene: PackedScene = preload("res://assets/characters/void_creature/void_male.glb")
 ## Idle and jog clips (Mixamo, retargeted to Godot's humanoid skeleton).
 ## Keys: idle, jog_forward, jog_backward, jog_left, jog_right.
 @export var locomotion: AnimationLibrary = preload(

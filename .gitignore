@@ -15,3 +15,5 @@ gdunit4_testadapter/
 assets/characters/void_creature/source/*
 !assets/characters/void_creature/source/.gdignore
 !assets/characters/void_creature/source/void_creature_rigged.blend
+!assets/characters/void_creature/source/void_male_rigged.blend
+!assets/characters/void_creature/source/void_female_rigged.blend
