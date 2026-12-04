@@ -352,9 +352,10 @@ and `pixel_display.gdshader`
 - The void's skin reflects no light. PixelModel gives every surface whose
   imported material is named `void_surface` (`void_creature.tscn` sets
   `&"void_skin"`) the void skin instead of toon shading: flat unshaded
-  black (no bands, highlights or received shadows) with a thin fresnel rim
-  in `void_rim_color` (#8a3cff) and a slow noise pulse. `void_rim_strength`
-  0 leaves pure black (and gives the pixel outline its plain colour back).
+  black (no bands, highlights, received shadows or fog). The default
+  `void_rim_strength` is 0: pure black, as Justin asked on 2026-12-04.
+  Above 0 it adds a fresnel rim in `void_rim_color` (#8a3cff) with a slow
+  noise pulse (and the pixel outline takes the rim colour).
   The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
   use `void_skin`, so beards and hair turn void too.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
@@ -370,8 +371,8 @@ and `pixel_display.gdshader`
   inventory icons are still pixel art: ItemCapture and ItemIcons dress
   their copies with a FULL PixelModel. Soft eye glows find their spots from
   the mesh's imported materials, so they work on the drawn game-world copy.
-- Rim tuning: in the scene the rim is wide and strong by default
-  (`void_rim_width` 0.5, `void_rim_strength` 1.6) so the outline reads at
+- Rim tuning (when turned on): `void_rim_width` 0.5 and a
+  `void_rim_strength` around 1.6 make the outline read at
   the default zoom, capped at 0.95 (`SCENE_RIM_CAP`, under the bloom
   threshold). In a capture it is halved (`CAPTURE_RIM_SCALE`; alone it
   reads as scattered dots), capped at 0.8 (`CAPTURE_RIM_CAP`) and the

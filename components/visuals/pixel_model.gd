@@ -154,7 +154,8 @@ enum PixelMode {
 	set(value):
 		void_rim_color = value
 		_update_void_params()
-@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.6:
+## 0 (the default) leaves the skin pure black.
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 0.0:
 	set(value):
 		void_rim_strength = value
 		_update_void_params()
