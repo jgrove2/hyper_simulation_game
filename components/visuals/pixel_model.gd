@@ -207,6 +207,10 @@ enum PixelMode {
 @export_range(0.0, 90.0) var action_twist_limit_degrees: float = 50.0
 ## Seconds a hand takes to close into a fist or open again (see set_fist).
 @export var fist_time: float = 0.08
+## How curled an open hand is standing (0 = fingers straight, 1 = fist), and
+## jogging (blends in with the jog).
+@export_range(0.0, 1.0) var hand_relaxed: float = 0.35
+@export_range(0.0, 1.0) var hand_relaxed_jog: float = 0.55
 ## Ground speed (m/s) the jog clips show at normal playback. Faster or
 ## slower movement speeds the clips up or down so the feet don't slide.
 @export var locomotion_speed: float = 2.4
@@ -1335,8 +1339,10 @@ func _update_fists(delta: float) -> void:
 	var step := delta / maxf(fist_time, 0.001)
 	for side: StringName in _fist:
 		_fist[side] = move_toward(_fist[side], _fist_target[side], step)
+	var relaxed := lerpf(hand_relaxed, hand_relaxed_jog, clampf(locomotion_blend.length(), 0.0, 1.0))
 	for modifier in _fist_modifiers:
 		modifier.amounts = _fist.duplicate()
+		modifier.relaxed = relaxed
 
 
 ## Every copy of the model: [[model, for_capture], ...]. The capture copy is

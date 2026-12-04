@@ -198,6 +198,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rerig_void_hands
 rerig_void_hands.rerig(arm, body)
 rerig_void_hands.push_eyes_forward(body)
+rerig_void_hands.close_fingers(body, arm)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{NAME}_rigged.blend"))
 
 s = GAME_MALE_H / 1.80

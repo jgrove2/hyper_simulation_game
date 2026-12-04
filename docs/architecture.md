@@ -1421,6 +1421,16 @@ live-pixelated characters.
   It never stomps on a time scale something else set, and `enabled = false`
   turns it off (tests that step real frames).
 
+### Relaxed hands
+
+- FistModifier curls open hands to `relaxed` of a fist; PixelModel sets it
+  from `hand_relaxed` (0.35, standing) to `hand_relaxed_jog` (0.55) with
+  the jog blend, so hands hang loosely cupped instead of flat with the
+  fingers straight out. A fist (weapon, punch) still closes fully.
+- `rerig_void_hands.close_fingers` draws MakeHuman's splayed fingers 30%
+  closer together at the tips (marks the .blend `fingers_closed` so it
+  runs once).
+
 ### ContactShadow
 
 `components/visuals/contact_shadow.gd` (+ `.gdshader`) · on `void_creature.tscn`

@@ -82,6 +82,34 @@ def rerig(arm, body):
               f" middle {middle * sx:.3f}; reweighted {moved} verts, {thumbs} thumb verts")
 
 
+FINGER_SQUEEZE = 0.3  # how much of the finger spread to close up at the fingertips
+
+
+def close_fingers(body, arm):
+    """Draws the fingers in towards the middle finger, more towards the tips (MakeHuman's hand
+    is splayed: gaps between the fingers). The thumb stays. Runs once per .blend (marks it)."""
+    if body.get("fingers_closed"):
+        return
+    me = body.data
+    for side, sx in (("Left", 1.0), ("Right", -1.0)):
+        hand = arm.data.bones[PFX + side + "Hand"]
+        wrist = hand.head_local
+        knuckle = hand.tail_local.x * sx
+        tip = max(v.co.x * sx for v in me.vertices)
+        thumb_front = wrist.y - (tip - wrist.x * sx) * 0.17
+        moved = 0
+        for v in me.vertices:
+            d = v.co.x * sx
+            if d <= knuckle - 0.01 or abs(v.co.z - wrist.z) > 0.12 or v.co.y < thumb_front:
+                continue
+            t = min(1.0, max(0.0, (d - knuckle + 0.01) / (tip - knuckle + 0.01)))
+            v.co.y = wrist.y + (v.co.y - wrist.y) * (1.0 - FINGER_SQUEEZE * t)
+            moved += 1
+        print(f"{side}: drew in {moved} finger verts")
+    me.update()
+    body["fingers_closed"] = True
+
+
 def push_eyes_forward(body):
     """Moves each eyeball along the face's front (-Y) so its front stands EYE_PROUD out of the
     skin over it. Idempotent."""
@@ -129,5 +157,6 @@ if __name__ == "__main__" and "--" in sys.argv:
     arm, body = bpy.data.objects["Armature"], bpy.data.objects["Body"]
     rerig(arm, body)
     push_eyes_forward(body)
+    close_fingers(body, arm)
     bpy.ops.wm.save_mainfile()
     export_game_glb(arm, body, argv[0], float(argv[1]) if len(argv) > 1 else 1.5)

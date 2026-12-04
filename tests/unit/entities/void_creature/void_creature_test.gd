@@ -495,6 +495,21 @@ func test_turning_on_the_spot_shuffles_the_feet() -> void:
 	creature.free()
 
 
+func test_open_hands_rest_curled_and_close_more_when_jogging() -> void:
+	var creature := _spawn(VOID)
+	var brain := _brain(creature)
+	_settle(creature, brain, Vector2.ZERO)
+	var fists := creature.visual.find_children("*", "FistModifier", true, false)
+	assert_int(fists.size()).is_greater(0)
+	for fist: FistModifier in fists:
+		assert_float(fist.relaxed).is_equal_approx(creature.visual.hand_relaxed, 0.01)
+		assert_float(fist.relaxed).is_greater(0.0)
+	_settle(creature, brain, Vector2.UP)
+	for fist: FistModifier in fists:
+		assert_float(fist.relaxed).is_greater(creature.visual.hand_relaxed)
+	creature.free()
+
+
 func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
 	var creature := _spawn(VOID)
 	_step(creature, 5)
