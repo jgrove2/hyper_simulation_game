@@ -4,8 +4,8 @@ extends Node3D
 ## the mouse or right stick and zooms (mouse wheel, D-pad up/down). Walls and
 ## the ground pull the camera in so it never ends up behind them.
 ##
-## The rig captures the mouse while the game runs and lets it go while the
-## tree is paused (menus, death screen) or the rig leaves the tree. The rig
+## The rig keeps the mouse captured while the game runs and lets it go only
+## while the tree is paused (menus, death screen) or the rig leaves the tree. The rig
 ## only turns the view; whether the player turns with it is up to
 ## PlayerController.
 ##
@@ -87,6 +87,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if handle_input:
+		# Only runs unpaused, so no menu is open. A capture can be lost or
+		# refused (window not focused yet, alt-tab): take it back.
+		if DisplayServer.window_is_focused():
+			_capture_mouse(true)
 		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 		if stick != Vector2.ZERO:
 			look(stick * stick_turn_speed * delta)
@@ -164,5 +168,6 @@ func _clear_fraction() -> float:
 
 
 func _capture_mouse(on: bool) -> void:
-	if handle_input:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	var mode := Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	if handle_input and Input.mouse_mode != mode:
+		Input.mouse_mode = mode

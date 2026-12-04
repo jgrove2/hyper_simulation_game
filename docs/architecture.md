@@ -765,7 +765,7 @@ stateDiagram-v2
   `pitch_min`..`pitch_max`, -5..70). Mouse motion (`mouse_sensitivity`) and
   the right stick (`stick_turn_speed`) call it.
 - World geometry (physics layer 1; creatures ignored) pulls the camera in.
-- Captures the mouse while running; releases it while the tree is paused
+- Keeps the mouse captured while running (taken back each frame if lost); releases it while the tree is paused
   (menus, death screen) and when it leaves the tree. `handle_input = false`
   turns off both input and capture (tests).
 
