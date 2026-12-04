@@ -192,6 +192,8 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	if current.spine_weight >= 0.0 and is_nan(_model_spine_weight):
 		_model_spine_weight = model.action_spine_weight
 	_serial = model.play_action(current.clip, current.start_time, 0.0, false, 0.08, 0.2)
+	if current.body_weight >= 0.0:
+		model.set_action_body_weight(current.body_weight)
 	model.set_action_speed(get_clip_speed())
 	animation_changed.emit(current)
 

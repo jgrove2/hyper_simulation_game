@@ -28,6 +28,11 @@ extends Resource
 ## bend well forward (the hooks): at the usual 0.6 the chest stays too upright
 ## and the fist comes up at head height.
 @export_range(-1.0, 1.0) var spine_weight: float = -1.0
+## How much the clip moves the hips and legs while standing (see
+## PixelModel.action_body_weight); -1 keeps the model's. Light strikes
+## built from lunges set it low, so the feet only shift into the swing
+## instead of dropping into the lunge.
+@export_range(-1.0, 1.0) var body_weight: float = -1.0
 ## The swing crosses left to right (a backhand). Unused while the
 ## ground slash is switched off; kept for when it comes back.
 @export var mirror_slash: bool = false

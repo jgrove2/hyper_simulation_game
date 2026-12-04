@@ -1,0 +1,310 @@
+extends Node
+## Plays scripted scenarios on a lone void and saves every 4th frame.
+## Started by capture_void_animations.gd (see there for the command line).
+
+const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
+const SWORD := "res://items/weapons/generic_sword.tres"
+const SHIELD := "res://items/shields/wooden_shield.tres"
+## Saved frames per second of game time (the run is at --fixed-fps 60).
+const FRAME_STEP := 4
+## Where the camera sits, from the void, and where it looks.
+const CAMERA_OFFSET := Vector3(1.5, 1.2, 2.1)
+const LOOK_HEIGHT := 0.9
+
+var out_dir: String = "user://anim_capture"
+var only: Array = []
+
+var _world: Node3D
+var _camera: Camera3D
+var _void: CharacterBody3D
+var _controller: EntityController
+var _recording: String = ""
+var _frame: int = 0
+var _saved: int = 0
+
+
+func _ready() -> void:
+	RenderingServer.frame_post_draw.connect(_on_frame_drawn)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var scenarios := {
+		"idle": _idle,
+		"jog_start_stop": _jog_start_stop,
+		"strafe_diagonal": _strafe_diagonal,
+		"turn_on_spot": _turn_on_spot,
+		"draw_sheathe": _draw_sheathe,
+		"sword_combo": _sword_combo,
+		"sword_heavy": _sword_heavy,
+		"sword_jog_attack": _sword_jog_attack,
+		"punches": _punches,
+		"shield_block": _shield_block,
+		"parry": _parry,
+	}
+	# raw_<clip>: one clip straight on the model (combat library name, or a
+	# path under animations/ given as raw_<folder>~<file> without .res).
+	for arg: String in only:
+		if arg.begins_with("gait_"):
+			scenarios[arg] = _probe_gait.bind(StringName(arg.trim_prefix("gait_")), false)
+		if arg.begins_with("gaitraw_"):
+			scenarios[arg] = _probe_gait.bind(StringName(arg.trim_prefix("gaitraw_")), true)
+		if arg.begins_with("raw_"):
+			scenarios[arg] = _raw.bind(arg.trim_prefix("raw_").replace("~", "/"))
+	for scenario_name: String in scenarios:
+		if not only.is_empty() and scenario_name not in only and not (only == ["front"]):
+			continue
+		await _setup()
+		_recording = scenario_name
+		_saved = 0
+		DirAccess.make_dir_recursive_absolute(out_dir.path_join(scenario_name))
+		await scenarios[scenario_name].call()
+		_recording = ""
+		print("captured %s: %d frames" % [scenario_name, _saved])
+	get_tree().quit()
+
+
+# --- Stage ------------------------------------------------------------------
+
+
+func _setup() -> void:
+	if _world != null:
+		_world.queue_free()
+		await get_tree().process_frame
+	_world = Node3D.new()
+	add_child(_world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.62, 0.66, 0.72)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.8, 0.8, 0.85)
+	_world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, 35, 0)
+	sun.shadow_enabled = true
+	_world.add_child(sun)
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(60, 1, 60)
+	shape.position.y = -0.5
+	floor_body.add_child(shape)
+	var floor_mesh := MeshInstance3D.new()
+	floor_mesh.mesh = PlaneMesh.new()
+	(floor_mesh.mesh as PlaneMesh).size = Vector2(60, 60)
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.5, 0.53, 0.5)
+	floor_mesh.material_override = floor_material
+	floor_body.add_child(floor_mesh)
+	_world.add_child(floor_body)
+	# A grid of markers so movement reads against the floor.
+	for x in range(-10, 11, 2):
+		for z in range(-10, 11, 2):
+			var dot := MeshInstance3D.new()
+			dot.mesh = BoxMesh.new()
+			(dot.mesh as BoxMesh).size = Vector3(0.06, 0.01, 0.06)
+			dot.position = Vector3(x, 0.005, z)
+			_world.add_child(dot)
+
+	_camera = Camera3D.new()
+	_camera.fov = 50.0
+	_world.add_child(_camera)
+	_camera.make_current()
+
+	_void = (load(VOID_SCENE) as PackedScene).instantiate()
+	_controller = EntityController.new()
+	_controller.name = "Controller"
+	_void.add_child(_controller)
+	_void.set(&"controller", _controller)
+	_world.add_child(_void)
+	# "front" among the scenario names: the void faces the camera.
+	_controller.aim_override = (
+		Vector3(CAMERA_OFFSET.x, 0, CAMERA_OFFSET.z).normalized() if "front" in only else Vector3.RIGHT
+	)
+	_controller.move_override = Vector2.ZERO
+	_controller.attack_override = false
+	_controller.block_override = false
+	_controller.toggle_weapon_override = false
+	await _wait(0.6)
+
+
+func _process(_delta: float) -> void:
+	if _camera != null and _void != null and is_instance_valid(_void):
+		var at := _void.global_position + Vector3.UP * LOOK_HEIGHT
+		_camera.global_position = at + CAMERA_OFFSET - Vector3.UP * LOOK_HEIGHT
+		_camera.look_at(at)
+
+
+func _on_frame_drawn() -> void:
+	if _recording == "":
+		return
+	_frame += 1
+	if _frame % FRAME_STEP != 0:
+		return
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(out_dir.path_join(_recording).path_join("%03d.png" % _saved))
+	_saved += 1
+
+
+func _wait(seconds: float) -> void:
+	for i in maxi(roundi(seconds * 60.0), 1):
+		await get_tree().process_frame
+
+
+## Walks the void along world direction [param direction] (length = speed 0..1).
+func _move(direction: Vector3) -> void:
+	var flat := Vector2(direction.x, direction.z).rotated(_camera.global_rotation.y)
+	_controller.move_override = flat
+
+
+func _tap_attack(hold: float = 0.05) -> void:
+	_controller.attack_override = true
+	await _wait(hold)
+	_controller.attack_override = false
+
+
+func _equip_sword(drawn: bool, shield: bool = false) -> void:
+	_void.get(&"weapon").equip(load(SWORD))
+	if shield:
+		_void.get(&"off_hand").equip(load(SHIELD))
+	await _wait(0.1)
+	if drawn:
+		_void.get(&"weapon_visual").draw(false)
+	await _wait(0.4)
+
+
+# --- Scenarios --------------------------------------------------------------
+
+
+func _idle() -> void:
+	await _wait(4.0)
+
+
+func _jog_start_stop() -> void:
+	await _wait(0.4)
+	_move(Vector3.RIGHT)
+	await _wait(1.6)
+	_move(Vector3.ZERO)
+	await _wait(1.2)
+
+
+func _strafe_diagonal() -> void:
+	_move(Vector3.BACK)
+	await _wait(1.0)
+	_move(Vector3(1, 0, 1).normalized())
+	await _wait(1.0)
+	_move(Vector3(-1, 0, 0))
+	await _wait(1.0)
+	_move(Vector3.ZERO)
+	await _wait(0.8)
+
+
+func _turn_on_spot() -> void:
+	await _wait(0.3)
+	_controller.aim_override = Vector3.LEFT
+	await _wait(1.0)
+	_controller.aim_override = Vector3.BACK
+	await _wait(1.0)
+
+
+func _draw_sheathe() -> void:
+	await _equip_sword(false)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(1.6)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(1.6)
+
+
+func _sword_combo() -> void:
+	await _equip_sword(true)
+	for i in 3:
+		await _tap_attack()
+		await _wait(0.9)
+	await _wait(0.6)
+
+
+func _sword_heavy() -> void:
+	await _equip_sword(true)
+	await _tap_attack(1.0)
+	await _wait(1.4)
+
+
+func _sword_jog_attack() -> void:
+	await _equip_sword(true)
+	_move(Vector3.RIGHT)
+	await _wait(0.5)
+	await _tap_attack()
+	await _wait(0.6)
+	await _tap_attack()
+	await _wait(0.6)
+	_move(Vector3.ZERO)
+	await _wait(0.8)
+
+
+func _punches() -> void:
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.45)
+	await _tap_attack(0.8)
+	await _wait(1.2)
+
+
+func _shield_block() -> void:
+	await _equip_sword(true, true)
+	_controller.block_override = true
+	await _wait(1.4)
+	_controller.block_override = false
+	await _wait(1.0)
+
+
+func _parry() -> void:
+	await _equip_sword(true)
+	_controller.block_override = true
+	await _wait(0.15)
+	_controller.block_override = false
+	await _wait(1.2)
+
+
+## Plays one action clip straight on the model, no tree (checks the clip).
+func _raw(clip: String) -> void:
+	var m: PixelModel = _void.get(&"visual")
+	for tree in m.get_locomotion_trees():
+		tree.active = false
+	var model := m.get_locomotion_trees()[1].get_parent()
+	var player := AnimationPlayer.new()
+	model.add_child(player)
+	var library := AnimationLibrary.new()
+	var anim: Animation = (
+		m.actions.get_animation(clip)
+		if m.actions.has_animation(clip)
+		else load("res://assets/characters/void_creature/animations/%s.res" % clip)
+	)
+	library.add_animation(&"clip", anim)
+	player.add_animation_library(&"", library)
+	player.play(&"clip")
+	await _wait(player.current_animation_length + 0.2)
+
+
+
+## Prints both feet and the hips (model space) every frame of one
+## locomotion clip played straight on the model, to spot a limp
+## (gait_<clip> as the game plays it, gaitraw_<clip> as imported).
+func _probe_gait(clip: StringName, raw: bool) -> void:
+	var m: PixelModel = _void.get(&"visual")
+	for tree in m.get_locomotion_trees():
+		tree.active = false
+	var model := m.get_locomotion_trees()[1].get_parent()
+	var player := AnimationPlayer.new()
+	model.add_child(player)
+	player.add_animation_library(&"", m.locomotion if raw else m._locomotion_clips)
+	player.play(clip)
+	var skeleton := m.get_simulation_skeleton()
+	var bones := ["LeftFoot", "RightFoot", "Hips", "LeftToes", "RightToes"]
+	for i in roundi(player.current_animation_length * 2.0 * 60.0):
+		await get_tree().process_frame
+		var line := "gait %.3f" % player.current_animation_position
+		for bone: String in bones:
+			var p := skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+			line += " %s=%.3f,%.3f,%.3f" % [bone, p.x, p.y, p.z]
+		print(line)
