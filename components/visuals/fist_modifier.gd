@@ -16,6 +16,10 @@ extends SkeletonModifier3D
 
 ## Curl per side, 0..1. Keys: &"Left", &"Right".
 var amounts: Dictionary = {&"Left": 0.0, &"Right": 0.0}
+## How far an open hand is curled anyway (0..1 of a fist): a relaxed hand,
+## not one flat with the fingers straight out. PixelModel sets it (a little
+## more while jogging).
+var relaxed: float = 0.0
 
 ## Side -> finger bone index (-1 when missing).
 var _bones: Dictionary[StringName, int] = {}
@@ -54,7 +58,7 @@ func _process_modification() -> void:
 	if skeleton == null:
 		return
 	for side: StringName in amounts:
-		var amount: float = amounts[side]
+		var amount := lerpf(relaxed, 1.0, amounts[side])
 		var bone := _bone(skeleton, side)
 		if bone < 0:
 			continue

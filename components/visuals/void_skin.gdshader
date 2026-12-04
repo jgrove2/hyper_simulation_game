@@ -1,8 +1,9 @@
 // A void's skin: a body that reflects no light. Flat unshaded black (no
-// toon bands, no highlights, no shadows on it) with a thin violet rim glow
-// on the silhouette that pulses slowly. rim_strength 0 leaves pure black.
+// toon bands, no highlights, no shadows on it), not even tinted by fog.
+// rim_strength above 0 adds a violet rim glow on the silhouette that pulses
+// slowly; the game leaves it at 0 (pure black).
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled;
+render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled, fog_disabled;
 
 // Same names as toon_model.gdshader, so PixelModel's recolour, glow and hit
 // flash calls work on both. albedo is unused: the skin stays black.

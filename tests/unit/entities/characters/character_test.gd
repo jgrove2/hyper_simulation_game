@@ -104,7 +104,7 @@ func test_player_data_gives_the_player_brain_and_pickups() -> void:
 		"NpcController", "NavigationAgent3D", "LootableComponent", "DropOnDeathComponent"
 	]:
 		assert_object(player.get_node_or_null(path)).is_null()
-	assert_bool(player.facing_indicator.visible).is_true()
+	assert_bool(player.facing_indicator.visible).is_false()
 
 
 func test_npc_brain_drops_the_player_nodes() -> void:

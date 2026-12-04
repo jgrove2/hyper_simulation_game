@@ -94,7 +94,9 @@ enum PixelMode {
 		for i in _materials.size():
 			_materials[i].set_shader_parameter(&"emission", _base_emission[i] * value)
 ## Pulls glowing surfaces this far (metres) towards the camera so recessed
-## eyes still show from the game's high camera angle.
+## eyes still show from the game's high camera angle. It also shows them
+## through the head from the side, so the voids, whose eyes stand out of
+## the face, set 0 (void_creature.tscn).
 @export var emission_depth_bias: float = 0.04
 ## Glow that bleeds from bright pixels (the eyes) onto their neighbours in
 ## the pixel image (0 = none, 1 = strong).
@@ -154,7 +156,8 @@ enum PixelMode {
 	set(value):
 		void_rim_color = value
 		_update_void_params()
-@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.6:
+## 0 (the default) leaves the skin pure black.
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 0.0:
 	set(value):
 		void_rim_strength = value
 		_update_void_params()
@@ -204,11 +207,28 @@ enum PixelMode {
 @export_range(0.0, 90.0) var action_twist_limit_degrees: float = 50.0
 ## Seconds a hand takes to close into a fist or open again (see set_fist).
 @export var fist_time: float = 0.08
+## How curled an open hand is standing (0 = fingers straight, 1 = fist), and
+## jogging (blends in with the jog).
+@export_range(0.0, 1.0) var hand_relaxed: float = 0.35
+@export_range(0.0, 1.0) var hand_relaxed_jog: float = 0.55
 ## Ground speed (m/s) the jog clips show at normal playback. Faster or
 ## slower movement speeds the clips up or down so the feet don't slide.
 @export var locomotion_speed: float = 2.4
 ## How quickly the blend follows a change of direction (higher = snappier).
 @export var locomotion_smoothing: float = 10.0
+## Turning on the spot steps the feet: the locomotion blends this far
+## (0..1) towards the sideways jog on the side of the turn, so the feet
+## shuffle round instead of the body spinning on planted feet. 0 = off.
+@export_range(0.0, 1.0) var shuffle_amount: float = 0.45
+## Turn speed (rad/s) below which standing turns don't shuffle, and the one
+## at which the shuffle is full.
+@export var shuffle_min_turn: float = 0.8
+@export var shuffle_full_turn: float = 5.0
+## Playback speed of the shuffle steps.
+@export var shuffle_time_scale: float = 0.9
+## Seconds a shuffle carries on after the turn stops, so a quick flick of
+## the aim still gets a step or two.
+@export var shuffle_hold: float = 0.25
 
 var state: StringName = &"idle"
 var speed: float = 1.0
@@ -222,6 +242,8 @@ var move_velocity: Vector3 = Vector3.ZERO
 ## Where the locomotion blend is now: x = right, y = forward (see
 ## get_locomotion_target).
 var locomotion_blend: Vector2 = Vector2.ZERO
+## Standing turn speed now (rad/s, + = turning left), eased; drives the shuffle.
+var turn_rate: float = 0.0
 
 var _capture: SubViewport
 var _capture_camera: Camera3D
@@ -239,6 +261,15 @@ const CAPTURE_RIM_CAP := 0.8
 const SCENE_RIM_CAP := 0.95
 ## How much darker than the rim colour a void's pixel outline is.
 const VOID_OUTLINE_DARKEN := 0.45
+## Drawn in 3D, the soft eye glow is gone with the head this side on to the
+## camera (dot of the head's forward and the way to the camera) and full
+## from GLOW_FULL on.
+const GLOW_SIDE_ON := 0.05
+const GLOW_FULL := 0.5
+## Metres the 3D eye glow is pulled towards the camera: past the brow and
+## nose, so they don't cut holes in the halo, while the back of the head
+## (much further) still hides it.
+const GLOW_PULL := 0.06
 ## The void skin materials among _materials.
 var _void_materials: Array[ShaderMaterial] = []
 var _base_emission: Array[Color] = []
@@ -378,10 +409,20 @@ func update_turn(delta: float) -> void:
 	if facing == null or state == &"death" or _ragdolling:
 		return
 	var target := FacingComponent.yaw_of(facing.aim_vector)
+	var before := yaw
 	if turn_speed <= 0.0:
 		yaw = target
 	else:
 		yaw = rotate_toward(yaw, target, turn_speed * delta)
+	if delta > 0.0:
+		var cap := maxf(shuffle_full_turn, 0.001)
+		var rate := clampf(angle_difference(before, yaw) / delta, -cap, cap)
+		# Rises at once, falls from full to nothing over shuffle_hold, so a
+		# flick of the aim still gets a step or two.
+		if absf(rate) >= absf(turn_rate):
+			turn_rate = rate
+		else:
+			turn_rate = move_toward(turn_rate, rate, cap / maxf(shuffle_hold, 0.001) * delta)
 
 
 ## Forward direction the model faces now, on the ground plane.
@@ -652,10 +693,11 @@ func _write_poses(skeleton: Skeleton3D) -> void:
 
 ## Blend position the locomotion is heading for: the move direction in the
 ## model's frame (x = right, y = forward), on the diamond the five clips span
-## (|x| + |y| = 1). Zero when idle, dead or not moving.
+## (|x| + |y| = 1). Zero when idle, dead or not moving, except that a
+## standing turn leans it towards the sideways jog (see get_shuffle).
 func get_locomotion_target() -> Vector2:
 	if state != &"walk" or move_velocity.length() < 0.05:
-		return Vector2.ZERO
+		return Vector2(-signf(turn_rate) * get_shuffle(), 0.0)
 	var forward := get_forward()
 	var right := forward.cross(Vector3.UP)
 	var local := Vector2(move_velocity.dot(right), move_velocity.dot(forward))
@@ -663,8 +705,20 @@ func get_locomotion_target() -> Vector2:
 	return local / total if total > 0.0001 else Vector2.ZERO
 
 
+## How far a standing turn blends into the shuffle step now (0..shuffle_amount).
+func get_shuffle() -> float:
+	if state != &"idle" and not (state == &"walk" and move_velocity.length() < 0.05):
+		return 0.0
+	if _ragdolling or shuffle_full_turn <= shuffle_min_turn:
+		return 0.0
+	var amount := inverse_lerp(shuffle_min_turn, shuffle_full_turn, absf(turn_rate))
+	return clampf(amount, 0.0, 1.0) * shuffle_amount
+
+
 ## Clip playback speed: ground speed over locomotion_speed while walking.
 func get_locomotion_time_scale() -> float:
+	if get_shuffle() > 0.0:
+		return shuffle_time_scale
 	if state != &"walk" or locomotion_speed <= 0.0:
 		return 1.0
 	var ground := Vector2(move_velocity.x, move_velocity.z).length()
@@ -705,7 +759,9 @@ func _update_locomotion(delta: float) -> void:
 
 ## Copies of [param library]'s clips with the hips' sideways drift removed,
 ## so clips downloaded without Mixamo's "In Place" option jog on the spot
-## too. Up and down bob is kept.
+## too, and centred: the hips' average spot over the clip sits on the
+## body's origin (Mixamo's idle leans 5 cm to one side, which put the model
+## beside its collider). Up and down bob is kept.
 static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 	if library == null:
 		return null
@@ -717,23 +773,37 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 				continue
 			if clip.track_get_path(track).get_concatenated_subnames() != "Hips":
 				continue
-			var keys := clip.track_get_key_count(track)
-			if keys < 2:
-				continue
-			var first: Vector3 = clip.track_get_key_value(track, 0)
-			var last: Vector3 = clip.track_get_key_value(track, keys - 1)
-			var drift := Vector3(last.x - first.x, 0.0, last.z - first.z)
-			var span := clip.track_get_key_time(track, keys - 1) - clip.track_get_key_time(track, 0)
-			if drift.length() < 0.05 or span <= 0.0:
-				continue
-			for key in keys:
-				var t := (
-					(clip.track_get_key_time(track, key) - clip.track_get_key_time(track, 0)) / span
-				)
-				var value: Vector3 = clip.track_get_key_value(track, key)
-				clip.track_set_key_value(track, key, value - drift * t)
+			_remove_hips_drift(clip, track)
 		clean.add_animation(clip_name, clip)
 	return clean
+
+
+## Takes the straight-line travel out of a hips position track, then moves
+## the track so its average ground spot is the origin.
+static func _remove_hips_drift(clip: Animation, track: int) -> void:
+	var keys := clip.track_get_key_count(track)
+	if keys == 0:
+		return
+	var first: Vector3 = clip.track_get_key_value(track, 0)
+	var last: Vector3 = clip.track_get_key_value(track, keys - 1)
+	var drift := Vector3(last.x - first.x, 0.0, last.z - first.z)
+	var span := clip.track_get_key_time(track, keys - 1) - clip.track_get_key_time(track, 0)
+	if drift.length() < 0.05 or span <= 0.0:
+		drift = Vector3.ZERO
+	var values: Array[Vector3] = []
+	var centre := Vector3.ZERO
+	for key in keys:
+		var t := 0.0
+		if span > 0.0:
+			t = (clip.track_get_key_time(track, key) - clip.track_get_key_time(track, 0)) / span
+		var value: Vector3 = clip.track_get_key_value(track, key)
+		value -= drift * t
+		values.append(value)
+		centre += value
+	centre /= keys
+	centre.y = 0.0
+	for key in keys:
+		clip.track_set_key_value(track, key, values[key] - centre)
 
 
 ## 2D blend space of the clips: idle in the middle, jogs at the four sides.
@@ -1269,8 +1339,10 @@ func _update_fists(delta: float) -> void:
 	var step := delta / maxf(fist_time, 0.001)
 	for side: StringName in _fist:
 		_fist[side] = move_toward(_fist[side], _fist_target[side], step)
+	var relaxed := lerpf(hand_relaxed, hand_relaxed_jog, clampf(locomotion_blend.length(), 0.0, 1.0))
 	for modifier in _fist_modifiers:
 		modifier.amounts = _fist.duplicate()
+		modifier.relaxed = relaxed
 
 
 ## Every copy of the model: [[model, for_capture], ...]. The capture copy is
@@ -1434,18 +1506,31 @@ func get_glow_intensity() -> float:
 	return _glow_material.get_shader_parameter(&"intensity") if _glow_material != null else 0.0
 
 
-## Glow follows the model's facing: full when the eyes face the camera,
-## gone when they face away, and off once dead.
+## Glow follows the facing: full when the eyes face the camera, gone when
+## they face away, and off once dead. Drawn in 3D it goes by where the head
+## points (attacks and draws turn the head away from the body), and it is
+## gone by the time the camera is side on: the halo would hang in the air
+## past the face. The head hides it from behind (it is depth tested).
 func _update_glow() -> void:
 	if _glow_material == null:
 		return
 	var camera := _get_camera()
 	var to_camera := camera.global_basis.z if camera != null else Vector3.BACK
 	to_camera.y = 0.0
+	var forward := get_forward()
+	var fade_from := -0.25
+	var fade_to := 0.35
+	if pixel_mode == PixelMode.OFF:
+		forward = _head_forward()
+		fade_from = GLOW_SIDE_ON
+		fade_to = GLOW_FULL
+	forward.y = 0.0
 	var facing_amount := (
-		get_forward().dot(to_camera.normalized()) if to_camera.length_squared() > 0.0001 else 1.0
+		forward.normalized().dot(to_camera.normalized())
+		if to_camera.length_squared() > 0.0001 and forward.length_squared() > 0.0001
+		else 1.0
 	)
-	var amount := smoothstep(-0.25, 0.35, facing_amount) * (1.0 - _death)
+	var amount := smoothstep(fade_from, fade_to, facing_amount) * (1.0 - _death)
 	_glow_material.set_shader_parameter(&"intensity", soft_glow * amount)
 	# The pixel image is an orthographic projection onto the display quad's
 	# plane, so put each glow where its eye lands on that plane (not at the
@@ -1454,10 +1539,7 @@ func _update_glow() -> void:
 	if _display == null:
 		return
 	if pixel_mode == PixelMode.OFF:
-		# Drawn in 3D: the glow sits on the eye itself, a little towards the camera.
-		var towards := camera.global_basis.z if camera != null else Vector3.BACK
-		for i in _glows.size():
-			_glows[i].global_position = _glow_anchors[i].global_position + towards * 0.05
+		# Drawn in 3D the glows ride on their anchors (see _rebuild_glows).
 		return
 	var normal := _display.global_basis.z.normalized()
 	var plane_point := _display.global_position
@@ -1488,6 +1570,7 @@ func _rebuild_glows() -> void:
 	_glow_material = ShaderMaterial.new()
 	_glow_material.shader = preload("res://components/visuals/eye_glow.gdshader")
 	_glow_material.set_shader_parameter(&"radius", soft_glow_radius)
+	_glow_material.set_shader_parameter(&"pull", GLOW_PULL if pixel_mode == PixelMode.OFF else 0.0)
 	_spot_color = spots[0][1]
 	_glow_material.set_shader_parameter(
 		&"glow_color", _full_hue(glow_color if glow_color.a > 0.0 else _spot_color)
@@ -1502,8 +1585,6 @@ func _rebuild_glows() -> void:
 		glow.mesh = quad
 		glow.material_override = _glow_material
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glow.top_level = true
-		add_child(glow)
 		var anchor := Node3D.new()
 		anchor.name = "GlowAnchor"
 		var world_pos: Vector3 = spot[0]
@@ -1512,9 +1593,27 @@ func _rebuild_glows() -> void:
 		else:
 			model.add_child(anchor)
 			anchor.global_position = world_pos
+		if pixel_mode == PixelMode.OFF:
+			# Drawn in 3D: on the eye itself, moving with the head in the same
+			# frame (placing it from _process ran a frame behind the
+			# animation, so it trailed the eye), pulled a little towards the
+			# camera in the shader.
+			anchor.add_child(glow)
+		else:
+			glow.top_level = true
+			add_child(glow)
 		_glows.append(glow)
 		_glow_anchors.append(anchor)
 	_update_glow()
+
+
+## Where the head the glows hang on points, in world space (the model's
+## forward without glows).
+func _head_forward() -> Vector3:
+	if _glow_anchors.is_empty() or not _glow_anchors[0].has_meta(&"head_forward"):
+		return get_forward()
+	var attachment := _glow_anchors[0].get_parent() as Node3D
+	return attachment.global_basis * (_glow_anchors[0].get_meta(&"head_forward") as Vector3)
 
 
 ## Follows the nearest bone (the head), so the glow moves with animations.
@@ -1532,7 +1631,10 @@ func _attach_to_nearest_bone(skeleton: Skeleton3D, glow: Node3D, world_pos: Vect
 	attachment.bone_name = skeleton.get_bone_name(best)
 	skeleton.add_child(attachment)
 	attachment.add_child(glow)
-	glow.position = skeleton.get_bone_global_rest(best).affine_inverse() * local
+	var rest := skeleton.get_bone_global_rest(best)
+	glow.position = rest.affine_inverse() * local
+	# The model's forward (+Z) in the bone's own space, for _head_forward.
+	glow.set_meta(&"head_forward", (rest.basis.inverse() * Vector3.BACK).normalized())
 
 
 ## Centres of the glowing (emissive) surfaces in world space, split left and

@@ -191,7 +191,7 @@ func test_player_is_a_void_with_player_controller() -> void:
 	var player := _spawn(PLAYER)
 	assert_object(player).is_instanceof(VoidCreature)
 	assert_object(player.controller).is_instanceof(PlayerController)
-	assert_bool(player.facing_indicator.visible).is_true()
+	assert_bool(player.facing_indicator.visible).is_false()
 	assert_bool(player.is_in_group(&"player")).is_true()
 	player.free()
 
@@ -344,6 +344,19 @@ func test_soft_glow_sits_on_both_eyes_and_follows_the_head() -> void:
 	creature.free()
 
 
+func test_soft_glow_rides_on_the_eye_and_the_head_hides_the_eyes() -> void:
+	var creature := _spawn(VOID)
+	# Children of the anchors, so they move with the head in the same frame
+	# (placed from _process they trailed the animation by a frame).
+	for i in creature.visual.get_glows().size():
+		var glow := creature.visual.get_glows()[i]
+		assert_object(glow.get_parent()).is_same(creature.visual.get_glow_anchors()[i])
+		assert_bool(glow.top_level).is_false()
+	# The eyes are not pulled towards the camera, so the head hides them.
+	assert_float(creature.visual.emission_depth_bias).is_equal(0.0)
+	creature.free()
+
+
 func test_soft_glow_fades_when_facing_away_and_on_death() -> void:
 	var creature := _spawn(VOID)
 	var camera := Camera3D.new()
@@ -354,7 +367,7 @@ func test_soft_glow_fades_when_facing_away_and_on_death() -> void:
 	var brain := _brain(creature)
 	brain.aim_override = Vector3.BACK
 	_step(creature, 2)
-	assert_float(creature.visual.get_glow_intensity()).is_equal_approx(1.0, 0.001)
+	assert_float(creature.visual.get_glow_intensity()).is_equal_approx(creature.visual.soft_glow, 0.001)
 	brain.aim_override = Vector3.FORWARD
 	_step(creature, 2)
 	assert_float(creature.visual.get_glow_intensity()).is_equal(0.0)
@@ -461,6 +474,58 @@ func test_jogging_moves_the_legs() -> void:
 	creature.free()
 
 
+func test_turning_on_the_spot_shuffles_the_feet() -> void:
+	var creature := _spawn(VOID)
+	creature.visual.turn_speed = 6.0
+	var brain := _brain(creature)
+	brain.aim_override = Vector3.FORWARD
+	_step(creature, 60)
+	assert_float(creature.visual.get_shuffle()).is_equal(0.0)
+	# Sweep the aim round to the left (counter-clockwise from above).
+	var angle := 0.0
+	for i in 20:
+		angle += 0.08
+		brain.aim_override = Vector3.FORWARD.rotated(Vector3.UP, angle)
+		_step(creature, 1)
+	assert_float(creature.visual.get_shuffle()).is_greater(0.1)
+	# Left turn: the blend leans to the left-stepping jog.
+	assert_float(creature.visual.get_locomotion_target().x).is_less(0.0)
+	_step(creature, 60)
+	assert_float(creature.visual.get_shuffle()).is_equal(0.0)
+	creature.free()
+
+
+func test_open_hands_rest_curled_and_close_more_when_jogging() -> void:
+	var creature := _spawn(VOID)
+	var brain := _brain(creature)
+	_settle(creature, brain, Vector2.ZERO)
+	var fists := creature.visual.find_children("*", "FistModifier", true, false)
+	assert_int(fists.size()).is_greater(0)
+	for fist: FistModifier in fists:
+		assert_float(fist.relaxed).is_equal_approx(creature.visual.hand_relaxed, 0.01)
+		assert_float(fist.relaxed).is_greater(0.0)
+	_settle(creature, brain, Vector2.UP)
+	for fist: FistModifier in fists:
+		assert_float(fist.relaxed).is_greater(creature.visual.hand_relaxed)
+	creature.free()
+
+
+func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
+	var creature := _spawn(VOID)
+	_step(creature, 5)
+	var contact := creature.get_node("ContactShadow") as ContactShadow
+	contact._process(0.0)
+	var patches := contact.get_patches()
+	assert_int(patches.size()).is_equal(3)
+	for patch in patches:
+		assert_bool(patch.visible).is_true()
+		assert_float(patch.global_position.y).is_equal_approx(creature.global_position.y + contact.lift, 0.001)
+		# Under the body, not off to one side.
+		var offset := patch.global_position - creature.global_position
+		assert_float(Vector2(offset.x, offset.z).length()).is_less(0.3)
+	creature.free()
+
+
 # --- Death ----------------------------------------------------------------------
 
 
@@ -501,3 +566,39 @@ func test_revive_tears_the_ragdoll_down() -> void:
 	for tree in creature.visual.get_locomotion_trees():
 		assert_bool(tree.active).is_true()
 	creature.free()
+
+
+func test_void_models_stand_with_straight_legs() -> void:
+	# The rest pose's legs are what every retargeted clip moves, so an
+	# A-stance there shows as a wide, stiff-legged gait (Fix Silhouette).
+	for path in [
+		"res://assets/characters/void_creature/void_male.glb",
+		"res://assets/characters/void_creature/void_female.glb",
+	]:
+		var model := (load(path) as PackedScene).instantiate()
+		var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		for side in ["Left", "Right"]:
+			var hip := skeleton.get_bone_global_rest(skeleton.find_bone(side + "UpperLeg")).origin
+			var knee := skeleton.get_bone_global_rest(skeleton.find_bone(side + "LowerLeg")).origin
+			var ankle := skeleton.get_bone_global_rest(skeleton.find_bone(side + "Foot")).origin
+			for joint: Vector3 in [knee, ankle]:
+				assert_float(Vector2(joint.x - hip.x, joint.z - hip.z).length()).is_less(0.01)
+		model.free()
+
+
+func test_void_models_curl_the_fingers_from_the_knuckles() -> void:
+	# FistModifier bends HandMiddle1: it must sit at the knuckles, about half
+	# way along the hand, or a fist folds the palm instead.
+	for path in [
+		"res://assets/characters/void_creature/void_male.glb",
+		"res://assets/characters/void_creature/void_female.glb",
+	]:
+		var model := (load(path) as PackedScene).instantiate()
+		var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		for side in ["Left", "Right"]:
+			var wrist := skeleton.get_bone_global_rest(skeleton.find_bone(side + "Hand")).origin
+			var knuckle := skeleton.get_bone_global_rest(
+				skeleton.find_bone("mixamorig_%sHandMiddle1" % side)
+			).origin
+			assert_float(wrist.distance_to(knuckle)).is_greater(0.07)
+		model.free()
