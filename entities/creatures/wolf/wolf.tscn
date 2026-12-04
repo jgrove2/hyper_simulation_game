@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://entities/creatures/creature.gd" id="1_creature"]
 [ext_resource type="Resource" path="res://entities/creatures/wolf/wolf_data.tres" id="2_data"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://components/ragdoll/ragdoll_component.gd" id="31_ragdoll"]
 [ext_resource type="Script" path="res://components/combat/stun_component.gd" id="32_stun"]
 [ext_resource type="Script" path="res://components/visuals/stun_indicator.gd" id="33_stun_indicator"]
+[ext_resource type="Script" path="res://entities/characters/character_preview.gd" id="34_preview"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.3
@@ -71,3 +72,7 @@ health = NodePath("../HealthComponent")
 script = ExtResource("33_stun_indicator")
 stun = NodePath("../StunComponent")
 height = 1.0
+
+[node name="EditorPreview" type="Node3D" parent="."]
+script = ExtResource("34_preview")
+label_height = 1.2

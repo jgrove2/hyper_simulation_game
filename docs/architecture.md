@@ -139,11 +139,12 @@ flowchart TB
     Zoo --> Spawner["Spawner (Marker3D)"]
     Spawner --> CharNode["Character (character.tscn) = VoidCreature<br/>+ bag + equipment + brain nodes"]
     Profile["CharacterData (.tres)<br/>scene, body, appearance, Loadout, brain"] --> Spawner
+    Placeholder["Placeholders under the Spawner<br/>(void_npc.tscn + config, wolf.tscn)"] -- "templates" --> Spawner
     CharNode -- is a --> Void
     Nav["NavigationRegion3D<br/>(zoo_navigation_mesh.tres)"] -- paths --> AI
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
-    Spawner -- "wolf.tres → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
+    Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
     GLB["void_creature.glb<br/>(tools/blender/rig_void_creature.py)"] --> Model
 ```
 
@@ -164,7 +165,8 @@ flowchart TB
   falling back to idle when the art lacks a state. Idle plays at
   `data.idle_animation_speed` (`get_idle_speed()`). No controller = stands
   still.
-- Death is for good; nothing in the game respawns. `_on_died` cancels actions,
+- Death is for good: a body never gets up again (a Spawner with
+  `respawn_on_death` makes a new one instead). `_on_died` cancels actions,
   stops the flash, disables the capsule and the hurtbox shape, sets the
   visual to `death` (glow off, no turning) and activates the
   `RagdollComponent` (see below), pushed by the killing hit: the one the
@@ -197,7 +199,9 @@ drawn by a `PixelModel`
 
 - The zoo's animal. 90 health, 80 stamina,
   5 m/s, lying capsule collision and hurtbox. No brain: it stands still,
-  flashes when hit and tumbles in one piece (BODY ragdoll) when killed. In the
+  flashes when hit and tumbles in one piece (BODY ragdoll) when killed. Has
+  an `EditorPreview` (`CharacterPreview`) like the void NPC: its PixelModel's
+  model and its body's name, no warning (it takes no config). In the
   `animal` group. The zoo places it side-on (its FacingComponent's
   `facing` = EAST; FacingComponent now starts `aim_vector` from `facing`).
 - Model: `assets/characters/wolf/wolf.glb` (low-poly, fur in vertex
@@ -537,8 +541,9 @@ stateDiagram-v2
   `@tool` script): the body's 3D model in its idle pose with the config's
   name above it, so a placed NPC shows in the editor (the real model is runtime pixel art), a warning when no
   `character_data` is set, and it frees itself in game. Drop it in a level
-  and set `character_data` to a config, or let a Spawner build it from a
-  config whose `scene` is `void_npc.tscn`.
+  and set `character_data` to a config, drop it under a Spawner as a
+  placeholder, or let a Spawner build it from a config whose `scene` is
+  `void_npc.tscn`.
 - Void NPC configs (`void_npc/configs/`, CharacterData with `scene` =
   `void_npc.tscn`): `brute_sword.tres` ("Void Brute", the zoo's NPC: NIGHT
   skin, red eyes, full beard, sword, leather vest and cap; 2 health potions
@@ -550,13 +555,39 @@ stateDiagram-v2
 
 `worlds/shared/spawner/spawner.gd` · `Marker3D`
 
-- Levels place characters through spawners, never directly. `spawn()`
-  builds one from `character_data`, turns its FacingComponent to `facing`
-  and adds it as a child (so it stands on the marker). With
-  `spawn_on_ready` (on) it spawns once when the level loads.
-  `spawned(creature)`, `spawned_creatures`, `get_creature()` (the last one).
-- Meant to be extended: wave or random spawners and the NPC creator call
-  `spawn()` or subclass it.
+- Levels place creatures through spawners, never directly. A spawner decides
+  how many, when and where; who comes from its templates.
+- Templates: every Creature placed under it in the editor (a `void_npc.tscn`
+  with its `character_data`, a `wolf.tscn`, ...), plus `character_data` when
+  set. The placeholders show in the editor (their `EditorPreview`) where
+  things appear. In the game the spawner takes them out in `_enter_tree`
+  (children enter after their parent, so none of them becomes ready: no
+  brain, no body), packs each into a PackedScene with its inspector edits and
+  frees it; every spawn is a fresh instance. A placeholder's own position
+  and rotation are ignored.
+- Choice (`order`): `IN_ORDER` cycles through the templates; `RANDOM` picks
+  by weight, from a `spawn_weight` metadata entry on the placeholder (float,
+  1 when missing; 0 = never). `rng` can be seeded.
+- Count: at most `max_alive` (1) alive at once and `max_spawned` ever
+  (0 = no limit). `start()` (called on ready with `spawn_on_ready`, once
+  only) makes the first `max_alive` at once, or `spawn_delay` apart with
+  `stagger_initial`. With `respawn_on_death` (off) each death of one of its
+  creatures queues another `spawn_delay` seconds later. Corpses stay (they
+  are lootable) and do not count as alive. Waiting spawns count down in
+  `tick(delta)` (from `_physics_process`; tests call it).
+- Placement: on the marker, or with `spread_radius` > 0 at a random point in
+  that circle, tried up to 8 times to stay `min_separation` (1 m) from its
+  living creatures, and with `snap_to_navmesh` moved to the closest point of
+  the navigation mesh once the map has synced (before that, or without a
+  mesh, the point stays as picked). Turns each one's FacingComponent to
+  `facing`. Spawned creatures are its children; an NPC's home is where it
+  appeared.
+- `spawn()` makes one now whatever the limits say; `spawned(creature)`,
+  `spawned_creatures` (dead included), `get_creature()` (the last),
+  `get_alive()`, `can_spawn_more()`, `get_template_count()`,
+  `get_pending_count()`.
+- Meant to be extended: proximity or wave triggers call `start()` or
+  `spawn()`.
 
 ### World conventions
 
@@ -1353,8 +1384,10 @@ button so keyboard and gamepad work without a mouse.
 - Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
   onto the ground when the zoo loads. The potions and bread lie 1 m apart,
   and split into single items.
-- A sword pickup and `Spawners`: `%VoidBruteSpawner` (see Game and World)
-  and `%WolfSpawner` at (-4, 0, -6), the wolf side-on (`facing` EAST).
+- A sword pickup and `Spawners`: `%VoidBruteSpawner` (see Game and World;
+  placeholder `VoidBrute`, a `void_npc.tscn` with `brute_sword.tres`) and
+  `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`), the wolf side-on
+  (`facing` EAST). Both keep the defaults: one, once, no respawn.
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
   from the static colliders in the `navigation_source` group (Ground and
   Props, so the crates are obstacles; agent radius 0.5 m). Bake it again

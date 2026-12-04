@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="Script" path="res://worlds/shared/spawner/spawner.gd" id="6_spawner"]
@@ -6,7 +6,8 @@
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="8_pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 [ext_resource type="Script" path="res://worlds/shared/grass/grass_field.gd" id="10_grass"]
-[ext_resource type="Resource" path="res://entities/characters/wolf/wolf.tres" id="11_wolf"]
+[ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="11_wolf"]
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="12_void_npc"]
 [ext_resource type="Resource" path="res://items/consumables/health_potion.tres" id="13_potion"]
 [ext_resource type="Resource" path="res://items/consumables/bread.tres" id="14_bread"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="15_cap"]
@@ -103,14 +104,17 @@ item = ExtResource("40_shield")
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11.5)
 script = ExtResource("6_spawner")
+
+[node name="VoidBrute" parent="Spawners/VoidBruteSpawner" instance=ExtResource("12_void_npc")]
 character_data = ExtResource("7_brute")
 
 [node name="WolfSpawner" type="Marker3D" parent="Spawners"]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -6)
 script = ExtResource("6_spawner")
-character_data = ExtResource("11_wolf")
 facing = 3
+
+[node name="Wolf" parent="Spawners/WolfSpawner" instance=ExtResource("11_wolf")]
 
 [node name="Props" type="Node3D" parent="." groups=["navigation_source"]]
 

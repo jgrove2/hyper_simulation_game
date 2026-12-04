@@ -1,11 +1,13 @@
 @tool
 class_name CharacterPreview
 extends Node3D
-## Stand-in look for a Character while editing a level: the real model is
+## Stand-in look for a creature while editing a level: the real model is
 ## live pixel art that only exists in the running game, so without this a
-## placed character is invisible in the editor. Shows the body's 3D model in
-## its idle pose (the config's body, else the scene's) with the config's name
-## above it, and warns when no data is set. Frees itself when the game runs.
+## placed creature (or a Spawner's placeholder) is invisible in the editor.
+## Shows the body's 3D model in its idle pose (the config's body, else the
+## scene's; else the model on the scene's PixelModel, as on the wolf) with
+## the config's name above it (else the body's). A Character warns when no
+## config is set. Frees itself when the game runs.
 
 const DEFAULT_MODEL := preload("res://assets/characters/void_creature/void_creature.glb")
 const DEFAULT_LOCOMOTION := preload(
@@ -43,7 +45,7 @@ func _process(_delta: float) -> void:
 
 
 func _get_configuration_warnings() -> PackedStringArray:
-	if _get_data() == null:
+	if _get_data() == null and _wants_data():
 		return PackedStringArray(["Set character_data on the parent to choose who this is."])
 	return PackedStringArray()
 
@@ -53,6 +55,23 @@ func _get_configuration_warnings() -> PackedStringArray:
 func _get_data() -> Resource:
 	var parent := get_parent()
 	return parent.get(&"character_data") as Resource if parent != null else null
+
+
+## True when the parent is a Character (it has a character_data slot).
+func _wants_data() -> bool:
+	var parent := get_parent()
+	if parent == null:
+		return false
+	for property in parent.get_property_list():
+		if property["name"] == "character_data":
+			return true
+	return false
+
+
+## The model the parent's PixelModel draws (scenes without a body model).
+func _get_visual_model() -> PackedScene:
+	var model := get_parent().get_node_or_null(^"Model") if get_parent() != null else null
+	return model.get(&"model_scene") as PackedScene if model != null else null
 
 
 ## The body to show: the config's, else the one set on the scene.
@@ -70,11 +89,15 @@ func _refresh() -> void:
 	var body := _get_body()
 	var scene: PackedScene = body.get(&"model_scene") if body != null else null
 	if scene == null:
+		scene = _get_visual_model()
+	if scene == null:
 		scene = DEFAULT_MODEL
 	var shown := "(no character_data)"
 	if data != null:
 		var data_name: String = data.get(&"display_name")
 		shown = data_name if not data_name.is_empty() else data.resource_path.get_file()
+	elif not _wants_data() and body != null:
+		shown = body.get(&"display_name")
 	if scene != _shown_scene:
 		_shown_scene = scene
 		_show_model(scene, body)
@@ -93,9 +116,10 @@ func _show_model(scene: PackedScene, body: Resource) -> void:
 	add_child(_model)
 	# Pose it like the game does at rest instead of the bind pose.
 	var library: AnimationLibrary = body.get(&"locomotion") if body != null else null
-	if library == null:
+	# The default idle only fits the default (void) skeleton.
+	if library == null and scene == DEFAULT_MODEL:
 		library = DEFAULT_LOCOMOTION
-	if not library.has_animation(&"idle"):
+	if library == null or not library.has_animation(&"idle"):
 		return
 	var player := AnimationPlayer.new()
 	player.name = "Pose"
