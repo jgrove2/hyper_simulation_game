@@ -60,10 +60,26 @@ def rerig(arm, body):
         start = wrist.x * sx + length * 0.12
         # The thumb sticks out in front of the palm: it stays on the hand.
         thumb_front = wrist.y - length * 0.17
-        moved = thumbs = 0
+        moved = thumbs = fixed = 0
         for v in body.data.vertices:
             d = v.co.x * sx
-            if d < start or abs(v.co.z - wrist.z) > length * 0.6:
+            if abs(v.co.z - wrist.z) > length * 0.6:
+                continue
+            if d < start:
+                # Wrist verts keep bone heat's forearm/hand blend, but any
+                # finger weight there (from when the finger bones sat by the
+                # wrist) goes to the hand: the fingers now curl from the
+                # knuckles and would tear the wrist.
+                extra = 0.0
+                for g in list(v.groups):
+                    name = body.vertex_groups[g.group].name
+                    if name in names[1:] and g.weight > 0.0:
+                        extra += g.weight
+                        body.vertex_groups[g.group].remove([v.index])
+                if extra > 0.0:
+                    current = next((g.weight for g in v.groups if g.group == g_hand.index), 0.0)
+                    g_hand.add([v.index], current + extra, "REPLACE")
+                    fixed += 1
                 continue
             for g in list(v.groups):
                 if body.vertex_groups[g.group].name in names or g.weight <= 0.0:
@@ -79,7 +95,8 @@ def rerig(arm, body):
                     g.add([v.index], weight, "REPLACE")
             moved += 1
         print(f"{side}: wrist {wrist.x:.3f} length {length:.3f} knuckle {knuckle * sx:.3f}"
-              f" middle {middle * sx:.3f}; reweighted {moved} verts, {thumbs} thumb verts")
+              f" middle {middle * sx:.3f}; reweighted {moved} verts, {thumbs} thumb verts,"
+              f" {fixed} wrist verts off the finger bones")
 
 
 FINGER_SQUEEZE = 0.3  # how much of the finger spread to close up at the fingertips
