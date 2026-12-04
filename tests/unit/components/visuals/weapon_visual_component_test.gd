@@ -60,7 +60,9 @@ func test_drawn_sword_is_in_the_right_hand() -> void:
 func test_drawn_copy_is_toon_shaded() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
-	var drawn_copy := _visual(creature).get_weapon_nodes()[0]
+	# Without pixel art the game-world copy (the second) is the drawn one.
+	var drawn := 1 if creature.visual.pixel_mode == PixelModel.PixelMode.OFF else 0
+	var drawn_copy := _visual(creature).get_weapon_nodes()[drawn]
 	var meshes := drawn_copy.find_children("*", "MeshInstance3D", true, false)
 	assert_int(meshes.size()).is_greater(0)
 	var mesh := meshes[0] as MeshInstance3D

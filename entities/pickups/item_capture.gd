@@ -112,6 +112,8 @@ func _notification(what: int) -> void:
 func add(pickup: Node3D, model: Node3D, radius: float) -> MeshInstance3D:
 	var entry := Entry.new()
 	var look := PixelModel.new()
+	# Items stay pixel art: dress the copies for a capture.
+	look.pixel_mode = PixelModel.PixelMode.FULL
 	entry.pivot = Node3D.new()
 	var copy := model.duplicate() as Node3D
 	entry.pivot.add_child(copy)

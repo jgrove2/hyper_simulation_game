@@ -264,7 +264,9 @@ The player and every humanoid NPC use it.
 `components/visuals/pixel_model.gd` · `Node3D`, plus `toon_model.gdshader`
 and `pixel_display.gdshader`
 
-- Live pixel art from a rigged 3D model. A SubViewport with its own
+- Draws a rigged 3D model, by default straight into the scene (`pixel_mode`
+  OFF, see "Void skin and pixel modes"). In the pixel art modes: live pixel
+  art from the model. A SubViewport with its own
   World3D holds a toon-shaded copy of the model and an orthographic camera
   that copies the game camera's angle; its texture (one texel per
   `pixel_size` metres; 128 × 128 px for the void's 2.4 m box) goes on a
@@ -357,19 +359,29 @@ PixelModel's `pixel_mode` and "Void skin" exports.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
   passes it to the void skin's `skin_tint`, which tints the rim (60%).
   `get_surface_color` still reports it.
-- `PixelMode`: `FULL` (pixel art, the default), `SILHOUETTE` (pixel art, but
+- `PixelMode`: `OFF` (the default for every creature: the voids and the
+  wolves are drawn as real 3D), `FULL` (pixel art), `SILHOUETTE` (pixel art, but
   the mist and specks are painted at full screen resolution) and `OFF` (no
   pixel art: the game-world copy, normally shadow only, is drawn with the
   toon/void materials and casts shadows; the display is hidden and the
   capture stops rendering; soft eye glows sit on the eyes). Changing it
-  rebuilds both copies.
+  rebuilds both copies. The pixel modes stay so they can be switched back
+  on (VoidData `pixel_mode`, or `pixel_mode` on the Model node). Items on
+  the ground and inventory icons are still pixel art: ItemCapture and
+  ItemIcons dress their copies with a FULL PixelModel. Soft eye glows find
+  their spots from the mesh's imported materials, so they work on the
+  drawn game-world copy too.
 - In the capture modes the void skin leaves the inside pure black and
   `pixel_display.gdshader` paints `void_color` + mist + specks into texels
   that are pure black (once per texel at the texel's screen position in
   FULL, per screen pixel in SILHOUETTE). The capture's fresnel rim is
   halved (`CAPTURE_RIM_SCALE`, alone it reads as scattered dots) and the
   1-texel outline becomes the rim colour, darkened (`VOID_OUTLINE_DARKEN`).
-  In OFF the void skin draws everything itself (`draw_layers`).
+  In OFF the void skin draws everything itself (`draw_layers`); the rim is
+  wider and stronger there by default (`void_rim_width` 0.5,
+  `void_rim_strength` 1.6) so the outline reads at the default zoom, and
+  capped at 0.95 (`SCENE_RIM_CAP`, under the bloom threshold) as the
+  capture caps it at 0.8 (`CAPTURE_RIM_CAP`).
 - Eye bloom: the zoo's WorldEnvironment has glow on (HDR threshold 1.05,
   screen blend). `bloom_boost` (VoidData `eye_bloom`, 2.0) multiplies
   pixels at least `glow_threshold` (0.85) bright in the display, or the

@@ -36,15 +36,17 @@ extends Node3D
 ## weapons can be added again.
 signal models_rebuilt
 
-## How the model is drawn.
+## How the model is drawn. The game draws everything in 3D (OFF); the pixel
+## art modes stay so they can be switched back on.
 enum PixelMode {
-	## Pixel art: the capture on the display quad (the default).
+	## Pixel art: the capture on the display quad.
 	FULL,
 	## Pixel art, but a void skin's mist and specks are painted at full
 	## screen resolution: only the silhouette (and rim, eyes) is pixelated.
 	SILHOUETTE,
-	## No pixel art: the model is drawn straight into the 3D scene (the
-	## shadow copy becomes the drawn copy) and the capture is switched off.
+	## No pixel art (the default): the model is drawn straight into the 3D
+	## scene (the shadow copy becomes the drawn copy) and the capture is
+	## switched off.
 	OFF,
 }
 
@@ -56,7 +58,7 @@ enum PixelMode {
 		if is_node_ready():
 			_rebuild_models()
 ## Pixel art or not (see PixelMode). Changing it rebuilds both copies.
-@export var pixel_mode: PixelMode = PixelMode.FULL:
+@export var pixel_mode: PixelMode = PixelMode.OFF:
 	set(value):
 		if value == pixel_mode:
 			return
@@ -155,12 +157,12 @@ enum PixelMode {
 	set(value):
 		void_rim_color = value
 		_update_void_params()
-@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.0:
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.6:
 	set(value):
 		void_rim_strength = value
 		_update_void_params()
 ## How far in from the silhouette the rim reaches (0..1).
-@export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.3:
+@export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.5:
 	set(value):
 		void_rim_width = value
 		_update_void_params()
@@ -248,6 +250,11 @@ var _display_material: ShaderMaterial
 var _materials: Array[ShaderMaterial] = []
 ## Fresnel rim strength inside a capture, relative to void_rim_strength.
 const CAPTURE_RIM_SCALE := 0.5
+## Brightest the rim may get (below the bloom threshold, so only the eyes
+## bloom): in a capture under the display's glow threshold, in the scene
+## under the WorldEnvironment glow's HDR threshold.
+const CAPTURE_RIM_CAP := 0.8
+const SCENE_RIM_CAP := 0.95
 ## How much darker than the rim colour a void's pixel outline is.
 const VOID_OUTLINE_DARKEN := 0.45
 ## The void skin materials among _materials.
@@ -1399,6 +1406,7 @@ func _set_void_params(material: ShaderMaterial) -> void:
 		&"rim_strength", void_rim_strength * (CAPTURE_RIM_SCALE if in_capture else 1.0)
 	)
 	material.set_shader_parameter(&"rim_width", void_rim_width)
+	material.set_shader_parameter(&"rim_cap", CAPTURE_RIM_CAP if in_capture else SCENE_RIM_CAP)
 	material.set_shader_parameter(&"mist_strength", void_mist_strength)
 	material.set_shader_parameter(&"star_density", void_star_density)
 	material.set_shader_parameter(&"drift_speed", void_drift_speed)
@@ -1569,7 +1577,10 @@ func _find_glow_spots(model: Node3D) -> Array:
 		if mesh_instance.mesh == null:
 			continue
 		for surface in mesh_instance.mesh.get_surface_count():
-			var source := mesh_instance.get_active_material(surface) as BaseMaterial3D
+			# The imported material: the drawn copy's own is replaced by toon.
+			var source := mesh_instance.mesh.surface_get_material(surface) as BaseMaterial3D
+			if source == null:
+				source = mesh_instance.get_active_material(surface) as BaseMaterial3D
 			if source == null or not source.emission_enabled:
 				continue
 			var vertices: PackedVector3Array = mesh_instance.mesh.surface_get_arrays(surface)[

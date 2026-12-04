@@ -16,6 +16,8 @@ func before_test() -> void:
 	_camera.position = Vector3(0, 6, 8)
 	add_child(_camera)
 	_model = PixelModel.new()
+	# Most of this suite is about the pixel capture; the game draws in 3D.
+	_model.pixel_mode = PixelModel.PixelMode.FULL
 	_model.facing = _facing
 	_model.model_scene = GLB
 	_model.camera_override = _camera
@@ -26,6 +28,12 @@ func after_test() -> void:
 	_model.free()
 	_camera.free()
 	_facing.free()
+
+
+func test_draws_in_3d_by_default() -> void:
+	var model := PixelModel.new()
+	assert_int(model.pixel_mode).is_equal(PixelModel.PixelMode.OFF)
+	model.free()
 
 
 func test_capture_resolution_follows_pixel_size() -> void:

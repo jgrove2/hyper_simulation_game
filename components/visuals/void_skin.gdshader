@@ -31,8 +31,8 @@ uniform float drift_speed = 1.0;
 // On: draw the mist and specks here (the model is drawn straight into the
 // scene). Off: inside a pixel capture, keep the inside pure black.
 uniform bool draw_layers = false;
-// Brightest the rim may get inside a capture, below the display's glow
-// threshold so only the eyes bloom.
+// Brightest the rim may get, below the bloom threshold so only the eyes
+// bloom (PixelModel sets it per copy).
 uniform float rim_cap = 0.8;
 
 void fragment() {
@@ -47,7 +47,7 @@ void fragment() {
 	vec3 glow = tint * rim * rim_strength * pulse;
 	vec3 color;
 	if (draw_layers) {
-		color = void_color.rgb + glow
+		color = void_color.rgb + min(glow, vec3(rim_cap))
 			+ void_layers(FRAGCOORD.xy, TIME, mist_strength, star_density, drift_speed, 1.0);
 	} else {
 		color = min(glow, vec3(rim_cap));

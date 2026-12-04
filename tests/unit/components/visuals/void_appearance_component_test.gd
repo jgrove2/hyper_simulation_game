@@ -120,12 +120,14 @@ func test_shapes_hang_on_the_head_of_both_copies_in_the_skin_shade() -> void:
 	# The drawn shape is toon shaded in the skin shade, like the body; the
 	# beard a touch lighter (its tone) so it shows against the chest.
 	var plum := VoidAppearance.skin_color_of(VoidAppearance.SkinShade.PLUM)
-	var mesh := tops[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	# Without pixel art the game-world copy (the second) is the drawn one.
+	var drawn := 1 if creature.visual.pixel_mode == PixelModel.PixelMode.OFF else 0
+	var mesh := tops[drawn].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	assert_object(material).is_not_null()
 	assert_that(material.get_shader_parameter(&"albedo")).is_equal(plum)
 	var beard_mesh := (
-		faces[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		faces[drawn].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	)
 	var beard_material := beard_mesh.get_surface_override_material(0) as ShaderMaterial
 	assert_that(beard_material.get_shader_parameter(&"albedo")).is_equal(plum.lightened(BEARD.tone))
