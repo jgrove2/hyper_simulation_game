@@ -53,13 +53,19 @@ func load_world(scene: PackedScene) -> void:
 	player.global_transform = world.player_spawn.global_transform
 	if camera_rig == null:
 		_spawn_camera_rig()
-	else:
-		camera_rig.snap_to_target()
+	_face_spawn()
 	inventory_screen.drop_parent = world
 	help_label.text = _controls_text
 	if not world.hint.is_empty():
 		help_label.text += " " + world.hint
 	world_loaded.emit(world)
+
+
+## Puts the camera behind the player, both looking the way the spawn does.
+func _face_spawn() -> void:
+	camera_rig.yaw = world.player_spawn.global_rotation.y
+	camera_rig.snap_to_target()
+	player.facing.face_towards(camera_rig.get_forward())
 
 
 func _spawn_player() -> void:

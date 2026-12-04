@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## CameraRig: following with lag, 90 degree turns, zoom and pitch.
+## CameraRig: following with lag, free look, zoom, shoulder and walls.
 
 const CAMERA_RIG := preload("res://entities/camera/camera_rig.tscn")
 
@@ -14,7 +14,6 @@ func before_test() -> void:
 	_rig = CAMERA_RIG.instantiate()
 	_rig.target = _target
 	_rig.handle_input = false
-	_rig.rotate_duration = 0.0
 	add_child(_rig)
 
 
@@ -29,16 +28,44 @@ func test_starts_on_target() -> void:
 	)
 
 
-func test_rotate_steps_ninety_degrees() -> void:
-	var steps: Array[int] = []
-	_rig.rotated.connect(func(s: int) -> void: steps.append(s))
-	_rig.rotate_step(1)
-	assert_float(_rig.get_target_yaw()).is_equal_approx(PI / 2.0, 0.001)
-	assert_float(_rig.rotation.y).is_equal_approx(PI / 2.0, 0.001)
-	_rig.rotate_step(-1)
-	_rig.rotate_step(-1)
-	assert_float(_rig.get_target_yaw()).is_equal_approx(-PI / 2.0, 0.001)
-	assert_array(steps).contains_exactly([1, 0, -1])
+func test_look_turns_and_tilts() -> void:
+	var pitch_before := _rig.pitch_degrees
+	_rig.look(Vector2(90, 10))
+	assert_float(_rig.yaw).is_equal_approx(-PI / 2.0, 0.001)
+	assert_float(_rig.rotation.y).is_equal_approx(-PI / 2.0, 0.001)
+	assert_float(_rig.pitch_degrees).is_equal_approx(pitch_before + 10.0, 0.001)
+	assert_vector(_rig.get_forward()).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 0.001)
+
+
+func test_pitch_is_clamped() -> void:
+	_rig.look(Vector2(0, 1000))
+	assert_float(_rig.pitch_degrees).is_equal(_rig.pitch_max)
+	_rig.look(Vector2(0, -1000))
+	assert_float(_rig.pitch_degrees).is_equal(_rig.pitch_min)
+
+
+func test_camera_sits_over_the_shoulder() -> void:
+	assert_float(_rig.camera.position.x).is_equal_approx(_rig.shoulder_offset, 0.001)
+
+
+func test_wall_pulls_the_camera_in() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(20, 20, 0.2)
+	wall.add_child(shape)
+	add_child(wall)
+	wall.global_position = _rig.global_position + Vector3(0, 0, 2)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_rig._process(0.0)
+	assert_float(_rig.camera.global_position.z).is_less(wall.global_position.z)
+	wall.free()
+	_rig._process(0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_rig._process(0.0)
+	assert_float(_rig.camera.position.z).is_equal_approx(_rig.zoom_distance, 0.001)
 
 
 func test_zoom_is_clamped() -> void:
@@ -59,27 +86,3 @@ func test_follows_target_with_lag() -> void:
 	var x := _rig.global_position.x
 	assert_float(x).is_greater(3.0)
 	assert_float(x).is_less(10.0)
-
-
-func test_eased_rotation_takes_the_short_way_past_180() -> void:
-	# Three quick left turns put the target at 270 degrees, which the
-	# transform reports as -90. The fourth turn must ease from 270 to 360,
-	# never sweeping back through 0.
-	_rig.rotate_step(1)
-	_rig.rotate_step(1)
-	_rig.rotate_step(1)
-	_rig.rotate_duration = 0.2
-	_rig.rotate_step(1)
-	for i in 12:
-		await get_tree().process_frame
-		assert_float(_rig.current_yaw).is_between(3.0 * PI / 2.0 - 0.001, 2.0 * PI + 0.001)
-	await get_tree().create_timer(0.3).timeout
-	assert_float(_rig.current_yaw).is_equal_approx(2.0 * PI, 0.001)
-
-
-func test_eased_rotation_right_from_zero_goes_to_minus_90() -> void:
-	_rig.rotate_duration = 0.2
-	_rig.rotate_step(-1)
-	for i in 6:
-		await get_tree().process_frame
-		assert_float(_rig.current_yaw).is_between(-PI / 2.0 - 0.001, 0.001)

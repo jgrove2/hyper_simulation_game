@@ -55,7 +55,7 @@ func test_forward_input_walks_north_and_faces_north() -> void:
 func test_forward_after_camera_rotation_walks_west() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := _calm(runner)
-	zoo.camera_rig.rotate_step(1)
+	zoo.camera_rig.look(Vector2(-90, 0))
 	var start := zoo.player.global_position
 	zoo.player.controller.move_override = Vector2.UP
 	await runner.simulate_frames(30)
@@ -250,3 +250,24 @@ func test_dead_player_ignores_input() -> void:
 	assert_bool(zoo.player.attack.is_busy()).is_false()
 	zoo.inventory_screen.open()
 	assert_bool(zoo.inventory_screen.is_open()).is_false()
+
+
+func test_looking_around_turns_the_player_only_when_armed_or_moving() -> void:
+	var runner := scene_runner(ZOO)
+	var zoo := _calm(runner)
+	var player := zoo.player
+	await runner.simulate_frames(5)
+	var start := player.facing.aim_vector
+	zoo.camera_rig.look(Vector2(90, 0))
+	await runner.simulate_frames(10)
+	assert_vector(player.facing.aim_vector).is_equal_approx(start, Vector3.ONE * 0.001)
+	var sword: WeaponData = load("res://items/weapons/generic_sword.tres")
+	player.weapon.equip(sword)
+	player.weapon_visual.draw(false)
+	await runner.simulate_frames(10)
+	var forward := zoo.camera_rig.get_forward()
+	assert_vector(player.facing.aim_vector).is_equal_approx(forward, Vector3.ONE * 0.001)
+	player.weapon_visual.sheathe(false)
+	zoo.camera_rig.look(Vector2(90, 0))
+	await runner.simulate_frames(10)
+	assert_vector(player.facing.aim_vector).is_equal_approx(forward, Vector3.ONE * 0.001)

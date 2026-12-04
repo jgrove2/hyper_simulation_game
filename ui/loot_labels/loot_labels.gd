@@ -8,8 +8,8 @@ extends CanvasLayer
 ## overlap: a tag that would cover another moves up, with a thin line down to
 ## its item.
 ##
-## It also tells the PickupComponent which item the mouse is over (the item
-## itself or its tag). Clicks are left alone: left click stays attack.
+## It also tells the PickupComponent which item is at the middle of the screen
+## (the item itself or its tag; the mouse is captured for the camera). Clicks are left alone: left click stays attack.
 
 @export var pickups: PickupComponent
 @export var prompt: PickupPrompt
@@ -190,14 +190,14 @@ func find_hovered(mouse: Vector2) -> ItemPickup:
 
 
 func _update_hover() -> void:
-	# The mouse only counts while it is the device being aimed with.
-	var player := pickups.controller as PlayerController
-	var aiming := player != null and player.aim_device == PlayerController.AimDevice.MOUSE
-	if mouse_override == null and not aiming:
+	# With the mouse captured for the camera, the middle of the screen points.
+	if mouse_override == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		pickups.set_hovered(null)
 		return
 	var mouse: Vector2 = (
-		mouse_override if mouse_override != null else get_viewport().get_mouse_position()
+		mouse_override
+		if mouse_override != null
+		else get_viewport().get_visible_rect().get_center()
 	)
 	pickups.set_hovered(find_hovered(mouse))
 
