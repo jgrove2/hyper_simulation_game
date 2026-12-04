@@ -8,8 +8,13 @@ extends Node
 ## The weapon is added to every copy of the model (the drawn one and the
 ## shadow one), and again whenever the model is rebuilt.
 ##
-## Drawing plays the weapon's draw clip and moves the weapon into the hand at
-## its grab time; sheathing plays the draw clip backwards, puts the weapon
+## Drawing plays the weapon's draw clip and moves the weapon into the hand
+## once the hand is at the hilt: from its grab time on, when the hand is
+## within [constant GRAB_REACH] of the hilt or starts moving away from it
+## inside [constant GRAB_NEAR],
+## and at the latest [constant MAX_GRAB_WAIT] after the grab time (the layers
+## over the clip, spine and hips, keep the hand from landing on the clip's
+## spot, and when it gets there depends on the body). Sheathing plays the draw clip backwards, puts the weapon
 ## back on the body, then plays the release clip. Without clips it snaps.
 ## VoidCreature draws on an attack press while sheathed, without attacking.
 ## An attack started some other way snaps the weapon into the hand. The weapon
@@ -20,6 +25,14 @@ extends Node
 signal drawn_changed(drawn: bool)
 
 enum Stage { IDLE, DRAWING, SHEATHING, RELEASING }
+
+## Drawing: the hand this close to the hilt takes the weapon (metres).
+const GRAB_REACH := 0.1
+## Drawing: within this, the hand turning away from the hilt takes it too
+## (further out a turn is a stutter in the blend, not the hand going past).
+const GRAB_NEAR := 0.22
+## Drawing: seconds past the grab time the hand may still be on its way.
+const MAX_GRAB_WAIT := 0.25
 
 @export var model: PixelModel
 @export var weapon: WeaponComponent
@@ -57,6 +70,8 @@ var _grip_from := Quaternion.IDENTITY
 var _grip_to := Quaternion.IDENTITY
 var _grip_progress: float = 1.0
 var _serial: int = 0
+## Drawing: the closest the hand has been to the hilt so far.
+var _closest_gap: float = INF
 
 
 func _ready() -> void:
@@ -89,6 +104,7 @@ func draw(animated: bool = true) -> void:
 		return
 	if animated and not drawn and model != null and model.has_action(data.draw_clip):
 		_reaching = true
+		_closest_gap = INF
 		_serial = model.play_action(data.draw_clip, 0.0, 0.0, false, data.draw_reach_time)
 		_set_stage(Stage.DRAWING)
 	else:
@@ -204,7 +220,7 @@ func _update_stage(delta: float) -> void:
 				_reaching = false
 				_stage_time -= data.draw_reach_time
 				model.set_action_speed(1.0)
-			if _stage_time >= data.draw_grab_time:
+			if not drawn and _stage_time >= data.draw_grab_time and _hand_at_hilt(data):
 				drawn = true
 			if _stage_time >= length:
 				_set_stage(Stage.IDLE)
@@ -220,6 +236,28 @@ func _update_stage(delta: float) -> void:
 		Stage.RELEASING:
 			if _stage_time >= model.get_action_length(data.sheathe_release_clip):
 				_set_stage(Stage.IDLE)
+
+
+## Whether the drawing hand should take the weapon now (see the class notes).
+func _hand_at_hilt(data: WeaponData) -> bool:
+	if _stage_time >= data.draw_grab_time + MAX_GRAB_WAIT:
+		return true
+	var gap := get_hand_to_hilt()
+	if gap <= GRAB_REACH or (_closest_gap < GRAB_NEAR and gap > _closest_gap + 0.01):
+		return true
+	_closest_gap = minf(_closest_gap, gap)
+	return false
+
+
+## Distance from where the hand holds the weapon to where the sheathed
+## weapon's grip is (INF without a model copy).
+func get_hand_to_hilt() -> float:
+	for rig in _rigs:
+		if is_instance_valid(rig.hand) and is_instance_valid(rig.weapon):
+			var grip := rig.hand.global_transform * rig.hand_offset.origin
+			var hilt := rig.holster_point.global_transform * rig.sheathed_offset.origin
+			return grip.distance_to(hilt)
+	return INF
 
 
 func _update_armed_idle() -> void:

@@ -185,6 +185,27 @@ func test_clips_with_root_motion_are_made_in_place() -> void:
 	assert_float(absf(original_last.x - first.x)).is_greater(0.5)
 
 
+
+func test_clips_are_centred_on_the_origin() -> void:
+	# Mixamo's idle shifts the hips about 5 cm to one side.
+	var source := AnimationLibrary.new()
+	source.add_animation(&"idle", load("res://assets/characters/void_creature/animations/idle.res"))
+	var original := source.get_animation(&"idle")
+	var clean := PixelModel._make_in_place(source).get_animation(&"idle")
+	var track := clean.find_track(^"%GeneralSkeleton:Hips", Animation.TYPE_POSITION_3D)
+	var keys := clean.track_get_key_count(track)
+	var centre := Vector3.ZERO
+	var original_centre := Vector3.ZERO
+	for key in keys:
+		centre += clean.track_get_key_value(track, key)
+		original_centre += original.track_get_key_value(track, key)
+	centre /= keys
+	original_centre /= keys
+	assert_float(Vector2(centre.x, centre.z).length()).is_less(0.001)
+	assert_float(Vector2(original_centre.x, original_centre.z).length()).is_greater(0.03)
+	# Height is untouched.
+	assert_float(centre.y).is_equal_approx(original_centre.y, 0.0001)
+
 # --- Ragdoll ------------------------------------------------------------------
 
 

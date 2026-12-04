@@ -242,13 +242,17 @@ The player and every humanoid NPC use it.
   (128): the PixelModel captures a 2.4 m square at 128 × 128 px (about
   53 px per metre, the creature about 80 px tall), much finer than the
   0.06 m sprites. It overrides `sprite_pixel_size`. `eye_glow` (2.5)
-  multiplies the eyes' emission; `eye_soft_glow` (1.0) and
-  `eye_soft_glow_radius` (0.08 m) set the smooth glow over them;
+  multiplies the eyes' emission; `eye_soft_glow` (0.45) and
+  `eye_soft_glow_radius` (0.04 m) set the smooth glow over them;
   `eye_halo` (0, off) is an optional pixel-art halo instead
   (PixelModel `emission_strength` / `soft_glow` / `glow_halo`).
-  Glowing surfaces keep their hue (no clipping to white) and are pulled
-  4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
-  show from the high camera, while the head hides them from behind.
+  Glowing surfaces keep their hue (no clipping to white). PixelModel can
+  pull them towards the camera (`emission_depth_bias`, 0.04 m by default)
+  so recessed eyes show from the high camera, but that also shows them
+  through the side of the head, so `void_creature.tscn` sets 0: the void
+  models' eyeballs stand 4 mm out of the closed lids MakeHuman's skin
+  draws over them (`rerig_void_hands.push_eyes_forward`), and the head
+  hides them from the side and behind.
 - Void skin and pixel mode knobs: see "Void skin and pixel modes".
 - `entities/void_creature/generic_void.tres` (ring off, male),
   `entities/void_creature/generic_void_female.tres` (ring off, `void_female.glb`),
@@ -306,7 +310,22 @@ and `pixel_display.gdshader`
   `locomotion_speed` (0.5–2×). `idle` and `death` aim the blend at the
   centre. Clips are copied with the hips' sideways drift removed
   (`_make_in_place`), so downloads without Mixamo's "In Place" still jog
-  on the spot.
+  on the spot, and shifted so the hips' average ground spot over the clip
+  is the body's origin (Mixamo's Standing Idle leans about 5 cm to one
+  side, which put the model beside its collider).
+- `locomotion_speed` (VoidData `jog_animation_speed`) is the ground speed
+  the jog clips show at 1× playback, measured from the planted foot: 2.1
+  m/s on void_male, 1.9 on void_female (`generic_void_female.tres`). It
+  was 2.4, so at the 3.5 m/s walk the feet slid along under the body,
+  which read as floating.
+- Turning on the spot shuffles: `update_turn` keeps `turn_rate` (rad/s,
+  + = left, capped at `shuffle_full_turn`, falling to 0 over
+  `shuffle_hold` once the turn stops). Standing still, `get_shuffle()`
+  rises from `shuffle_min_turn` (0.8) to `shuffle_full_turn` (5) rad/s up
+  to `shuffle_amount` (0.45), and the blend target leans that far towards
+  the sideways jog on the side of the turn (`jog_left` for a left turn),
+  played at `shuffle_time_scale` (0.9): small steps instead of spinning on
+  planted feet.
 - Actions (`actions` library, `play_action`): layers over the locomotion in
   the AnimationTree, bottom to top. `armed_upper` + `armed` hold the weapon
   arm in the armed idle (`set_armed_idle`): forearm and hand fully, shoulder
@@ -350,9 +369,10 @@ and `pixel_display.gdshader`
 - The void's skin reflects no light. PixelModel gives every surface whose
   imported material is named `void_surface` (`void_creature.tscn` sets
   `&"void_skin"`) the void skin instead of toon shading: flat unshaded
-  black (no bands, highlights or received shadows) with a thin fresnel rim
-  in `void_rim_color` (#8a3cff) and a slow noise pulse. `void_rim_strength`
-  0 leaves pure black (and gives the pixel outline its plain colour back).
+  black (no bands, highlights, received shadows or fog). The default
+  `void_rim_strength` is 0: pure black, as Justin asked on 2026-12-04.
+  Above 0 it adds a fresnel rim in `void_rim_color` (#8a3cff) with a slow
+  noise pulse (and the pixel outline takes the rim colour).
   The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
   use `void_skin`, so beards and hair turn void too.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
@@ -362,20 +382,27 @@ and `pixel_display.gdshader`
   wolves are drawn as real 3D) and `FULL` (pixel art). In OFF the
   game-world copy, normally shadow only, is drawn with the toon/void
   materials and casts shadows; the display is hidden and the capture stops
-  rendering; soft eye glows sit on the eyes. Changing the mode rebuilds both
+  rendering; soft eye glows sit on the eyes: children of the head-bone
+  anchors, so they move with the head in the same frame (placing them from
+  `_process` ran a frame behind the animation and they trailed the eyes),
+  pulled 6 cm towards the camera in the shader (`GLOW_PULL`, past brow and
+  nose) and depth tested, so the back of the head hides them. They fade by
+  where the head points (`GLOW_SIDE_ON` 0.05 to `GLOW_FULL` 0.5 of the
+  head's forward towards the camera), so they are gone side on, where the
+  halo would hang past the face. Changing the mode rebuilds both
   copies. Pixel art stays so it can be switched back on (VoidData
   `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
   inventory icons are still pixel art: ItemCapture and ItemIcons dress
   their copies with a FULL PixelModel. Soft eye glows find their spots from
   the mesh's imported materials, so they work on the drawn game-world copy.
-- Rim tuning: in the scene the rim is wide and strong by default
-  (`void_rim_width` 0.5, `void_rim_strength` 1.6) so the outline reads at
+- Rim tuning (when turned on): `void_rim_width` 0.5 and a
+  `void_rim_strength` around 1.6 make the outline read at
   the default zoom, capped at 0.95 (`SCENE_RIM_CAP`, under the bloom
   threshold). In a capture it is halved (`CAPTURE_RIM_SCALE`; alone it
   reads as scattered dots), capped at 0.8 (`CAPTURE_RIM_CAP`) and the
   1-texel outline becomes the rim colour, darkened (`VOID_OUTLINE_DARKEN`).
 - Eye bloom: the zoo's WorldEnvironment has glow on (HDR threshold 1.05,
-  screen blend). `bloom_boost` (VoidData `eye_bloom`, 2.0) multiplies the
+  screen blend). `bloom_boost` (VoidData `eye_bloom`, 1.3) multiplies the
   toon shader's glowing surfaces in OFF, or pixels at least `glow_threshold`
   (0.85) bright in the display in FULL, so only the eyes pass 1 and bloom.
 - VoidData knobs: `pixel_mode`, `eye_bloom`, `void_rim_color`,
@@ -419,7 +446,16 @@ Mixamo stay local). The old `void_creature.glb` (built by
 `tools/blender/rig_void_creature.py`, with a separate `Shorts` mesh) stays in
 the repo for now but nothing in the game uses it.
 
-- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose.
+- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose for
+  the arms only: the legs keep MakeHuman's A-stance (feet apart, knees
+  slightly forward). Godot keeps each bone's rest offset when it plays a
+  retargeted clip, so that stance showed in every clip as a wide,
+  stiff-legged gait. Both imports therefore turn on Godot's rest fixer
+  "Fix Silhouette" (threshold 1°) with every bone but the upper and lower
+  legs in its filter, which straightens just the legs at import time. The
+  feet twist if fixed, and fixing the spine and head stood the body bolt
+  upright and moved the head away from where PixelModel puts the eye glows
+  (it places them from the mesh's unfixed eye positions).
 - One mesh, `Body`, skinned to one `Armature`. Material slot 0 is
   `void_skin` (16062a, darker than the old model's VIOLET 350a5a), slot 1
   `void_eye` (emissive violet). VoidAppearanceComponent and PixelModel find
@@ -443,6 +479,16 @@ the repo for now but nothing in the game uses it.
   need to fit tighter.
 - Rebuild: `blender -b -P tools/blender/build_void_mh.py -- <makehuman/data dir>
   <out_dir> <male|female> [muscle] [weight] [male height]`.
+- Hands: `tools/blender/rerig_void_hands.py` (run by the build, or on its
+  own on a rigged .blend: `blender -b <void_x_rigged.blend> -P
+  tools/blender/rerig_void_hands.py -- <out.glb>`) puts the Hand bone from
+  wrist to knuckles, `HandMiddle1` knuckles to middle joint and
+  `HandMiddle4` to the fingertips, and weights palm and thumb to Hand and
+  the fingers to the finger bones. MakeHuman's `hand-3` joint, which the
+  build first uses, sits 3 cm past the wrist, so FistModifier folded the
+  palm in half instead of closing the fingers on a hilt. The installed
+  Blender is 4.0.2; the .blend files were first saved by 4.2 and reopen
+  with warnings only.
 
 ### Humanoid animations
 
@@ -712,10 +758,11 @@ stateDiagram-v2
 
 `entities/camera/camera_rig.tscn` · `Node3D` > Pitch > Camera3D
 
-- Follows `target` with lag (`follow_speed` 8), perspective, pitched 35
-  degrees down (`pitch_degrees`), looking at 0.7 m above the target
+- Follows `target` with lag (`follow_speed` 8), perspective, pitched 30
+  degrees down (`pitch_degrees`), looking at 1.0 m above the target
   (`look_height`). Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
-  mouse wheel (D-pad up/down) zooms 6 to 14 m with easing.
+  mouse wheel (D-pad up/down) zooms 3.5 to 14 m with easing, starting
+  close at 5 m (`zoom_distance`).
 - `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
   the press, not halfway through the ease.
 - The ease runs on `current_yaw`, an unwrapped float, never on a value read
@@ -1374,6 +1421,29 @@ live-pixelated characters.
   It never stomps on a time scale something else set, and `enabled = false`
   turns it off (tests that step real frames).
 
+### Relaxed hands
+
+- FistModifier curls open hands to `relaxed` of a fist; PixelModel sets it
+  from `hand_relaxed` (0.35, standing) to `hand_relaxed_jog` (0.55) with
+  the jog blend, so hands hang loosely cupped instead of flat with the
+  fingers straight out. A fist (weapon, punch) still closes fully.
+- `rerig_void_hands.close_fingers` draws MakeHuman's splayed fingers 30%
+  closer together at the tips (marks the .blend `fingers_closed` so it
+  runs once).
+
+### ContactShadow
+
+`components/visuals/contact_shadow.gd` (+ `.gdshader`) · on `void_creature.tscn`
+
+- Soft black patches on the ground: a wide faint one under the hips
+  (`body_radius` 0.34 m, `body_strength` 0.6) and one under each foot
+  (`foot_radius` 0.15 m, `foot_strength` 0.85) that fades as the foot
+  lifts (gone `foot_fade_height` 0.18 m up). The sun's shadow falls well
+  off to the side, so nothing dark touched the ground at the feet and the
+  black voids read as hovering. Follows the drawn skeleton
+  (`PixelModel.get_simulation_skeleton`), placed after the animation
+  (`process_priority` 100), drawn `lift` 1.5 cm above the body's origin.
+
 ### BoneFrames
 
 `components/visuals/bone_frames.gd` · static helper
@@ -1384,6 +1454,14 @@ live-pixelated characters.
   `body_target` (the model's own axes at a bone) and `bone_offset` (a
   model-space target turned into the offset under the attachment), all from
   the rest pose so they hold for any humanoid on the shared bone map.
+- WeaponVisualComponent's draw moves the weapon to the hand when the hand
+  gets to the hilt, not at a fixed time: from `draw_grab_time` on, once the
+  hand's grip point is within `GRAB_REACH` (0.1 m) of the sheathed grip, or
+  turns away from it inside `GRAB_NEAR` (0.22 m), and at the latest
+  `MAX_GRAB_WAIT` (0.25 s) later. With the spine and hips partly the
+  locomotion's, the hand reaches the hilt a few frames after the clip's
+  own grab frame (it used to take the sword 25 to 30 cm early) and passes
+  10 to 15 cm in front of it.
 
 ## UI and scenes
 

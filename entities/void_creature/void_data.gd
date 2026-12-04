@@ -22,8 +22,10 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 	"res://assets/characters/void_creature/animations/combat.tres"
 )
 ## Ground speed (m/s) the jog clips show at normal playback; moving faster or
-## slower speeds them up or down to keep the feet planted.
-@export var jog_animation_speed: float = 2.4
+## slower speeds them up or down to keep the feet planted. Measured from the
+## planted foot on void_male (2.1); the shorter female body sets 1.9. It
+## was 2.4, so the feet slid along under the body.
+@export var jog_animation_speed: float = 2.1
 ## Resolution of the square pixel-art capture around the character, in
 ## pixels per side. The capture box is 2.4 m, so 128 px is about 53 px per
 ## metre (the creature is about 80 px tall). Overrides sprite_pixel_size.
@@ -34,21 +36,21 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 ## (0 = none). Off by default: the soft glow below looks cleaner.
 @export_range(0.0, 1.0, 0.05) var eye_halo: float = 0.0
 ## Smooth full-resolution glow drawn over the eyes, outside the pixel art.
-@export_range(0.0, 3.0, 0.05) var eye_soft_glow: float = 1.0
+@export_range(0.0, 3.0, 0.05) var eye_soft_glow: float = 0.45
 ## Radius of the soft glow around each eye, in metres.
-@export var eye_soft_glow_radius: float = 0.08
+@export var eye_soft_glow_radius: float = 0.04
 ## Pixel art or not: OFF (drawn straight into the scene, the default) or
 ## FULL (pixel art). See PixelModel.PixelMode.
 @export var pixel_mode: PixelModel.PixelMode = PixelModel.PixelMode.OFF
 ## How far past white the eyes go so the scene's glow blooms them (1 = none).
-@export_range(1.0, 8.0, 0.1) var eye_bloom: float = 2.0
+@export_range(1.0, 8.0, 0.1) var eye_bloom: float = 1.3
 
 @export_subgroup("Void skin")
-## The skin reflects no light: flat black with a thin rim glow on the
-## silhouette (void_rim_strength 0 = none). An appearance's skin shade
-## tints the rim.
+## The skin reflects no light: flat black. A rim glow on the silhouette
+## can be turned up with void_rim_strength (0, the default, = none). An
+## appearance's skin shade tints the rim.
 @export var void_rim_color: Color = Color("8a3cff")
-@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.6
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 0.0
 ## How far in from the silhouette the rim reaches (0..1).
 @export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.5
 

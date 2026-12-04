@@ -40,7 +40,10 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:Armature/Skeleton3D": {
-"retarget/bone_map": Resource("res://assets/characters/shared/humanoid_bone_map.tres")
+"retarget/bone_map": Resource("res://assets/characters/shared/humanoid_bone_map.tres"),
+"retarget/rest_fixer/fix_silhouette/enable": true,
+"retarget/rest_fixer/fix_silhouette/filter": [&"Hips", &"Spine", &"Chest", &"UpperChest", &"Neck", &"Head", &"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand", &"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand", &"LeftFoot", &"RightFoot", &"LeftToes", &"RightToes"],
+"retarget/rest_fixer/fix_silhouette/threshold": 1.0
 }
 }
 }
