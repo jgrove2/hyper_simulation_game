@@ -64,3 +64,10 @@ func test_death_ragdolls_for_good() -> void:
 	hit.amount = 5.0
 	assert_float(wolf.hurtbox.receive_hit(hit)).is_equal(0.0)
 	wolf.free()
+
+
+func test_editor_preview_is_gone_in_game() -> void:
+	var wolf := _spawn()
+	await await_idle_frame()
+	assert_object(wolf.get_node_or_null("EditorPreview")).is_null()
+	wolf.free()
