@@ -272,8 +272,6 @@ func test_void_surface_gets_the_void_skin_and_eyes_stay_toon() -> void:
 	assert_int(_model.get_void_materials().size()).is_equal(1)
 	var skin := _model.get_void_materials()[0]
 	assert_str(_shader_of(skin)).is_equal("void_skin.gdshader")
-	# Inside the capture the inside stays black for the display to paint.
-	assert_bool(skin.get_shader_parameter(&"draw_layers")).is_false()
 	var eyes := 0
 	for material in _model.get_toon_materials():
 		if _shader_of(material) == "toon_model.gdshader":
@@ -281,34 +279,29 @@ func test_void_surface_gets_the_void_skin_and_eyes_stay_toon() -> void:
 			var emission: Color = material.get_shader_parameter(&"emission")
 			assert_float(emission.get_luminance()).is_greater(0.1)
 	assert_int(eyes).is_equal(1)
-	var display := _model.get_display().material_override as ShaderMaterial
-	assert_bool(display.get_shader_parameter(&"void_layers_enabled")).is_true()
-	assert_bool(display.get_shader_parameter(&"void_layers_pixelated")).is_true()
 
 
-func test_void_knobs_reach_the_skin_and_the_display() -> void:
+func test_void_rim_knobs_reach_the_skin_and_the_outline() -> void:
 	_model.void_surface = &"void_skin"
 	_model.void_rim_color = Color.RED
-	_model.void_rim_width = 0.5
-	_model.void_mist_strength = 2.0
-	_model.void_star_density = 0.25
-	_model.void_drift_speed = 3.0
+	_model.void_rim_width = 0.4
 	_model.void_rim_strength = 2.0
 	var skin := _model.get_void_materials()[0]
 	assert_that(skin.get_shader_parameter(&"rim_color")).is_equal(Color.RED)
-	assert_float(skin.get_shader_parameter(&"rim_width")).is_equal(0.5)
-	assert_float(skin.get_shader_parameter(&"mist_strength")).is_equal(2.0)
-	assert_float(skin.get_shader_parameter(&"star_density")).is_equal(0.25)
-	assert_float(skin.get_shader_parameter(&"drift_speed")).is_equal(3.0)
+	assert_float(skin.get_shader_parameter(&"rim_width")).is_equal(0.4)
+	# In a capture the rim is halved and capped lower (the outline carries it).
 	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(
 		2.0 * PixelModel.CAPTURE_RIM_SCALE
 	)
-	var display := _model.get_display().material_override as ShaderMaterial
-	assert_float(display.get_shader_parameter(&"void_mist_strength")).is_equal(2.0)
-	assert_float(display.get_shader_parameter(&"void_drift_speed")).is_equal(3.0)
+	assert_float(skin.get_shader_parameter(&"rim_cap")).is_equal(PixelModel.CAPTURE_RIM_CAP)
 	# The pixel outline is the rim colour, dimmed.
+	var display := _model.get_display().material_override as ShaderMaterial
 	var outline: Color = display.get_shader_parameter(&"outline_color")
 	assert_float(outline.r).is_greater(outline.g)
+	# No rim: the plain outline is back.
+	_model.void_rim_strength = 0.0
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(0.0)
+	assert_that(display.get_shader_parameter(&"outline_color")).is_equal(_model.outline_color)
 
 
 func test_skin_shade_tints_the_void_rim_only() -> void:
@@ -319,15 +312,6 @@ func test_skin_shade_tints_the_void_rim_only() -> void:
 	_model.set_surface_color(&"void_skin", Color(0, 0, 0, 0))
 	var cleared: Color = skin.get_shader_parameter(&"skin_tint")
 	assert_float(cleared.a).is_equal(0.0)
-
-
-func test_silhouette_mode_paints_the_void_at_full_resolution() -> void:
-	_model.void_surface = &"void_skin"
-	_model.pixel_mode = PixelModel.PixelMode.SILHOUETTE
-	assert_bool(_model.get_display().visible).is_true()
-	var display := _model.get_display().material_override as ShaderMaterial
-	assert_bool(display.get_shader_parameter(&"void_layers_enabled")).is_true()
-	assert_bool(display.get_shader_parameter(&"void_layers_pixelated")).is_false()
 
 
 func test_off_mode_draws_the_game_world_copy_and_stops_the_capture() -> void:
@@ -342,8 +326,10 @@ func test_off_mode_draws_the_game_world_copy_and_stops_the_capture() -> void:
 		assert_bool(mesh.visible).is_true()
 		assert_int(mesh.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 		assert_object(mesh.get_surface_override_material(0)).is_instanceof(ShaderMaterial)
+	# In the scene the rim is full strength, capped under the bloom threshold.
 	var skin := _model.get_void_materials()[0]
-	assert_bool(skin.get_shader_parameter(&"draw_layers")).is_true()
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(_model.void_rim_strength)
+	assert_float(skin.get_shader_parameter(&"rim_cap")).is_equal(PixelModel.SCENE_RIM_CAP)
 	# Back to pixel art.
 	_model.pixel_mode = PixelModel.PixelMode.FULL
 	assert_bool(_model.get_display().visible).is_true()

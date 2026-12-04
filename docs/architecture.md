@@ -344,55 +344,45 @@ and `pixel_display.gdshader`
 
 ### Void skin and pixel modes
 
-`components/visuals/void_skin.gdshader`, `void_layers.gdshaderinc`, plus
-PixelModel's `pixel_mode` and "Void skin" exports.
+`components/visuals/void_skin.gdshader`, plus PixelModel's `pixel_mode` and
+"Void skin" exports.
 
 - The void's skin reflects no light. PixelModel gives every surface whose
   imported material is named `void_surface` (`void_creature.tscn` sets
-  `&"void_skin"`) the void skin instead of toon shading: unshaded near black
-  (#050008), no bands, highlights or received shadows, a thin fresnel rim
-  in `void_rim_color` (#8a3cff) with a slow noise pulse, and inside a very
-  dark violet mist (three drifting value-noise layers) with sparse twinkling
-  specks, both in screen pixels so they stay put while the body moves over
-  them. The eyes (`void_eye`) keep the toon shader and their glow. Body
-  shapes use `void_skin`, so beards and hair turn void too.
+  `&"void_skin"`) the void skin instead of toon shading: flat unshaded
+  black (no bands, highlights or received shadows) with a thin fresnel rim
+  in `void_rim_color` (#8a3cff) and a slow noise pulse. `void_rim_strength`
+  0 leaves pure black (and gives the pixel outline its plain colour back).
+  The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
+  use `void_skin`, so beards and hair turn void too.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
   passes it to the void skin's `skin_tint`, which tints the rim (60%).
   `get_surface_color` still reports it.
 - `PixelMode`: `OFF` (the default for every creature: the voids and the
-  wolves are drawn as real 3D), `FULL` (pixel art), `SILHOUETTE` (pixel art, but
-  the mist and specks are painted at full screen resolution) and `OFF` (no
-  pixel art: the game-world copy, normally shadow only, is drawn with the
-  toon/void materials and casts shadows; the display is hidden and the
-  capture stops rendering; soft eye glows sit on the eyes). Changing it
-  rebuilds both copies. The pixel modes stay so they can be switched back
-  on (VoidData `pixel_mode`, or `pixel_mode` on the Model node). Items on
-  the ground and inventory icons are still pixel art: ItemCapture and
-  ItemIcons dress their copies with a FULL PixelModel. Soft eye glows find
-  their spots from the mesh's imported materials, so they work on the
-  drawn game-world copy too.
-- In the capture modes the void skin leaves the inside pure black and
-  `pixel_display.gdshader` paints `void_color` + mist + specks into texels
-  that are pure black (once per texel at the texel's screen position in
-  FULL, per screen pixel in SILHOUETTE). The capture's fresnel rim is
-  halved (`CAPTURE_RIM_SCALE`, alone it reads as scattered dots) and the
+  wolves are drawn as real 3D) and `FULL` (pixel art). In OFF the
+  game-world copy, normally shadow only, is drawn with the toon/void
+  materials and casts shadows; the display is hidden and the capture stops
+  rendering; soft eye glows sit on the eyes. Changing the mode rebuilds both
+  copies. Pixel art stays so it can be switched back on (VoidData
+  `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
+  inventory icons are still pixel art: ItemCapture and ItemIcons dress
+  their copies with a FULL PixelModel. Soft eye glows find their spots from
+  the mesh's imported materials, so they work on the drawn game-world copy.
+- Rim tuning: in the scene the rim is wide and strong by default
+  (`void_rim_width` 0.5, `void_rim_strength` 1.6) so the outline reads at
+  the default zoom, capped at 0.95 (`SCENE_RIM_CAP`, under the bloom
+  threshold). In a capture it is halved (`CAPTURE_RIM_SCALE`; alone it
+  reads as scattered dots), capped at 0.8 (`CAPTURE_RIM_CAP`) and the
   1-texel outline becomes the rim colour, darkened (`VOID_OUTLINE_DARKEN`).
-  In OFF the void skin draws everything itself (`draw_layers`); the rim is
-  wider and stronger there by default (`void_rim_width` 0.5,
-  `void_rim_strength` 1.6) so the outline reads at the default zoom, and
-  capped at 0.95 (`SCENE_RIM_CAP`, under the bloom threshold) as the
-  capture caps it at 0.8 (`CAPTURE_RIM_CAP`).
 - Eye bloom: the zoo's WorldEnvironment has glow on (HDR threshold 1.05,
-  screen blend). `bloom_boost` (VoidData `eye_bloom`, 2.0) multiplies
-  pixels at least `glow_threshold` (0.85) bright in the display, or the
-  toon shader's glowing surfaces in OFF, so only the eyes pass 1 and
-  bloom. The rim is capped at 0.8 in the capture so it stays under it.
+  screen blend). `bloom_boost` (VoidData `eye_bloom`, 2.0) multiplies the
+  toon shader's glowing surfaces in OFF, or pixels at least `glow_threshold`
+  (0.85) bright in the display in FULL, so only the eyes pass 1 and bloom.
 - VoidData knobs: `pixel_mode`, `eye_bloom`, `void_rim_color`,
-  `void_rim_strength`, `void_rim_width`, `void_mist_strength`,
-  `void_star_density`, `void_drift_speed`. VoidCreature copies them onto
-  its PixelModel in `apply_data` (the mode before the model, so a change
+  `void_rim_strength`, `void_rim_width`. VoidCreature copies them onto its
+  PixelModel in `apply_data` (the mode before the model, so a change
   rebuilds once).
-- Screenshots of the three modes: `reports/void_skin/` (gitignored).
+- Screenshots: `reports/no_pixel/` (gitignored).
 
 ### RagdollComponent
 

@@ -76,9 +76,6 @@ func apply_data() -> void:
 		visual.void_rim_color = void_data.void_rim_color
 		visual.void_rim_strength = void_data.void_rim_strength
 		visual.void_rim_width = void_data.void_rim_width
-		visual.void_mist_strength = void_data.void_mist_strength
-		visual.void_star_density = void_data.void_star_density
-		visual.void_drift_speed = void_data.void_drift_speed
 	_apply_appearance()
 
 

@@ -37,27 +37,20 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 @export_range(0.0, 3.0, 0.05) var eye_soft_glow: float = 1.0
 ## Radius of the soft glow around each eye, in metres.
 @export var eye_soft_glow_radius: float = 0.08
-## Pixel art or not: OFF (drawn straight into the scene, the default),
-## FULL (pixel art) or SILHOUETTE (pixel-art outline, the void skin's mist
-## at full resolution). See PixelModel.PixelMode.
+## Pixel art or not: OFF (drawn straight into the scene, the default) or
+## FULL (pixel art). See PixelModel.PixelMode.
 @export var pixel_mode: PixelModel.PixelMode = PixelModel.PixelMode.OFF
 ## How far past white the eyes go so the scene's glow blooms them (1 = none).
 @export_range(1.0, 8.0, 0.1) var eye_bloom: float = 2.0
 
 @export_subgroup("Void skin")
-## The skin reflects no light: near black, a thin rim glow on the
-## silhouette, and inside a drifting mist with specks fixed on screen.
-## An appearance's skin shade tints the rim.
+## The skin reflects no light: flat black with a thin rim glow on the
+## silhouette (void_rim_strength 0 = none). An appearance's skin shade
+## tints the rim.
 @export var void_rim_color: Color = Color("8a3cff")
 @export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.6
 ## How far in from the silhouette the rim reaches (0..1).
 @export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.5
-## Dark violet mist inside the body (0 = none).
-@export_range(0.0, 4.0, 0.05) var void_mist_strength: float = 1.0
-## Pinprick specks inside the body (0 = none).
-@export_range(0.0, 4.0, 0.05) var void_star_density: float = 1.0
-## Speed of the mist, specks and rim pulse.
-@export_range(0.0, 4.0, 0.05) var void_drift_speed: float = 1.0
 
 @export_group("Void")
 ## This kind's look: skin shade, eye colour and body shapes ("hair",

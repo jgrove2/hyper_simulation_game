@@ -283,25 +283,19 @@ func test_sword_swing_flattens_grass_without_a_ground_swoosh() -> void:
 
 func test_void_skin_and_pixel_mode_come_from_data() -> void:
 	var data := VoidData.new()
-	data.pixel_mode = PixelModel.PixelMode.SILHOUETTE
+	data.pixel_mode = PixelModel.PixelMode.FULL
 	data.eye_bloom = 3.0
 	data.void_rim_color = Color.CYAN
 	data.void_rim_strength = 1.5
 	data.void_rim_width = 0.2
-	data.void_mist_strength = 0.5
-	data.void_star_density = 2.0
-	data.void_drift_speed = 0.25
 	var creature := _spawn(VOID, data)
 	var model := creature.visual
 	assert_str(model.void_surface).is_equal("void_skin")
-	assert_int(model.pixel_mode).is_equal(PixelModel.PixelMode.SILHOUETTE)
+	assert_int(model.pixel_mode).is_equal(PixelModel.PixelMode.FULL)
 	assert_float(model.bloom_boost).is_equal(3.0)
 	assert_that(model.void_rim_color).is_equal(Color.CYAN)
 	assert_float(model.void_rim_strength).is_equal(1.5)
 	assert_float(model.void_rim_width).is_equal(0.2)
-	assert_float(model.void_mist_strength).is_equal(0.5)
-	assert_float(model.void_star_density).is_equal(2.0)
-	assert_float(model.void_drift_speed).is_equal(0.25)
 	assert_int(model.get_void_materials().size()).is_equal(1)
 	creature.free()
 
@@ -311,8 +305,9 @@ func test_void_without_pixel_art_is_drawn_in_the_scene() -> void:
 	data.pixel_mode = PixelModel.PixelMode.OFF
 	var creature := _spawn(VOID, data)
 	assert_bool(creature.visual.get_display().visible).is_false()
+	assert_int(creature.visual.pixel_mode).is_equal(PixelModel.PixelMode.OFF)
 	var skin := creature.visual.get_void_materials()[0]
-	assert_bool(skin.get_shader_parameter(&"draw_layers")).is_true()
+	assert_float(skin.get_shader_parameter(&"rim_cap")).is_equal(PixelModel.SCENE_RIM_CAP)
 	creature.free()
 
 

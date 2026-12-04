@@ -5,8 +5,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
-#include "res://components/visuals/void_layers.gdshaderinc"
-
 uniform sampler2D image : source_color, filter_nearest, repeat_disable;
 uniform vec4 outline_color : source_color = vec4(0.06, 0.02, 0.1, 1.0);
 uniform bool outline = true;
@@ -18,17 +16,6 @@ uniform float glow_threshold : hint_range(0.0, 1.0) = 0.85;
 // Pixels at least this bright (the eyes) are pushed past 1 by glow_boost so
 // the scene's glow (bloom) picks them up and nothing else.
 uniform float glow_boost = 1.0;
-
-// Void skin: texels the capture left pure black (void_skin.gdshader) get the
-// void colour plus the drifting mist and specks, in screen space.
-uniform bool void_layers_enabled = false;
-// On: the layers are sampled once per pixel-art texel (pixelated like the
-// rest). Off: at full screen resolution, so only the silhouette is pixelated.
-uniform bool void_layers_pixelated = true;
-uniform vec4 void_color : source_color = vec4(0.0196, 0.0, 0.0314, 1.0);
-uniform float void_mist_strength = 1.0;
-uniform float void_star_density = 1.0;
-uniform float void_drift_speed = 1.0;
 
 // Sorts the picture as if it were this many metres nearer to the camera,
 // without moving it on screen (items lying in grass).
@@ -57,13 +44,6 @@ void fragment() {
 	ivec2 size = textureSize(image, 0);
 	ivec2 p = clamp(ivec2(UV * vec2(size)), ivec2(0), size - 1);
 	vec4 c = texelFetch(image, p, 0);
-	// Screen pixels per texel, and where this texel's centre is on screen
-	// (the quad faces the camera, so its UV axes are the screen's).
-	vec2 uv_per_px = vec2(dFdx(UV.x), dFdy(UV.y));
-	float texel_px = abs(1.0 / (uv_per_px.x * float(size.x)));
-	vec2 centre_uv = (vec2(p) + 0.5) / vec2(size);
-	vec2 texel_screen = FRAGCOORD.xy + (centre_uv - UV) / uv_per_px;
-	bool is_void = false;
 	if (c.a < 0.5) {
 		float near = max(
 			max(coverage(p + ivec2(1, 0), size), coverage(p - ivec2(1, 0), size)),
@@ -72,8 +52,6 @@ void fragment() {
 			discard;
 		}
 		c = outline_color;
-	} else if (void_layers_enabled && max(c.r, max(c.g, c.b)) < 0.002) {
-		is_void = true;
 	}
 	if (glow_halo > 0.0) {
 		vec3 glow = vec3(0.0);
@@ -91,12 +69,7 @@ void fragment() {
 		}
 		c.rgb = mix(c.rgb, max(c.rgb, glow), glow_halo);
 	}
-	if (is_void) {
-		vec2 at = void_layers_pixelated ? texel_screen : FRAGCOORD.xy;
-		float speck = void_layers_pixelated ? texel_px * 0.75 : 1.0;
-		c.rgb = void_color.rgb + void_layers(
-			at, TIME, void_mist_strength, void_star_density, void_drift_speed, speck);
-	} else if (glow_boost > 1.0 && max(c.r, max(c.g, c.b)) >= glow_threshold) {
+	if (glow_boost > 1.0 && max(c.r, max(c.g, c.b)) >= glow_threshold) {
 		c.rgb *= glow_boost;
 	}
 	ALBEDO = c.rgb;

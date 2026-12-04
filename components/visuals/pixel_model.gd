@@ -36,14 +36,11 @@ extends Node3D
 ## weapons can be added again.
 signal models_rebuilt
 
-## How the model is drawn. The game draws everything in 3D (OFF); the pixel
-## art modes stay so they can be switched back on.
+## How the model is drawn. The game draws everything in 3D (OFF); pixel
+## art stays so it can be switched back on.
 enum PixelMode {
 	## Pixel art: the capture on the display quad.
 	FULL,
-	## Pixel art, but a void skin's mist and specks are painted at full
-	## screen resolution: only the silhouette (and rim, eyes) is pixelated.
-	SILHOUETTE,
 	## No pixel art (the default): the model is drawn straight into the 3D
 	## scene (the shadow copy becomes the drawn copy) and the capture is
 	## switched off.
@@ -150,7 +147,7 @@ enum PixelMode {
 			return
 		void_surface = value
 		if is_node_ready():
-			_update_display_void()
+			_update_display_outline()
 			_rebuild_models()
 ## Colour of the rim glow on the void skin's silhouette.
 @export var void_rim_color: Color = Color("8a3cff"):
@@ -165,21 +162,6 @@ enum PixelMode {
 @export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.5:
 	set(value):
 		void_rim_width = value
-		_update_void_params()
-## Strength of the dark violet mist drifting inside the body (0 = none).
-@export_range(0.0, 4.0, 0.05) var void_mist_strength: float = 1.0:
-	set(value):
-		void_mist_strength = value
-		_update_void_params()
-## How many pinprick specks show inside the body (0 = none).
-@export_range(0.0, 4.0, 0.05) var void_star_density: float = 1.0:
-	set(value):
-		void_star_density = value
-		_update_void_params()
-## Speed of the mist, the specks and the rim pulse (1 = normal).
-@export_range(0.0, 4.0, 0.05) var void_drift_speed: float = 1.0:
-	set(value):
-		void_drift_speed = value
 		_update_void_params()
 
 @export_group("Locomotion")
@@ -1343,7 +1325,7 @@ func _apply_toon(mesh_instance: MeshInstance3D, in_capture: bool = true) -> void
 		)
 		if is_void:
 			toon.shader = preload("res://components/visuals/void_skin.gdshader")
-			toon.set_shader_parameter(&"draw_layers", not in_capture)
+			toon.set_meta(&"in_capture", in_capture)
 			_void_materials.append(toon)
 		else:
 			toon.shader = preload("res://components/visuals/toon_model.gdshader")
@@ -1388,7 +1370,7 @@ func _apply_pixel_mode() -> void:
 	_capture.render_target_update_mode = (
 		SubViewport.UPDATE_DISABLED if off else SubViewport.UPDATE_ALWAYS
 	)
-	_update_display_void()
+	_update_display_outline()
 	_update_bloom()
 
 
@@ -1401,42 +1383,28 @@ func _set_void_params(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"rim_color", void_rim_color)
 	# Inside a capture the outline carries most of the rim; the pixelated
 	# fresnel rim alone reads as scattered dots.
-	var in_capture: bool = not material.get_shader_parameter(&"draw_layers")
+	var in_capture: bool = material.get_meta(&"in_capture", false)
 	material.set_shader_parameter(
 		&"rim_strength", void_rim_strength * (CAPTURE_RIM_SCALE if in_capture else 1.0)
 	)
 	material.set_shader_parameter(&"rim_width", void_rim_width)
 	material.set_shader_parameter(&"rim_cap", CAPTURE_RIM_CAP if in_capture else SCENE_RIM_CAP)
-	material.set_shader_parameter(&"mist_strength", void_mist_strength)
-	material.set_shader_parameter(&"star_density", void_star_density)
-	material.set_shader_parameter(&"drift_speed", void_drift_speed)
 
 
 func _update_void_params() -> void:
 	for material in _void_materials:
 		_set_void_params(material)
-	_update_display_void()
+	_update_display_outline()
 
 
-## The display paints the void's mist and specks into the black the capture
-## leaves inside a void skin (pixelated in FULL, full resolution in SILHOUETTE).
-func _update_display_void() -> void:
+## A void's pixel outline is its rim glow, dimmed.
+func _update_display_outline() -> void:
 	if _display_material == null:
 		return
-	_display_material.set_shader_parameter(
-		&"void_layers_enabled", not void_surface.is_empty() and pixel_mode != PixelMode.OFF
-	)
-	_display_material.set_shader_parameter(
-		&"void_layers_pixelated", pixel_mode == PixelMode.FULL
-	)
-	# A void's pixel outline is its rim glow, dimmed.
 	var outline := outline_color
-	if not void_surface.is_empty():
+	if not void_surface.is_empty() and void_rim_strength > 0.0:
 		outline = void_rim_color.darkened(VOID_OUTLINE_DARKEN)
 	_display_material.set_shader_parameter(&"outline_color", outline)
-	_display_material.set_shader_parameter(&"void_mist_strength", void_mist_strength)
-	_display_material.set_shader_parameter(&"void_star_density", void_star_density)
-	_display_material.set_shader_parameter(&"void_drift_speed", void_drift_speed)
 
 
 func _update_bloom() -> void:
