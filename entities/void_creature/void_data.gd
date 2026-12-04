@@ -22,8 +22,10 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 	"res://assets/characters/void_creature/animations/combat.tres"
 )
 ## Ground speed (m/s) the jog clips show at normal playback; moving faster or
-## slower speeds them up or down to keep the feet planted.
-@export var jog_animation_speed: float = 2.4
+## slower speeds them up or down to keep the feet planted. Measured from the
+## planted foot on void_male (2.1); the shorter female body sets 1.9. It
+## was 2.4, so the feet slid along under the body.
+@export var jog_animation_speed: float = 2.1
 ## Resolution of the square pixel-art capture around the character, in
 ## pixels per side. The capture box is 2.4 m, so 128 px is about 53 px per
 ## metre (the creature is about 80 px tall). Overrides sprite_pixel_size.

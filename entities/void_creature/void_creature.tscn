@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://entities/void_creature/void_creature.gd" id="1_void"]
 [ext_resource type="Resource" path="res://entities/void_creature/generic_void.tres" id="16_data"]
@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://components/combat/stun_component.gd" id="42_stun"]
 [ext_resource type="Script" path="res://components/combat/parry_component.gd" id="43_parry"]
 [ext_resource type="Script" path="res://components/visuals/stun_indicator.gd" id="44_stun_indicator"]
+[ext_resource type="Script" path="res://components/visuals/contact_shadow.gd" id="45_contact_shadow"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.25
@@ -77,6 +78,10 @@ facing = NodePath("../FacingComponent")
 model_scene = ExtResource("12_glb")
 void_surface = &"void_skin"
 emission_depth_bias = 0.0
+
+[node name="ContactShadow" type="Node3D" parent="." node_paths=PackedStringArray("model")]
+script = ExtResource("45_contact_shadow")
+model = NodePath("../Model")
 
 [node name="FacingIndicator" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
 script = ExtResource("15_indicator")

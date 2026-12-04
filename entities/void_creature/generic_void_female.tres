@@ -7,3 +7,4 @@
 script = ExtResource("1_data")
 display_name = "Void Creature (Female)"
 model_scene = ExtResource("2_model")
+jog_animation_speed = 1.9

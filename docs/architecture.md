@@ -313,6 +313,19 @@ and `pixel_display.gdshader`
   on the spot, and shifted so the hips' average ground spot over the clip
   is the body's origin (Mixamo's Standing Idle leans about 5 cm to one
   side, which put the model beside its collider).
+- `locomotion_speed` (VoidData `jog_animation_speed`) is the ground speed
+  the jog clips show at 1× playback, measured from the planted foot: 2.1
+  m/s on void_male, 1.9 on void_female (`generic_void_female.tres`). It
+  was 2.4, so at the 3.5 m/s walk the feet slid along under the body,
+  which read as floating.
+- Turning on the spot shuffles: `update_turn` keeps `turn_rate` (rad/s,
+  + = left, capped at `shuffle_full_turn`, falling to 0 over
+  `shuffle_hold` once the turn stops). Standing still, `get_shuffle()`
+  rises from `shuffle_min_turn` (0.8) to `shuffle_full_turn` (5) rad/s up
+  to `shuffle_amount` (0.45), and the blend target leans that far towards
+  the sideways jog on the side of the turn (`jog_left` for a left turn),
+  played at `shuffle_time_scale` (0.9): small steps instead of spinning on
+  planted feet.
 - Actions (`actions` library, `play_action`): layers over the locomotion in
   the AnimationTree, bottom to top. `armed_upper` + `armed` hold the weapon
   arm in the armed idle (`set_armed_idle`): forearm and hand fully, shoulder
@@ -1407,6 +1420,19 @@ live-pixelated characters.
   triggers it on parries the player takes part in: 0.06 s, perfect 0.1 s.
   It never stomps on a time scale something else set, and `enabled = false`
   turns it off (tests that step real frames).
+
+### ContactShadow
+
+`components/visuals/contact_shadow.gd` (+ `.gdshader`) · on `void_creature.tscn`
+
+- Soft black patches on the ground: a wide faint one under the hips
+  (`body_radius` 0.34 m, `body_strength` 0.6) and one under each foot
+  (`foot_radius` 0.15 m, `foot_strength` 0.85) that fades as the foot
+  lifts (gone `foot_fade_height` 0.18 m up). The sun's shadow falls well
+  off to the side, so nothing dark touched the ground at the feet and the
+  black voids read as hovering. Follows the drawn skeleton
+  (`PixelModel.get_simulation_skeleton`), placed after the animation
+  (`process_priority` 100), drawn `lift` 1.5 cm above the body's origin.
 
 ### BoneFrames
 

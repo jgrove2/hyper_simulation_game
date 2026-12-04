@@ -212,6 +212,19 @@ enum PixelMode {
 @export var locomotion_speed: float = 2.4
 ## How quickly the blend follows a change of direction (higher = snappier).
 @export var locomotion_smoothing: float = 10.0
+## Turning on the spot steps the feet: the locomotion blends this far
+## (0..1) towards the sideways jog on the side of the turn, so the feet
+## shuffle round instead of the body spinning on planted feet. 0 = off.
+@export_range(0.0, 1.0) var shuffle_amount: float = 0.45
+## Turn speed (rad/s) below which standing turns don't shuffle, and the one
+## at which the shuffle is full.
+@export var shuffle_min_turn: float = 0.8
+@export var shuffle_full_turn: float = 5.0
+## Playback speed of the shuffle steps.
+@export var shuffle_time_scale: float = 0.9
+## Seconds a shuffle carries on after the turn stops, so a quick flick of
+## the aim still gets a step or two.
+@export var shuffle_hold: float = 0.25
 
 var state: StringName = &"idle"
 var speed: float = 1.0
@@ -225,6 +238,8 @@ var move_velocity: Vector3 = Vector3.ZERO
 ## Where the locomotion blend is now: x = right, y = forward (see
 ## get_locomotion_target).
 var locomotion_blend: Vector2 = Vector2.ZERO
+## Standing turn speed now (rad/s, + = turning left), eased; drives the shuffle.
+var turn_rate: float = 0.0
 
 var _capture: SubViewport
 var _capture_camera: Camera3D
@@ -390,10 +405,20 @@ func update_turn(delta: float) -> void:
 	if facing == null or state == &"death" or _ragdolling:
 		return
 	var target := FacingComponent.yaw_of(facing.aim_vector)
+	var before := yaw
 	if turn_speed <= 0.0:
 		yaw = target
 	else:
 		yaw = rotate_toward(yaw, target, turn_speed * delta)
+	if delta > 0.0:
+		var cap := maxf(shuffle_full_turn, 0.001)
+		var rate := clampf(angle_difference(before, yaw) / delta, -cap, cap)
+		# Rises at once, falls from full to nothing over shuffle_hold, so a
+		# flick of the aim still gets a step or two.
+		if absf(rate) >= absf(turn_rate):
+			turn_rate = rate
+		else:
+			turn_rate = move_toward(turn_rate, rate, cap / maxf(shuffle_hold, 0.001) * delta)
 
 
 ## Forward direction the model faces now, on the ground plane.
@@ -664,10 +689,11 @@ func _write_poses(skeleton: Skeleton3D) -> void:
 
 ## Blend position the locomotion is heading for: the move direction in the
 ## model's frame (x = right, y = forward), on the diamond the five clips span
-## (|x| + |y| = 1). Zero when idle, dead or not moving.
+## (|x| + |y| = 1). Zero when idle, dead or not moving, except that a
+## standing turn leans it towards the sideways jog (see get_shuffle).
 func get_locomotion_target() -> Vector2:
 	if state != &"walk" or move_velocity.length() < 0.05:
-		return Vector2.ZERO
+		return Vector2(-signf(turn_rate) * get_shuffle(), 0.0)
 	var forward := get_forward()
 	var right := forward.cross(Vector3.UP)
 	var local := Vector2(move_velocity.dot(right), move_velocity.dot(forward))
@@ -675,8 +701,20 @@ func get_locomotion_target() -> Vector2:
 	return local / total if total > 0.0001 else Vector2.ZERO
 
 
+## How far a standing turn blends into the shuffle step now (0..shuffle_amount).
+func get_shuffle() -> float:
+	if state != &"idle" and not (state == &"walk" and move_velocity.length() < 0.05):
+		return 0.0
+	if _ragdolling or shuffle_full_turn <= shuffle_min_turn:
+		return 0.0
+	var amount := inverse_lerp(shuffle_min_turn, shuffle_full_turn, absf(turn_rate))
+	return clampf(amount, 0.0, 1.0) * shuffle_amount
+
+
 ## Clip playback speed: ground speed over locomotion_speed while walking.
 func get_locomotion_time_scale() -> float:
+	if get_shuffle() > 0.0:
+		return shuffle_time_scale
 	if state != &"walk" or locomotion_speed <= 0.0:
 		return 1.0
 	var ground := Vector2(move_velocity.x, move_velocity.z).length()

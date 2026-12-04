@@ -474,6 +474,43 @@ func test_jogging_moves_the_legs() -> void:
 	creature.free()
 
 
+func test_turning_on_the_spot_shuffles_the_feet() -> void:
+	var creature := _spawn(VOID)
+	creature.visual.turn_speed = 6.0
+	var brain := _brain(creature)
+	brain.aim_override = Vector3.FORWARD
+	_step(creature, 60)
+	assert_float(creature.visual.get_shuffle()).is_equal(0.0)
+	# Sweep the aim round to the left (counter-clockwise from above).
+	var angle := 0.0
+	for i in 20:
+		angle += 0.08
+		brain.aim_override = Vector3.FORWARD.rotated(Vector3.UP, angle)
+		_step(creature, 1)
+	assert_float(creature.visual.get_shuffle()).is_greater(0.1)
+	# Left turn: the blend leans to the left-stepping jog.
+	assert_float(creature.visual.get_locomotion_target().x).is_less(0.0)
+	_step(creature, 60)
+	assert_float(creature.visual.get_shuffle()).is_equal(0.0)
+	creature.free()
+
+
+func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
+	var creature := _spawn(VOID)
+	_step(creature, 5)
+	var contact := creature.get_node("ContactShadow") as ContactShadow
+	contact._process(0.0)
+	var patches := contact.get_patches()
+	assert_int(patches.size()).is_equal(3)
+	for patch in patches:
+		assert_bool(patch.visible).is_true()
+		assert_float(patch.global_position.y).is_equal_approx(creature.global_position.y + contact.lift, 0.001)
+		# Under the body, not off to one side.
+		var offset := patch.global_position - creature.global_position
+		assert_float(Vector2(offset.x, offset.z).length()).is_less(0.3)
+	creature.free()
+
+
 # --- Death ----------------------------------------------------------------------
 
 
