@@ -239,3 +239,118 @@ func test_no_procedural_fall_while_ragdolling() -> void:
 	_model._process(1.0)
 	var fall := _model.get_node("ShadowPivot/Fall") as Node3D
 	assert_vector(fall.rotation).is_equal_approx(Vector3.ZERO, Vector3.ONE * 0.001)
+
+
+# --- Void skin and pixel modes ------------------------------------------------
+
+
+func _shader_of(material: ShaderMaterial) -> String:
+	return material.shader.resource_path.get_file()
+
+
+func _drawn_copy_meshes() -> Array[Node]:
+	return _model.get_model_copies()[1][0].find_children("*", "MeshInstance3D", true, false)
+
+
+func test_without_void_surface_every_surface_is_toon() -> void:
+	assert_int(_model.get_void_materials().size()).is_equal(0)
+	for material in _model.get_toon_materials():
+		assert_str(_shader_of(material)).is_equal("toon_model.gdshader")
+
+
+func test_void_surface_gets_the_void_skin_and_eyes_stay_toon() -> void:
+	_model.void_surface = &"void_skin"
+	assert_int(_model.get_toon_materials().size()).is_equal(2)
+	assert_int(_model.get_void_materials().size()).is_equal(1)
+	var skin := _model.get_void_materials()[0]
+	assert_str(_shader_of(skin)).is_equal("void_skin.gdshader")
+	# Inside the capture the inside stays black for the display to paint.
+	assert_bool(skin.get_shader_parameter(&"draw_layers")).is_false()
+	var eyes := 0
+	for material in _model.get_toon_materials():
+		if _shader_of(material) == "toon_model.gdshader":
+			eyes += 1
+			var emission: Color = material.get_shader_parameter(&"emission")
+			assert_float(emission.get_luminance()).is_greater(0.1)
+	assert_int(eyes).is_equal(1)
+	var display := _model.get_display().material_override as ShaderMaterial
+	assert_bool(display.get_shader_parameter(&"void_layers_enabled")).is_true()
+	assert_bool(display.get_shader_parameter(&"void_layers_pixelated")).is_true()
+
+
+func test_void_knobs_reach_the_skin_and_the_display() -> void:
+	_model.void_surface = &"void_skin"
+	_model.void_rim_color = Color.RED
+	_model.void_rim_width = 0.5
+	_model.void_mist_strength = 2.0
+	_model.void_star_density = 0.25
+	_model.void_drift_speed = 3.0
+	_model.void_rim_strength = 2.0
+	var skin := _model.get_void_materials()[0]
+	assert_that(skin.get_shader_parameter(&"rim_color")).is_equal(Color.RED)
+	assert_float(skin.get_shader_parameter(&"rim_width")).is_equal(0.5)
+	assert_float(skin.get_shader_parameter(&"mist_strength")).is_equal(2.0)
+	assert_float(skin.get_shader_parameter(&"star_density")).is_equal(0.25)
+	assert_float(skin.get_shader_parameter(&"drift_speed")).is_equal(3.0)
+	assert_float(skin.get_shader_parameter(&"rim_strength")).is_equal(
+		2.0 * PixelModel.CAPTURE_RIM_SCALE
+	)
+	var display := _model.get_display().material_override as ShaderMaterial
+	assert_float(display.get_shader_parameter(&"void_mist_strength")).is_equal(2.0)
+	assert_float(display.get_shader_parameter(&"void_drift_speed")).is_equal(3.0)
+	# The pixel outline is the rim colour, dimmed.
+	var outline: Color = display.get_shader_parameter(&"outline_color")
+	assert_float(outline.r).is_greater(outline.g)
+
+
+func test_skin_shade_tints_the_void_rim_only() -> void:
+	_model.void_surface = &"void_skin"
+	var skin := _model.get_void_materials()[0]
+	_model.set_surface_color(&"void_skin", Color.GREEN)
+	assert_that(skin.get_shader_parameter(&"skin_tint")).is_equal(Color.GREEN)
+	_model.set_surface_color(&"void_skin", Color(0, 0, 0, 0))
+	var cleared: Color = skin.get_shader_parameter(&"skin_tint")
+	assert_float(cleared.a).is_equal(0.0)
+
+
+func test_silhouette_mode_paints_the_void_at_full_resolution() -> void:
+	_model.void_surface = &"void_skin"
+	_model.pixel_mode = PixelModel.PixelMode.SILHOUETTE
+	assert_bool(_model.get_display().visible).is_true()
+	var display := _model.get_display().material_override as ShaderMaterial
+	assert_bool(display.get_shader_parameter(&"void_layers_enabled")).is_true()
+	assert_bool(display.get_shader_parameter(&"void_layers_pixelated")).is_false()
+
+
+func test_off_mode_draws_the_game_world_copy_and_stops_the_capture() -> void:
+	_model.void_surface = &"void_skin"
+	_model.pixel_mode = PixelModel.PixelMode.OFF
+	assert_bool(_model.get_display().visible).is_false()
+	assert_int(_model.get_capture_viewport().render_target_update_mode).is_equal(
+		SubViewport.UPDATE_DISABLED
+	)
+	for node in _drawn_copy_meshes():
+		var mesh := node as MeshInstance3D
+		assert_bool(mesh.visible).is_true()
+		assert_int(mesh.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		assert_object(mesh.get_surface_override_material(0)).is_instanceof(ShaderMaterial)
+	var skin := _model.get_void_materials()[0]
+	assert_bool(skin.get_shader_parameter(&"draw_layers")).is_true()
+	# Back to pixel art.
+	_model.pixel_mode = PixelModel.PixelMode.FULL
+	assert_bool(_model.get_display().visible).is_true()
+	assert_int(_model.get_capture_viewport().render_target_update_mode).is_equal(
+		SubViewport.UPDATE_ALWAYS
+	)
+
+
+func test_bloom_boost_pushes_only_glowing_pixels() -> void:
+	_model.bloom_boost = 2.5
+	var display := _model.get_display().material_override as ShaderMaterial
+	assert_float(display.get_shader_parameter(&"glow_boost")).is_equal(2.5)
+	# In a capture the eyes stay within 0..1; the display boosts them.
+	for material in _model.get_toon_materials():
+		assert_float(material.get_shader_parameter(&"glow_boost")).is_equal(1.0)
+	_model.pixel_mode = PixelModel.PixelMode.OFF
+	for material in _model.get_toon_materials():
+		assert_float(material.get_shader_parameter(&"glow_boost")).is_equal(2.5)

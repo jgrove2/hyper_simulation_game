@@ -59,6 +59,8 @@ func apply_data() -> void:
 			visual.locomotion = void_data.locomotion
 		if visual.actions != void_data.combat_animations:
 			visual.actions = void_data.combat_animations
+		# Before the model: a mode change rebuilds the copies too.
+		visual.pixel_mode = void_data.pixel_mode
 		if void_data.model_scene != null and visual.model_scene != void_data.model_scene:
 			visual.model_scene = void_data.model_scene
 		visual.locomotion_speed = void_data.jog_animation_speed
@@ -70,6 +72,13 @@ func apply_data() -> void:
 		visual.glow_halo = void_data.eye_halo
 		visual.soft_glow_radius = void_data.eye_soft_glow_radius
 		visual.soft_glow = void_data.eye_soft_glow
+		visual.bloom_boost = void_data.eye_bloom
+		visual.void_rim_color = void_data.void_rim_color
+		visual.void_rim_strength = void_data.void_rim_strength
+		visual.void_rim_width = void_data.void_rim_width
+		visual.void_mist_strength = void_data.void_mist_strength
+		visual.void_star_density = void_data.void_star_density
+		visual.void_drift_speed = void_data.void_drift_speed
 	_apply_appearance()
 
 

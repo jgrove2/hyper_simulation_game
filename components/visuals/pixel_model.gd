@@ -36,12 +36,33 @@ extends Node3D
 ## weapons can be added again.
 signal models_rebuilt
 
+## How the model is drawn.
+enum PixelMode {
+	## Pixel art: the capture on the display quad (the default).
+	FULL,
+	## Pixel art, but a void skin's mist and specks are painted at full
+	## screen resolution: only the silhouette (and rim, eyes) is pixelated.
+	SILHOUETTE,
+	## No pixel art: the model is drawn straight into the 3D scene (the
+	## shadow copy becomes the drawn copy) and the capture is switched off.
+	OFF,
+}
+
 @export var facing: FacingComponent
 ## The character model (a rigged .glb scene). Swapping it rebuilds both copies.
 @export var model_scene: PackedScene:
 	set(value):
 		model_scene = value
 		if is_node_ready():
+			_rebuild_models()
+## Pixel art or not (see PixelMode). Changing it rebuilds both copies.
+@export var pixel_mode: PixelMode = PixelMode.FULL:
+	set(value):
+		if value == pixel_mode:
+			return
+		pixel_mode = value
+		if is_node_ready():
+			_apply_pixel_mode()
 			_rebuild_models()
 ## World size of one pixel in metres (0.06 matches the sprites).
 @export var pixel_size: float = 0.06:
@@ -105,12 +126,59 @@ signal models_rebuilt
 		soft_glow_radius = value
 		if _glow_material != null:
 			_glow_material.set_shader_parameter(&"radius", value)
+## Glowing pixels (the eyes) are multiplied by this so they go past white
+## and the scene's glow (WorldEnvironment glow) blooms them. 1 = no bloom.
+@export_range(1.0, 8.0, 0.1) var bloom_boost: float = 1.0:
+	set(value):
+		bloom_boost = value
+		_update_bloom()
 ## Cast a real shadow from the model.
 @export var cast_shadow: bool = true
 ## Light direction used when the scene has no DirectionalLight3D.
 @export var fallback_light_direction: Vector3 = Vector3(-0.35, -0.7, -0.6)
 ## Seconds the procedural death fall takes.
 @export var death_fall_time: float = 0.35
+
+@export_group("Void skin")
+## Surfaces whose imported material has this name (&"void_skin") get the
+## void skin (void_skin.gdshader) instead of toon shading. Empty = none.
+@export var void_surface: StringName = &"":
+	set(value):
+		if value == void_surface:
+			return
+		void_surface = value
+		if is_node_ready():
+			_update_display_void()
+			_rebuild_models()
+## Colour of the rim glow on the void skin's silhouette.
+@export var void_rim_color: Color = Color("8a3cff"):
+	set(value):
+		void_rim_color = value
+		_update_void_params()
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 1.0:
+	set(value):
+		void_rim_strength = value
+		_update_void_params()
+## How far in from the silhouette the rim reaches (0..1).
+@export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.3:
+	set(value):
+		void_rim_width = value
+		_update_void_params()
+## Strength of the dark violet mist drifting inside the body (0 = none).
+@export_range(0.0, 4.0, 0.05) var void_mist_strength: float = 1.0:
+	set(value):
+		void_mist_strength = value
+		_update_void_params()
+## How many pinprick specks show inside the body (0 = none).
+@export_range(0.0, 4.0, 0.05) var void_star_density: float = 1.0:
+	set(value):
+		void_star_density = value
+		_update_void_params()
+## Speed of the mist, the specks and the rim pulse (1 = normal).
+@export_range(0.0, 4.0, 0.05) var void_drift_speed: float = 1.0:
+	set(value):
+		void_drift_speed = value
+		_update_void_params()
 
 @export_group("Locomotion")
 ## Idle and jog clips blended by how the character moves relative to where it
@@ -178,6 +246,12 @@ var _shadow_pivot: Node3D
 var _display: MeshInstance3D
 var _display_material: ShaderMaterial
 var _materials: Array[ShaderMaterial] = []
+## Fresnel rim strength inside a capture, relative to void_rim_strength.
+const CAPTURE_RIM_SCALE := 0.5
+## How much darker than the rim colour a void's pixel outline is.
+const VOID_OUTLINE_DARKEN := 0.45
+## The void skin materials among _materials.
+var _void_materials: Array[ShaderMaterial] = []
 var _base_emission: Array[Color] = []
 ## Per toon material: the imported material's name, colour and glow.
 var _material_sources: Array[StringName] = []
@@ -1106,6 +1180,7 @@ func _build() -> void:
 	_display.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_display)
 	_display_material.set_shader_parameter(&"image", _capture.get_texture())
+	_apply_pixel_mode()
 
 	_resize_capture()
 	_rebuild_models()
@@ -1133,6 +1208,7 @@ func _make_capture_environment() -> Environment:
 
 func _rebuild_models() -> void:
 	_materials.clear()
+	_void_materials.clear()
 	_base_emission.clear()
 	_material_sources.clear()
 	_imported_albedo.clear()
@@ -1226,12 +1302,18 @@ func dress(root: Node, for_capture: bool) -> void:
 	var nodes := root.find_children("*", "GeometryInstance3D", true, false)
 	if root is GeometryInstance3D:
 		nodes.append(root)
+	# Without pixel art the copy in the game world is the drawn one.
+	var drawn := for_capture != (pixel_mode == PixelMode.OFF)
 	for node in nodes:
 		var geometry := node as GeometryInstance3D
-		if for_capture:
-			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if drawn:
+			geometry.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if cast_shadow and not for_capture
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
 			if geometry is MeshInstance3D:
-				_apply_toon(geometry as MeshInstance3D)
+				_apply_toon(geometry as MeshInstance3D, for_capture)
 		else:
 			geometry.cast_shadow = (
 				GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -1243,13 +1325,22 @@ func dress(root: Node, for_capture: bool) -> void:
 
 ## Replaces each surface's imported material with the toon shader, keeping
 ## its colour, glow and glossiness.
-func _apply_toon(mesh_instance: MeshInstance3D) -> void:
+func _apply_toon(mesh_instance: MeshInstance3D, in_capture: bool = true) -> void:
 	if mesh_instance.mesh == null:
 		return
 	for surface in mesh_instance.mesh.get_surface_count():
 		var source := mesh_instance.get_active_material(surface) as BaseMaterial3D
 		var toon := ShaderMaterial.new()
-		toon.shader = preload("res://components/visuals/toon_model.gdshader")
+		var is_void := (
+			source != null and not void_surface.is_empty() and source.resource_name == void_surface
+		)
+		if is_void:
+			toon.shader = preload("res://components/visuals/void_skin.gdshader")
+			toon.set_shader_parameter(&"draw_layers", not in_capture)
+			_void_materials.append(toon)
+		else:
+			toon.shader = preload("res://components/visuals/toon_model.gdshader")
+			toon.set_shader_parameter(&"glow_boost", 1.0 if in_capture else bloom_boost)
 		var albedo := Color.WHITE
 		var emission := Color.BLACK
 		var glossy := false
@@ -1274,6 +1365,79 @@ func _apply_toon(mesh_instance: MeshInstance3D) -> void:
 		toon.set_shader_parameter(&"specular_strength", specular_strength if glossy else 0.0)
 		mesh_instance.set_surface_override_material(surface, toon)
 		_materials.append(toon)
+		if is_void:
+			_set_void_params(toon)
+
+
+# --- Pixel mode and void skin -------------------------------------------------
+
+
+## Shows the display and runs the capture only in the pixel art modes.
+func _apply_pixel_mode() -> void:
+	if _display == null:
+		return
+	var off := pixel_mode == PixelMode.OFF
+	_display.visible = not off
+	_capture.render_target_update_mode = (
+		SubViewport.UPDATE_DISABLED if off else SubViewport.UPDATE_ALWAYS
+	)
+	_update_display_void()
+	_update_bloom()
+
+
+## The void skin materials (one per void surface per drawn copy).
+func get_void_materials() -> Array[ShaderMaterial]:
+	return _void_materials
+
+
+func _set_void_params(material: ShaderMaterial) -> void:
+	material.set_shader_parameter(&"rim_color", void_rim_color)
+	# Inside a capture the outline carries most of the rim; the pixelated
+	# fresnel rim alone reads as scattered dots.
+	var in_capture: bool = not material.get_shader_parameter(&"draw_layers")
+	material.set_shader_parameter(
+		&"rim_strength", void_rim_strength * (CAPTURE_RIM_SCALE if in_capture else 1.0)
+	)
+	material.set_shader_parameter(&"rim_width", void_rim_width)
+	material.set_shader_parameter(&"mist_strength", void_mist_strength)
+	material.set_shader_parameter(&"star_density", void_star_density)
+	material.set_shader_parameter(&"drift_speed", void_drift_speed)
+
+
+func _update_void_params() -> void:
+	for material in _void_materials:
+		_set_void_params(material)
+	_update_display_void()
+
+
+## The display paints the void's mist and specks into the black the capture
+## leaves inside a void skin (pixelated in FULL, full resolution in SILHOUETTE).
+func _update_display_void() -> void:
+	if _display_material == null:
+		return
+	_display_material.set_shader_parameter(
+		&"void_layers_enabled", not void_surface.is_empty() and pixel_mode != PixelMode.OFF
+	)
+	_display_material.set_shader_parameter(
+		&"void_layers_pixelated", pixel_mode == PixelMode.FULL
+	)
+	# A void's pixel outline is its rim glow, dimmed.
+	var outline := outline_color
+	if not void_surface.is_empty():
+		outline = void_rim_color.darkened(VOID_OUTLINE_DARKEN)
+	_display_material.set_shader_parameter(&"outline_color", outline)
+	_display_material.set_shader_parameter(&"void_mist_strength", void_mist_strength)
+	_display_material.set_shader_parameter(&"void_star_density", void_star_density)
+	_display_material.set_shader_parameter(&"void_drift_speed", void_drift_speed)
+
+
+func _update_bloom() -> void:
+	if _display_material != null:
+		_display_material.set_shader_parameter(&"glow_boost", bloom_boost)
+	if pixel_mode == PixelMode.OFF:
+		for material in _materials:
+			if not material in _void_materials:
+				material.set_shader_parameter(&"glow_boost", bloom_boost)
 
 
 # --- Soft eye glow ----------------------------------------------------------
@@ -1312,6 +1476,12 @@ func _update_glow() -> void:
 	# eye's true 3D spot, which the perspective camera would show a few
 	# pixels off), then a little towards the camera so it draws on top.
 	if _display == null:
+		return
+	if pixel_mode == PixelMode.OFF:
+		# Drawn in 3D: the glow sits on the eye itself, a little towards the camera.
+		var towards := camera.global_basis.z if camera != null else Vector3.BACK
+		for i in _glows.size():
+			_glows[i].global_position = _glow_anchors[i].global_position + towards * 0.05
 		return
 	var normal := _display.global_basis.z.normalized()
 	var plane_point := _display.global_position
@@ -1430,6 +1600,11 @@ func set_surface_color(source: StringName, color: Color) -> void:
 			_materials[i].set_shader_parameter(
 				&"albedo", _imported_albedo[i] if color.a <= 0.0 else color
 			)
+			# The void skin stays black; the shade tints its rim.
+			if _materials[i] in _void_materials:
+				_materials[i].set_shader_parameter(
+					&"skin_tint", Color(0, 0, 0, 0) if color.a <= 0.0 else color
+				)
 
 
 ## Gives the glowing surfaces named [param source] (the eyes) the hue of
