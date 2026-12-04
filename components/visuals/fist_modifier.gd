@@ -20,6 +20,18 @@ var amounts: Dictionary = {&"Left": 0.0, &"Right": 0.0}
 ## not one flat with the fingers straight out. PixelModel sets it (a little
 ## more while jogging).
 var relaxed: float = 0.0
+## Sides whose fist is round something (a hilt, a shield handle): their
+## fingers curl only as far as grip_curl_degrees, so they wrap it instead of
+## folding into the palm. Keys: &"Left", &"Right".
+var gripping: Dictionary = {&"Left": false, &"Right": false}
+## Finger and outer-finger bend of a hand round a handle.
+@export var grip_curl_degrees: float = 58.0
+@export var grip_tip_curl_degrees: float = 75.0
+## Where a closed thumb points, as parts of (along the hand, towards the
+## character's back, down from the T-pose palm).
+@export var thumb_closed: Vector3 = Vector3(0.75, 0.2, 0.6)
+## How far a relaxed open hand's thumb goes towards closed.
+@export_range(0.0, 1.0) var thumb_relaxed: float = 0.2
 
 ## Side -> finger bone index (-1 when missing).
 var _bones: Dictionary[StringName, int] = {}
@@ -62,9 +74,40 @@ func _process_modification() -> void:
 		var bone := _bone(skeleton, side)
 		if bone < 0:
 			continue
-		_bend(skeleton, bone, _axes[side], curl_degrees * amount)
+		var held: bool = gripping[side]
+		var curl := grip_curl_degrees if held else curl_degrees
+		var tip_curl := grip_tip_curl_degrees if held else tip_curl_degrees
+		# An open (relaxed) hand curls the same whether or not it last held.
+		var closed: float = amounts[side]
+		curl = lerpf(curl_degrees, curl, closed)
+		tip_curl = lerpf(tip_curl_degrees, tip_curl, closed)
+		_bend(skeleton, bone, _axes[side], curl * amount)
 		if _tips[side] >= 0:
-			_bend(skeleton, _tips[side], _tip_axes[side], tip_curl_degrees * amount)
+			_bend(skeleton, _tips[side], _tip_axes[side], tip_curl * amount)
+		_close_thumb(skeleton, side, lerpf(relaxed * thumb_relaxed, 1.0, closed))
+
+
+## Swings the thumb from its rest direction towards thumb_closed.
+func _close_thumb(skeleton: Skeleton3D, side: StringName, amount: float) -> void:
+	var base := skeleton.find_bone("mixamorig_%sHandThumb1" % side)
+	var outer := skeleton.find_bone("mixamorig_%sHandThumb2" % side)
+	if base < 0 or outer < 0:
+		return
+	var parent := skeleton.get_bone_parent(base)
+	var hand := skeleton.get_bone_global_rest(parent).origin
+	var along := hand - skeleton.get_bone_global_rest(skeleton.get_bone_parent(parent)).origin
+	along.y = 0.0
+	along = along.normalized()
+	var target := (
+		along * thumb_closed.x + Vector3.FORWARD * thumb_closed.y + Vector3.DOWN * thumb_closed.z
+	).normalized()
+	var rest := skeleton.get_bone_global_rest(base)
+	var from := (skeleton.get_bone_global_rest(outer).origin - rest.origin).normalized()
+	var turn := Quaternion.IDENTITY.slerp(Quaternion(from, target), amount)
+	var parent_rest := skeleton.get_bone_global_rest(parent).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(
+		base, parent_rest.inverse() * turn * rest.basis.get_rotation_quaternion()
+	)
 
 
 ## The finger bone of [param side] ("Left" or "Right"), or -1.

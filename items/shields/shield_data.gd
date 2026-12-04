@@ -10,7 +10,7 @@ extends ItemData
 @export var hand_bone: StringName = &"LeftHand"
 ## Handle position in hand space (see WeaponData.hand_position: x along the
 ## hand, y the thumb side, z = x cross y, which is down in the T-pose).
-@export var hand_position: Vector3 = Vector3(0.04, 0.0, 0.02)
+@export var hand_position: Vector3 = Vector3(0.076, 0.0, 0.031)
 @export var hand_rotation_degrees: Vector3 = Vector3(0.0, 180.0, 0.0)
 @export var holster_bone: StringName = &"UpperChest"
 ## From the holster bone in the character's axes: x left, y up, z front.
