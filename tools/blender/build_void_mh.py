@@ -192,6 +192,11 @@ bpy.ops.object.select_all(action="DESELECT")
 for o in [body] + eyes: o.select_set(True)
 bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
+
+# finger bones onto the knuckles, hands reweighted (so FistModifier closes the fingers)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rerig_void_hands
+rerig_void_hands.rerig(arm, body)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{NAME}_rigged.blend"))
 
 s = GAME_MALE_H / 1.80

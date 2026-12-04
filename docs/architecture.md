@@ -455,6 +455,16 @@ the repo for now but nothing in the game uses it.
   need to fit tighter.
 - Rebuild: `blender -b -P tools/blender/build_void_mh.py -- <makehuman/data dir>
   <out_dir> <male|female> [muscle] [weight] [male height]`.
+- Hands: `tools/blender/rerig_void_hands.py` (run by the build, or on its
+  own on a rigged .blend: `blender -b <void_x_rigged.blend> -P
+  tools/blender/rerig_void_hands.py -- <out.glb>`) puts the Hand bone from
+  wrist to knuckles, `HandMiddle1` knuckles to middle joint and
+  `HandMiddle4` to the fingertips, and weights palm and thumb to Hand and
+  the fingers to the finger bones. MakeHuman's `hand-3` joint, which the
+  build first uses, sits 3 cm past the wrist, so FistModifier folded the
+  palm in half instead of closing the fingers on a hilt. The installed
+  Blender is 4.0.2; the .blend files were first saved by 4.2 and reopen
+  with warnings only.
 
 ### Humanoid animations
 
@@ -1396,6 +1406,14 @@ live-pixelated characters.
   `body_target` (the model's own axes at a bone) and `bone_offset` (a
   model-space target turned into the offset under the attachment), all from
   the rest pose so they hold for any humanoid on the shared bone map.
+- WeaponVisualComponent's draw moves the weapon to the hand when the hand
+  gets to the hilt, not at a fixed time: from `draw_grab_time` on, once the
+  hand's grip point is within `GRAB_REACH` (0.1 m) of the sheathed grip, or
+  turns away from it inside `GRAB_NEAR` (0.22 m), and at the latest
+  `MAX_GRAB_WAIT` (0.25 s) later. With the spine and hips partly the
+  locomotion's, the hand reaches the hilt a few frames after the clip's
+  own grab frame (it used to take the sword 25 to 30 cm early) and passes
+  10 to 15 cm in front of it.
 
 ## UI and scenes
 

@@ -90,7 +90,7 @@ func test_direct_attack_draws_and_it_sheathes_after_the_delay() -> void:
 	creature.free()
 
 
-func test_draw_clip_moves_the_sword_at_the_grab_time() -> void:
+func test_draw_clip_moves_the_sword_once_the_hand_is_there() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
 	var visual := _visual(creature)
@@ -100,7 +100,13 @@ func test_draw_clip_moves_the_sword_at_the_grab_time() -> void:
 	assert_bool(visual.drawn).is_false()
 	visual._process(SWORD.draw_reach_time - 0.02)  # still reaching for the hilt
 	assert_bool(visual.drawn).is_false()
-	visual._process(SWORD.draw_grab_time + 0.04)
+	visual._process(0.02)  # reach over
+	visual._process(SWORD.draw_grab_time)
+	# No animation runs here, so the hand never gets to the hilt: the sword
+	# waits, then goes to the hand anyway.
+	assert_float(visual.get_hand_to_hilt()).is_greater(WeaponVisualComponent.GRAB_REACH)
+	assert_bool(visual.drawn).is_false()
+	visual._process(WeaponVisualComponent.MAX_GRAB_WAIT)
 	assert_bool(visual.drawn).is_true()
 	creature.free()
 

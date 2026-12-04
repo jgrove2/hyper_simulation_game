@@ -1,0 +1,96 @@
+"""Moves the void models' finger bones to the knuckles and reweights the hands.
+
+build_void_mh.py placed HandMiddle1 / HandMiddle4 from MakeHuman's "hand-3" joint, which sits
+only a few centimetres past the wrist, and bone heat then gave most of the palm to the finger
+bones. FistModifier curls those bones, so a fist folded the palm in half instead of closing
+the fingers on the hilt. This puts the Hand bone from the wrist to the knuckles, HandMiddle1
+from the knuckles to the middle joint and HandMiddle4 from there to the fingertips, and
+reweights by distance along the hand: palm and thumb on Hand, the fingers on the finger bones.
+
+As a library: rerig(armature, body) on the real-size rig (build_void_mh.py calls it).
+As a script, on a saved rig (saves the .blend and writes the game-scale .glb next to it):
+    blender -b <void_x_rigged.blend> -P tools/blender/rerig_void_hands.py -- <out.glb> [game_male_h=1.5]
+"""
+import sys
+import bpy
+from mathutils import Vector
+
+PFX = "mixamorig:"
+KNUCKLE = 0.55      # share of the wrist -> fingertip length where the fingers start
+MIDDLE = 0.75       # ... and where the middle finger joint is
+BLEND = 0.012       # half width (m) of the weight blend across a joint
+
+
+def _ramp(x, edge):
+    """0 before edge - BLEND, 1 after edge + BLEND, linear between."""
+    return min(1.0, max(0.0, (x - edge + BLEND) / (2 * BLEND)))
+
+
+def rerig(arm, body):
+    groups = {g.name: g for g in body.vertex_groups}
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    layout = {}
+    for side, sx in (("Left", 1.0), ("Right", -1.0)):
+        hand = eb[PFX + side + "Hand"]
+        wrist = hand.head.copy()
+        tip = max((v.co.x * sx for v in body.data.vertices), default=0.0)
+        length = tip - wrist.x * sx
+        knuckle = wrist.x * sx + length * KNUCKLE
+        middle = wrist.x * sx + length * MIDDLE
+        at = lambda d: Vector((d * sx, wrist.y, wrist.z))
+        m1, m4 = eb[PFX + side + "HandMiddle1"], eb[PFX + side + "HandMiddle4"]
+        hand.tail = at(knuckle)
+        m1.head, m1.tail = at(knuckle), at(middle)
+        m4.head, m4.tail = at(middle), at(wrist.x * sx + length * 0.97)
+        layout[side] = (sx, wrist.copy(), length, knuckle, middle)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    hand_bones = ("Hand", "HandMiddle1", "HandMiddle4")
+    for side, (sx, wrist, length, knuckle, middle) in layout.items():
+        names = [PFX + side + b for b in hand_bones]
+        g_hand, g_m1, g_m4 = (groups[n] for n in names)
+        # Weights near the wrist (forearm blend) stay as bone heat made them.
+        start = wrist.x * sx + length * 0.12
+        # The thumb sticks out in front of the palm: it stays on the hand.
+        thumb_front = wrist.y - length * 0.17
+        moved = thumbs = 0
+        for v in body.data.vertices:
+            d = v.co.x * sx
+            if d < start or abs(v.co.z - wrist.z) > length * 0.6:
+                continue
+            for g in list(v.groups):
+                if body.vertex_groups[g.group].name in names or g.weight <= 0.0:
+                    body.vertex_groups[g.group].remove([v.index])
+            if v.co.y < thumb_front:
+                g_hand.add([v.index], 1.0, "REPLACE"); thumbs += 1
+                continue
+            a = _ramp(d, knuckle)          # 0 palm .. 1 finger
+            b = _ramp(d, middle)           # 0 first half .. 1 outer half of the finger
+            w = {g_hand: 1.0 - a, g_m1: a * (1.0 - b), g_m4: a * b}
+            for g, weight in w.items():
+                if weight > 1e-4:
+                    g.add([v.index], weight, "REPLACE")
+            moved += 1
+        print(f"{side}: wrist {wrist.x:.3f} length {length:.3f} knuckle {knuckle * sx:.3f}"
+              f" middle {middle * sx:.3f}; reweighted {moved} verts, {thumbs} thumb verts")
+
+
+def export_game_glb(arm, body, path, game_male_h=1.5):
+    s = game_male_h / 1.80
+    arm.scale = (s, s, s)
+    bpy.ops.object.select_all(action="DESELECT"); arm.select_set(True); body.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
+                              export_skins=True, export_animations=False, export_apply=False,
+                              export_yup=True)
+
+
+if __name__ == "__main__" and "--" in sys.argv:
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    arm, body = bpy.data.objects["Armature"], bpy.data.objects["Body"]
+    rerig(arm, body)
+    bpy.ops.wm.save_mainfile()
+    export_game_glb(arm, body, argv[0], float(argv[1]) if len(argv) > 1 else 1.5)
