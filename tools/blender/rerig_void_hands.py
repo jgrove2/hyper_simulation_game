@@ -60,6 +60,12 @@ def rerig(arm, body):
         start = wrist.x * sx + length * 0.12
         # The thumb sticks out in front of the palm: it stays on the hand.
         thumb_front = wrist.y - length * 0.17
+        for g in body.vertex_groups:      # thumb weights are redone by add_thumbs
+            if g.name.startswith(PFX + side + "HandThumb"):
+                old = [v.index for v in body.data.vertices
+                       if any(e.group == g.index for e in v.groups)]
+                g_hand.add(old, 1.0, "REPLACE")
+                g.remove(old)
         moved = thumbs = fixed = 0
         for v in body.data.vertices:
             d = v.co.x * sx
@@ -127,6 +133,50 @@ def close_fingers(body, arm):
     body["fingers_closed"] = True
 
 
+def add_thumbs(body, arm):
+    """Gives each thumb two bones (HandThumb1 base to middle joint, HandThumb2 to the tip), so
+    FistModifier can wrap it round a hilt; it used to be part of the Hand and stick out.
+    Run after rerig (which puts all thumb verts on the Hand). Safe to run again."""
+    bpy.context.view_layer.objects.active = arm
+    plan = {}
+    for side, sx in (("Left", 1.0), ("Right", -1.0)):
+        hand = arm.data.bones[PFX + side + "Hand"]
+        wrist = hand.head_local.copy()
+        length = max(v.co.x * sx for v in body.data.vertices) - wrist.x * sx
+        front = wrist.y - length * 0.17
+        thumb = [v for v in body.data.vertices
+                 if v.co.x * sx > wrist.x * sx + length * 0.12 and v.co.y < front
+                 and abs(v.co.z - wrist.z) < length * 0.6]
+        tip = max((v.co for v in thumb), key=lambda c: (c - wrist).length).copy()
+        base = wrist + Vector((sx * length * 0.14, -length * 0.11, -length * 0.04))
+        plan[side] = (base, tip, [v.index for v in thumb])
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for side, (base, tip, _) in plan.items():
+        mid = base.lerp(tip, 0.55)
+        for name, head, tail, parent in (("HandThumb1", base, mid, "Hand"),
+                                         ("HandThumb2", mid, tip, "HandThumb1")):
+            b = eb.get(PFX + side + name) or eb.new(PFX + side + name)
+            b.head, b.tail = head, tail
+            b.parent = eb[PFX + side + parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for side, (base, tip, ids) in plan.items():
+        groups = [body.vertex_groups.get(PFX + side + n) or body.vertex_groups.new(name=PFX + side + n)
+                  for n in ("Hand", "HandThumb1", "HandThumb2")]
+        g_hand, g_1, g_2 = groups
+        axis = tip - base
+        for i in ids:
+            t = (body.data.vertices[i].co - base).dot(axis) / axis.length_squared
+            a = min(1.0, max(0.0, t / 0.35))            # 0 palm .. 1 thumb
+            b = min(1.0, max(0.0, (t - 0.45) / 0.2))    # 0 first bone .. 1 second
+            for g in groups:
+                g.remove([i])
+            for g, weight in ((g_hand, 1.0 - a), (g_1, a * (1.0 - b)), (g_2, a * b)):
+                if weight > 1e-4:
+                    g.add([i], weight, "REPLACE")
+        print(f"{side}: thumb bones, {len(ids)} verts")
+
+
 def push_eyes_forward(body):
     """Moves each eyeball along the face's front (-Y) so its front stands EYE_PROUD out of the
     skin over it. Idempotent."""
@@ -173,6 +223,7 @@ if __name__ == "__main__" and "--" in sys.argv:
     argv = sys.argv[sys.argv.index("--") + 1:]
     arm, body = bpy.data.objects["Armature"], bpy.data.objects["Body"]
     rerig(arm, body)
+    add_thumbs(body, arm)
     push_eyes_forward(body)
     close_fingers(body, arm)
     bpy.ops.wm.save_mainfile()

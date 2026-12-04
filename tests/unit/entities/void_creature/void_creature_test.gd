@@ -602,3 +602,23 @@ func test_void_models_curl_the_fingers_from_the_knuckles() -> void:
 			).origin
 			assert_float(wrist.distance_to(knuckle)).is_greater(0.07)
 		model.free()
+
+
+func test_drawn_sword_and_shield_are_gripped_by_both_hands() -> void:
+	var creature := _spawn(VOID)
+	creature.weapon.equip(SWORD)
+	creature.off_hand.equip(load("res://items/shields/wooden_shield.tres") as ShieldData)
+	creature.weapon_visual.draw(false)
+	_step(creature, 30)
+	for side: StringName in [&"Left", &"Right"]:
+		assert_float(creature.visual.get_fist(side)).is_equal_approx(1.0, 0.001)
+	for fist: FistModifier in creature.visual.find_children("*", "FistModifier", true, false):
+		assert_bool(fist.gripping[&"Left"]).is_true()
+		assert_bool(fist.gripping[&"Right"]).is_true()
+		# The thumbs have their own bones to wrap with.
+		assert_int(fist.get_skeleton().find_bone("mixamorig_RightHandThumb1")).is_greater_equal(0)
+	creature.weapon_visual.sheathe(false)
+	_step(creature, 30)
+	for side: StringName in [&"Left", &"Right"]:
+		assert_float(creature.visual.get_fist(side)).is_equal_approx(0.0, 0.001)
+	creature.free()

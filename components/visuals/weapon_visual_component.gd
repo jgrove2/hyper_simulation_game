@@ -270,8 +270,10 @@ func _update_armed_idle() -> void:
 	# put away, the hands are CombatAnimator's (a punch may be holding them).
 	var gripping := drawn and data != null
 	if data != null or _gripping:
-		model.set_fist(&"Left", gripping and data.two_handed)
-		model.set_fist(&"Right", gripping)
+		# A shield in the left hand is ShieldVisualComponent's.
+		if gripping and data.two_handed or not model.has_shield_in_hand:
+			model.set_fist(&"Left", gripping and data.two_handed, true)
+		model.set_fist(&"Right", gripping, true)
 	_gripping = gripping
 
 

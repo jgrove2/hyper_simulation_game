@@ -1432,6 +1432,20 @@ live-pixelated characters.
   closer together at the tips (marks the .blend `fingers_closed` so it
   runs once).
 
+### Holding things
+
+- A hand round a handle (`set_fist(side, true, true)`: the drawn weapon,
+  both hands if two-handed, and the shield hand) curls only to
+  `grip_curl_degrees` 58 / `grip_tip_curl_degrees` 75, so the fingers wrap
+  it; a punch still folds to 95 / 85.
+- Thumbs have bones `HandThumb1/2` (unmapped, so no clip moves them;
+  `rerig_void_hands.add_thumbs`); FistModifier swings them towards
+  `thumb_closed`.
+- Weapon and shield `hand_position` puts the handle under the knuckles
+  (about 7.7 cm along the hand, 3 cm into the palm). BoneFrames scales it
+  by wrist-to-knuckle length over `REFERENCE_PALM` (void_male), so the
+  smaller female hand holds closer in.
+
 ### ContactShadow
 
 `components/visuals/contact_shadow.gd` (+ `.gdshader`) · on `void_creature.tscn`

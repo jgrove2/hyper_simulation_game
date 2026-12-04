@@ -294,6 +294,11 @@ var _action_clip: StringName = &""
 var _armed_clip: StringName = &""
 var _armed_blend: float = 0.0
 var _fist_target := {&"Left": 0.0, &"Right": 0.0}
+## ShieldVisualComponent holds a shield in the left hand now, so nothing
+## else should open it.
+var has_shield_in_hand: bool = false
+## Side -> the fist is round a handle (see FistModifier.gripping).
+var _fist_grip: Dictionary = {&"Left": false, &"Right": false}
 var _fist := {&"Left": 0.0, &"Right": 0.0}
 var _fist_modifiers: Array[FistModifier] = []
 var _torso_modifiers: Array[TorsoAimModifier] = []
@@ -1312,8 +1317,10 @@ func _add_model(pivot: Node3D, for_capture: bool) -> void:
 ## Closes ([param closed] true) or opens the hand on [param side]
 ## (&"Left" or &"Right"). The mitten hands have one finger bone that no clip
 ## moves, so this is how a hand grips a weapon or makes a fist.
-func set_fist(side: StringName, closed: bool) -> void:
+func set_fist(side: StringName, closed: bool, gripping: bool = false) -> void:
 	_fist_target[side] = 1.0 if closed else 0.0
+	if closed:
+		_fist_grip[side] = gripping
 
 
 ## How closed the hand on [param side] is now, 0 (open) to 1 (fist).
@@ -1342,6 +1349,7 @@ func _update_fists(delta: float) -> void:
 	var relaxed := lerpf(hand_relaxed, hand_relaxed_jog, clampf(locomotion_blend.length(), 0.0, 1.0))
 	for modifier in _fist_modifiers:
 		modifier.amounts = _fist.duplicate()
+		modifier.gripping = _fist_grip.duplicate()
 		modifier.relaxed = relaxed
 
 

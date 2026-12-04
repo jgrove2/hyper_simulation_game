@@ -47,6 +47,7 @@ func rebuild() -> void:
 	_rigs.clear()
 	var data := off_hand.shield
 	if data == null or data.model_scene == null:
+		_update_hand()
 		return
 	for copy in model.get_model_copies():
 		var rig := _build_rig(copy[0], copy[1], data)
@@ -101,6 +102,16 @@ func _place() -> void:
 		if rig.shield.get_parent() != parent:
 			rig.shield.reparent(parent, false)
 		rig.shield.transform = rig.hand_offset if weapon_visual.drawn else rig.holster_offset
+	_update_hand()
+
+
+## The left hand closes on the shield's handle while it is on the arm, and
+## opens again when the shield leaves it.
+func _update_hand() -> void:
+	var held := weapon_visual.drawn and not _rigs.is_empty()
+	if held or model.has_shield_in_hand:
+		model.has_shield_in_hand = held
+		model.set_fist(&"Left", held, true)
 
 
 func _on_blocking_changed(blocking: bool) -> void:

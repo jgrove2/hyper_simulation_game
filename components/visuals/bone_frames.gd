@@ -9,6 +9,10 @@ extends RefCounted
 ## for any humanoid imported through the shared bone map. Pure functions.
 
 
+## Wrist to knuckles (m) of the hand that item places are written for.
+const REFERENCE_PALM := 0.095
+
+
 ## Adds a BoneAttachment3D named [param node_name] that follows [param bone].
 static func attach(skeleton: Skeleton3D, bone: StringName, node_name: String) -> BoneAttachment3D:
 	var attachment := BoneAttachment3D.new()
@@ -51,7 +55,14 @@ static func hand_target(
 			along = from_parent.normalized()
 	var front := (Vector3.BACK - along * along.dot(Vector3.BACK)).normalized()
 	var frame := Transform3D(Basis(along, front, along.cross(front)), rest.origin)
-	return frame * euler_transform(rotation_degrees, position)
+	# Places are given for a hand REFERENCE_PALM long (wrist to knuckles,
+	# void_male); smaller hands hold things proportionally closer.
+	var scale := 1.0
+	for child in skeleton.get_bone_children(bone):
+		if String(skeleton.get_bone_name(child)).ends_with("HandMiddle1"):
+			var knuckle := _bone_rest_in_model(root, skeleton, child).origin
+			scale = rest.origin.distance_to(knuckle) / REFERENCE_PALM
+	return frame * euler_transform(rotation_degrees, position * scale)
 
 
 ## Body frame: the model's own axes (x left, y up, z front) at the bone.
