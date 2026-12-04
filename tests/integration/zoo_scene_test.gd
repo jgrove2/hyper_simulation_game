@@ -25,13 +25,14 @@ func test_zoo_world_holds_spawners_not_characters() -> void:
 	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
 	# Not in the tree yet: the only bodies are the spawners' placeholders.
 	var bodies := world.find_children("*", "CharacterBody3D", true, false)
-	assert_int(bodies.size()).is_equal(4)
+	assert_int(bodies.size()).is_equal(5)
 	for body in bodies:
 		assert_object(body.get_parent()).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%PlayerSpawn")).is_not_null()
 	assert_object(world.get_node_or_null("%VoidBruteSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%WolfSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%VoidPackSpawner")).is_instanceof(Spawner)
+	assert_object(world.get_node_or_null("%FemaleDummySpawner")).is_instanceof(Spawner)
 
 
 func test_game_loads_the_router_map() -> void:
