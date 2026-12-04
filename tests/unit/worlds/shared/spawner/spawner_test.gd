@@ -6,6 +6,8 @@ const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.t
 const WOLF := preload("res://entities/characters/wolf/wolf.tres")
 const VOID_NPC := preload("res://entities/characters/void_npc/void_npc.tscn")
 const WOLF_SCENE := preload("res://entities/creatures/wolf/wolf.tscn")
+const BRUTE_SCENE := preload("res://entities/characters/void_npc/void_brute.tscn")
+const SPAWNER_SCENE := preload("res://worlds/shared/spawner/spawner.tscn")
 
 
 ## A spawner that waits for start(), with [param placeholders] under it.
@@ -292,3 +294,49 @@ func test_no_spread_puts_everyone_on_the_marker() -> void:
 	spawner.start()
 	for creature in spawner.spawned_creatures:
 		assert_vector(creature.global_position).is_equal(Vector3(1, 0, 1))
+
+
+# --- The drop-in scene ---
+
+
+func test_spawner_scene_spawns_the_scenes_dropped_under_it() -> void:
+	var spawner := SPAWNER_SCENE.instantiate() as Spawner
+	spawner.add_child(BRUTE_SCENE.instantiate())
+	spawner.add_child(WOLF_SCENE.instantiate())
+	spawner.max_alive = 2
+	add_child(auto_free(spawner))
+	assert_int(spawner.get_template_count()).is_equal(2)
+	var brute := spawner.spawned_creatures[0] as Character
+	assert_str(brute.get_display_name()).is_equal("Void Brute")
+	assert_bool(spawner.spawned_creatures[1].is_in_group(&"animal")).is_true()
+
+
+func test_editor_preview_is_gone_in_game() -> void:
+	var spawner := SPAWNER_SCENE.instantiate() as Spawner
+	add_child(auto_free(spawner))
+	await await_idle_frame()
+	assert_object(spawner.get_node_or_null("EditorPreview")).is_null()
+
+
+func test_preview_counts_what_is_under_the_spawner() -> void:
+	var spawner := _spawner([BRUTE_SCENE.instantiate(), WOLF_SCENE.instantiate()])
+	assert_int(SpawnerPreview.count_templates(spawner)).is_equal(2)
+	spawner.character_data = WOLF
+	assert_int(SpawnerPreview.count_templates(spawner)).is_equal(3)
+	var empty: Spawner = auto_free(Spawner.new())
+	assert_int(SpawnerPreview.count_templates(empty)).is_equal(0)
+	spawner.free()
+
+
+func test_preview_describes_the_rules() -> void:
+	var spawner := _spawner([BRUTE_SCENE.instantiate(), WOLF_SCENE.instantiate()])
+	spawner.name = "Camp"
+	spawner.max_alive = 2
+	spawner.max_spawned = 6
+	spawner.respawn_on_death = true
+	spawner.spawn_delay = 10.0
+	spawner.order = Spawner.Order.RANDOM
+	assert_str(SpawnerPreview.describe(spawner)).is_equal(
+		"Camp\n2 at a time · 6 in all · respawn 10s · random"
+	)
+	spawner.free()

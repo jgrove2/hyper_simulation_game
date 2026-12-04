@@ -60,8 +60,10 @@ func test_game_wiring() -> void:
 	assert_int(spawners.size()).is_equal(3)
 	for spawner in spawners:
 		assert_object(spawner.get_creature()).is_not_null()
-		# The placeholder is gone; only what it spawned is under it.
-		assert_int(spawner.get_child_count()).is_equal(spawner.spawned_creatures.size())
+		# The placeholders are gone; only what it spawned is under it.
+		var bodies := spawner.find_children("*", "CharacterBody3D", false, false)
+		assert_int(bodies.size()).is_equal(spawner.spawned_creatures.size())
+		assert_str(spawner.scene_file_path).is_equal("res://worlds/shared/spawner/spawner.tscn")
 	var world := game.world
 	assert_int((world.get_node("%VoidBruteSpawner") as Spawner).get_alive().size()).is_equal(1)
 	assert_int((world.get_node("%WolfSpawner") as Spawner).get_alive().size()).is_equal(3)
