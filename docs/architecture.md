@@ -426,9 +426,11 @@ the repo for now but nothing in the game uses it.
   slightly forward). Godot keeps each bone's rest offset when it plays a
   retargeted clip, so that stance showed in every clip as a wide,
   stiff-legged gait. Both imports therefore turn on Godot's rest fixer
-  "Fix Silhouette" (threshold 1°, feet and toes filtered out because their
-  rest already points the right way and fixing them twists them), which
-  straightens the legs into the profile's T-pose at import time.
+  "Fix Silhouette" (threshold 1°) with every bone but the upper and lower
+  legs in its filter, which straightens just the legs at import time. The
+  feet twist if fixed, and fixing the spine and head stood the body bolt
+  upright and moved the head away from where PixelModel puts the eye glows
+  (it places them from the mesh's unfixed eye positions).
 - One mesh, `Body`, skinned to one `Armature`. Material slot 0 is
   `void_skin` (16062a, darker than the old model's VIOLET 350a5a), slot 1
   `void_eye` (emissive violet). VoidAppearanceComponent and PixelModel find
