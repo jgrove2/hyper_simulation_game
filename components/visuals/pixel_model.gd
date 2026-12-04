@@ -94,7 +94,9 @@ enum PixelMode {
 		for i in _materials.size():
 			_materials[i].set_shader_parameter(&"emission", _base_emission[i] * value)
 ## Pulls glowing surfaces this far (metres) towards the camera so recessed
-## eyes still show from the game's high camera angle.
+## eyes still show from the game's high camera angle. It also shows them
+## through the head from the side, so the voids, whose eyes stand out of
+## the face, set 0 (void_creature.tscn).
 @export var emission_depth_bias: float = 0.04
 ## Glow that bleeds from bright pixels (the eyes) onto their neighbours in
 ## the pixel image (0 = none, 1 = strong).
@@ -240,6 +242,15 @@ const CAPTURE_RIM_CAP := 0.8
 const SCENE_RIM_CAP := 0.95
 ## How much darker than the rim colour a void's pixel outline is.
 const VOID_OUTLINE_DARKEN := 0.45
+## Drawn in 3D, the soft eye glow is gone with the head this side on to the
+## camera (dot of the head's forward and the way to the camera) and full
+## from GLOW_FULL on.
+const GLOW_SIDE_ON := 0.05
+const GLOW_FULL := 0.5
+## Metres the 3D eye glow is pulled towards the camera: past the brow and
+## nose, so they don't cut holes in the halo, while the back of the head
+## (much further) still hides it.
+const GLOW_PULL := 0.06
 ## The void skin materials among _materials.
 var _void_materials: Array[ShaderMaterial] = []
 var _base_emission: Array[Color] = []
@@ -1451,18 +1462,31 @@ func get_glow_intensity() -> float:
 	return _glow_material.get_shader_parameter(&"intensity") if _glow_material != null else 0.0
 
 
-## Glow follows the model's facing: full when the eyes face the camera,
-## gone when they face away, and off once dead.
+## Glow follows the facing: full when the eyes face the camera, gone when
+## they face away, and off once dead. Drawn in 3D it goes by where the head
+## points (attacks and draws turn the head away from the body), and it is
+## gone by the time the camera is side on: the halo would hang in the air
+## past the face. The head hides it from behind (it is depth tested).
 func _update_glow() -> void:
 	if _glow_material == null:
 		return
 	var camera := _get_camera()
 	var to_camera := camera.global_basis.z if camera != null else Vector3.BACK
 	to_camera.y = 0.0
+	var forward := get_forward()
+	var fade_from := -0.25
+	var fade_to := 0.35
+	if pixel_mode == PixelMode.OFF:
+		forward = _head_forward()
+		fade_from = GLOW_SIDE_ON
+		fade_to = GLOW_FULL
+	forward.y = 0.0
 	var facing_amount := (
-		get_forward().dot(to_camera.normalized()) if to_camera.length_squared() > 0.0001 else 1.0
+		forward.normalized().dot(to_camera.normalized())
+		if to_camera.length_squared() > 0.0001 and forward.length_squared() > 0.0001
+		else 1.0
 	)
-	var amount := smoothstep(-0.25, 0.35, facing_amount) * (1.0 - _death)
+	var amount := smoothstep(fade_from, fade_to, facing_amount) * (1.0 - _death)
 	_glow_material.set_shader_parameter(&"intensity", soft_glow * amount)
 	# The pixel image is an orthographic projection onto the display quad's
 	# plane, so put each glow where its eye lands on that plane (not at the
@@ -1471,10 +1495,7 @@ func _update_glow() -> void:
 	if _display == null:
 		return
 	if pixel_mode == PixelMode.OFF:
-		# Drawn in 3D: the glow sits on the eye itself, a little towards the camera.
-		var towards := camera.global_basis.z if camera != null else Vector3.BACK
-		for i in _glows.size():
-			_glows[i].global_position = _glow_anchors[i].global_position + towards * 0.05
+		# Drawn in 3D the glows ride on their anchors (see _rebuild_glows).
 		return
 	var normal := _display.global_basis.z.normalized()
 	var plane_point := _display.global_position
@@ -1505,6 +1526,7 @@ func _rebuild_glows() -> void:
 	_glow_material = ShaderMaterial.new()
 	_glow_material.shader = preload("res://components/visuals/eye_glow.gdshader")
 	_glow_material.set_shader_parameter(&"radius", soft_glow_radius)
+	_glow_material.set_shader_parameter(&"pull", GLOW_PULL if pixel_mode == PixelMode.OFF else 0.0)
 	_spot_color = spots[0][1]
 	_glow_material.set_shader_parameter(
 		&"glow_color", _full_hue(glow_color if glow_color.a > 0.0 else _spot_color)
@@ -1519,8 +1541,6 @@ func _rebuild_glows() -> void:
 		glow.mesh = quad
 		glow.material_override = _glow_material
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glow.top_level = true
-		add_child(glow)
 		var anchor := Node3D.new()
 		anchor.name = "GlowAnchor"
 		var world_pos: Vector3 = spot[0]
@@ -1529,9 +1549,27 @@ func _rebuild_glows() -> void:
 		else:
 			model.add_child(anchor)
 			anchor.global_position = world_pos
+		if pixel_mode == PixelMode.OFF:
+			# Drawn in 3D: on the eye itself, moving with the head in the same
+			# frame (placing it from _process ran a frame behind the
+			# animation, so it trailed the eye), pulled a little towards the
+			# camera in the shader.
+			anchor.add_child(glow)
+		else:
+			glow.top_level = true
+			add_child(glow)
 		_glows.append(glow)
 		_glow_anchors.append(anchor)
 	_update_glow()
+
+
+## Where the head the glows hang on points, in world space (the model's
+## forward without glows).
+func _head_forward() -> Vector3:
+	if _glow_anchors.is_empty() or not _glow_anchors[0].has_meta(&"head_forward"):
+		return get_forward()
+	var attachment := _glow_anchors[0].get_parent() as Node3D
+	return attachment.global_basis * (_glow_anchors[0].get_meta(&"head_forward") as Vector3)
 
 
 ## Follows the nearest bone (the head), so the glow moves with animations.
@@ -1549,7 +1587,10 @@ func _attach_to_nearest_bone(skeleton: Skeleton3D, glow: Node3D, world_pos: Vect
 	attachment.bone_name = skeleton.get_bone_name(best)
 	skeleton.add_child(attachment)
 	attachment.add_child(glow)
-	glow.position = skeleton.get_bone_global_rest(best).affine_inverse() * local
+	var rest := skeleton.get_bone_global_rest(best)
+	glow.position = rest.affine_inverse() * local
+	# The model's forward (+Z) in the bone's own space, for _head_forward.
+	glow.set_meta(&"head_forward", (rest.basis.inverse() * Vector3.BACK).normalized())
 
 
 ## Centres of the glowing (emissive) surfaces in world space, split left and

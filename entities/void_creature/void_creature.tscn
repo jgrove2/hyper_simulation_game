@@ -76,6 +76,7 @@ script = ExtResource("11_model")
 facing = NodePath("../FacingComponent")
 model_scene = ExtResource("12_glb")
 void_surface = &"void_skin"
+emission_depth_bias = 0.0
 
 [node name="FacingIndicator" type="Node3D" parent="." node_paths=PackedStringArray("facing")]
 script = ExtResource("15_indicator")

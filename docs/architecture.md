@@ -246,9 +246,13 @@ The player and every humanoid NPC use it.
   `eye_soft_glow_radius` (0.08 m) set the smooth glow over them;
   `eye_halo` (0, off) is an optional pixel-art halo instead
   (PixelModel `emission_strength` / `soft_glow` / `glow_halo`).
-  Glowing surfaces keep their hue (no clipping to white) and are pulled
-  4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
-  show from the high camera, while the head hides them from behind.
+  Glowing surfaces keep their hue (no clipping to white). PixelModel can
+  pull them towards the camera (`emission_depth_bias`, 0.04 m by default)
+  so recessed eyes show from the high camera, but that also shows them
+  through the side of the head, so `void_creature.tscn` sets 0: the void
+  models' eyeballs stand 4 mm out of the closed lids MakeHuman's skin
+  draws over them (`rerig_void_hands.push_eyes_forward`), and the head
+  hides them from the side and behind.
 - Void skin and pixel mode knobs: see "Void skin and pixel modes".
 - `entities/void_creature/generic_void.tres` (ring off, male),
   `entities/void_creature/generic_void_female.tres` (ring off, `void_female.glb`),
@@ -365,7 +369,14 @@ and `pixel_display.gdshader`
   wolves are drawn as real 3D) and `FULL` (pixel art). In OFF the
   game-world copy, normally shadow only, is drawn with the toon/void
   materials and casts shadows; the display is hidden and the capture stops
-  rendering; soft eye glows sit on the eyes. Changing the mode rebuilds both
+  rendering; soft eye glows sit on the eyes: children of the head-bone
+  anchors, so they move with the head in the same frame (placing them from
+  `_process` ran a frame behind the animation and they trailed the eyes),
+  pulled 6 cm towards the camera in the shader (`GLOW_PULL`, past brow and
+  nose) and depth tested, so the back of the head hides them. They fade by
+  where the head points (`GLOW_SIDE_ON` 0.05 to `GLOW_FULL` 0.5 of the
+  head's forward towards the camera), so they are gone side on, where the
+  halo would hang past the face. Changing the mode rebuilds both
   copies. Pixel art stays so it can be switched back on (VoidData
   `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
   inventory icons are still pixel art: ItemCapture and ItemIcons dress

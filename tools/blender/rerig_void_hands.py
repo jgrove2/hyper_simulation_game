@@ -7,6 +7,10 @@ the fingers on the hilt. This puts the Hand bone from the wrist to the knuckles,
 from the knuckles to the middle joint and HandMiddle4 from there to the fingertips, and
 reweights by distance along the hand: palm and thumb on Hand, the fingers on the finger bones.
 
+It also brings the eyeballs forward until they stand EYE_PROUD (m) out of the closed lids
+MakeHuman's skin draws over them (they sat 3.5 mm under it, so the game had to pull the eyes
+towards the camera to show them, which showed them through the head from the side).
+
 As a library: rerig(armature, body) on the real-size rig (build_void_mh.py calls it).
 As a script, on a saved rig (saves the .blend and writes the game-scale .glb next to it):
     blender -b <void_x_rigged.blend> -P tools/blender/rerig_void_hands.py -- <out.glb> [game_male_h=1.5]
@@ -19,6 +23,7 @@ PFX = "mixamorig:"
 KNUCKLE = 0.55      # share of the wrist -> fingertip length where the fingers start
 MIDDLE = 0.75       # ... and where the middle finger joint is
 BLEND = 0.012       # half width (m) of the weight blend across a joint
+EYE_PROUD = 0.004   # how far (m, real size) the eyeballs stand out of the lids
 
 
 def _ramp(x, edge):
@@ -77,6 +82,37 @@ def rerig(arm, body):
               f" middle {middle * sx:.3f}; reweighted {moved} verts, {thumbs} thumb verts")
 
 
+def push_eyes_forward(body):
+    """Moves each eyeball along the face's front (-Y) so its front stands EYE_PROUD out of the
+    skin over it. Idempotent."""
+    me = body.data
+    slots = [i for i, s in enumerate(body.material_slots) if s.material and s.material.name.startswith("void_eye")]
+    if not slots:
+        return
+    eye_v, skin_v = set(), set()
+    for p in me.polygons:
+        (eye_v if p.material_index in slots else skin_v).update(p.vertices)
+    for side in (1, -1):
+        ids = [i for i in eye_v if me.vertices[i].co.x * side > 0]
+        if not ids:
+            continue
+        cos = [me.vertices[i].co for i in ids]
+        cx = sum(c.x for c in cos) / len(cos); cy = sum(c.y for c in cos) / len(cos)
+        cz = sum(c.z for c in cos) / len(cos)
+        r = max(abs(c.x - cx) for c in cos)
+        front = min(c.y for c in cos)
+        over = [me.vertices[i].co.y for i in skin_v
+                if abs(me.vertices[i].co.x - cx) < r * 0.5 and abs(me.vertices[i].co.z - cz) < r * 0.5
+                and me.vertices[i].co.y < cy]
+        if not over:
+            continue
+        shift = front - (min(over) - EYE_PROUD)   # > 0: move forward (-Y) by this much
+        for i in ids:
+            me.vertices[i].co.y -= shift
+        print(f"eye {side:+d}: moved forward {shift * 1000:.1f} mm")
+    me.update()
+
+
 def export_game_glb(arm, body, path, game_male_h=1.5):
     s = game_male_h / 1.80
     arm.scale = (s, s, s)
@@ -92,5 +128,6 @@ if __name__ == "__main__" and "--" in sys.argv:
     argv = sys.argv[sys.argv.index("--") + 1:]
     arm, body = bpy.data.objects["Armature"], bpy.data.objects["Body"]
     rerig(arm, body)
+    push_eyes_forward(body)
     bpy.ops.wm.save_mainfile()
     export_game_glb(arm, body, argv[0], float(argv[1]) if len(argv) > 1 else 1.5)

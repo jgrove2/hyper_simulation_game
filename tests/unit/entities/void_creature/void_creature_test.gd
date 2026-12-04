@@ -344,6 +344,19 @@ func test_soft_glow_sits_on_both_eyes_and_follows_the_head() -> void:
 	creature.free()
 
 
+func test_soft_glow_rides_on_the_eye_and_the_head_hides_the_eyes() -> void:
+	var creature := _spawn(VOID)
+	# Children of the anchors, so they move with the head in the same frame
+	# (placed from _process they trailed the animation by a frame).
+	for i in creature.visual.get_glows().size():
+		var glow := creature.visual.get_glows()[i]
+		assert_object(glow.get_parent()).is_same(creature.visual.get_glow_anchors()[i])
+		assert_bool(glow.top_level).is_false()
+	# The eyes are not pulled towards the camera, so the head hides them.
+	assert_float(creature.visual.emission_depth_bias).is_equal(0.0)
+	creature.free()
+
+
 func test_soft_glow_fades_when_facing_away_and_on_death() -> void:
 	var creature := _spawn(VOID)
 	var camera := Camera3D.new()
