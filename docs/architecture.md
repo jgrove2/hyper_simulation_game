@@ -663,7 +663,7 @@ stateDiagram-v2
 - In the zoo the player starts with fists. A sword `ItemPickup` lies 2 m
   north of the spawn and `%VoidBruteSpawner` puts the hostile Void Brute
   11.5 m north at (0, 0, -11.5), outside its notice range until the player
-  walks up. Killed, it stays dead.
+  walks up. Killed, its corpse stays and a new brute appears 30 s later.
 
 ## Scene flow and UI
 
@@ -1384,10 +1384,18 @@ button so keyboard and gamepad work without a mouse.
 - Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
   onto the ground when the zoo loads. The potions and bread lie 1 m apart,
   and split into single items.
-- A sword pickup and `Spawners`: `%VoidBruteSpawner` (see Game and World;
-  placeholder `VoidBrute`, a `void_npc.tscn` with `brute_sword.tres`) and
-  `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`), the wolf side-on
-  (`facing` EAST). Both keep the defaults: one, once, no respawn.
+- A sword pickup and `Spawners`:
+  - `%VoidBruteSpawner` (see Game and World; placeholder `VoidBrute`, a
+    `void_npc.tscn` with `brute_sword.tres`): one brute, back 30 s after it
+    dies (`respawn_on_death`, `spawn_delay` 30).
+  - `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`): a pack of three
+    (`max_alive` 3) spread 2.5 m round the marker at least 2 m apart, side-on
+    (`facing` EAST); a dead wolf comes back after 10 s.
+  - `%VoidPackSpawner` at (13, 0, -13), a void camp well outside the
+    player's and the brute's notice range: placeholders `VoidBrute` (brute
+    config) and `VoidNpc` (no config: a plain fist-fighting Void NPC), picked
+    `RANDOM`; two alive at a time, staggered 10 s apart, spread 3 m, each
+    death replaced after 10 s, six in all (`max_spawned`).
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
   from the static colliders in the `navigation_source` group (Ground and
   Props, so the crates are obstacles; agent radius 0.5 m). Bake it again
