@@ -501,3 +501,21 @@ func test_revive_tears_the_ragdoll_down() -> void:
 	for tree in creature.visual.get_locomotion_trees():
 		assert_bool(tree.active).is_true()
 	creature.free()
+
+
+func test_void_models_stand_with_straight_legs() -> void:
+	# The rest pose's legs are what every retargeted clip moves, so an
+	# A-stance there shows as a wide, stiff-legged gait (Fix Silhouette).
+	for path in [
+		"res://assets/characters/void_creature/void_male.glb",
+		"res://assets/characters/void_creature/void_female.glb",
+	]:
+		var model := (load(path) as PackedScene).instantiate()
+		var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		for side in ["Left", "Right"]:
+			var hip := skeleton.get_bone_global_rest(skeleton.find_bone(side + "UpperLeg")).origin
+			var knee := skeleton.get_bone_global_rest(skeleton.find_bone(side + "LowerLeg")).origin
+			var ankle := skeleton.get_bone_global_rest(skeleton.find_bone(side + "Foot")).origin
+			for joint: Vector3 in [knee, ankle]:
+				assert_float(Vector2(joint.x - hip.x, joint.z - hip.z).length()).is_less(0.01)
+		model.free()

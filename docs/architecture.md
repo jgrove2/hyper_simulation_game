@@ -306,7 +306,9 @@ and `pixel_display.gdshader`
   `locomotion_speed` (0.5–2×). `idle` and `death` aim the blend at the
   centre. Clips are copied with the hips' sideways drift removed
   (`_make_in_place`), so downloads without Mixamo's "In Place" still jog
-  on the spot.
+  on the spot, and shifted so the hips' average ground spot over the clip
+  is the body's origin (Mixamo's Standing Idle leans about 5 cm to one
+  side, which put the model beside its collider).
 - Actions (`actions` library, `play_action`): layers over the locomotion in
   the AnimationTree, bottom to top. `armed_upper` + `armed` hold the weapon
   arm in the armed idle (`set_armed_idle`): forearm and hand fully, shoulder
@@ -419,7 +421,14 @@ Mixamo stay local). The old `void_creature.glb` (built by
 `tools/blender/rig_void_creature.py`, with a separate `Shorts` mesh) stays in
 the repo for now but nothing in the game uses it.
 
-- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose.
+- Game scale: male 1.5 m, female about 1.42 m. Rest pose is a T-pose for
+  the arms only: the legs keep MakeHuman's A-stance (feet apart, knees
+  slightly forward). Godot keeps each bone's rest offset when it plays a
+  retargeted clip, so that stance showed in every clip as a wide,
+  stiff-legged gait. Both imports therefore turn on Godot's rest fixer
+  "Fix Silhouette" (threshold 1°, feet and toes filtered out because their
+  rest already points the right way and fixing them twists them), which
+  straightens the legs into the profile's T-pose at import time.
 - One mesh, `Body`, skinned to one `Armature`. Material slot 0 is
   `void_skin` (16062a, darker than the old model's VIOLET 350a5a), slot 1
   `void_eye` (emissive violet). VoidAppearanceComponent and PixelModel find

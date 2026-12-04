@@ -705,7 +705,9 @@ func _update_locomotion(delta: float) -> void:
 
 ## Copies of [param library]'s clips with the hips' sideways drift removed,
 ## so clips downloaded without Mixamo's "In Place" option jog on the spot
-## too. Up and down bob is kept.
+## too, and centred: the hips' average spot over the clip sits on the
+## body's origin (Mixamo's idle leans 5 cm to one side, which put the model
+## beside its collider). Up and down bob is kept.
 static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 	if library == null:
 		return null
@@ -717,23 +719,37 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 				continue
 			if clip.track_get_path(track).get_concatenated_subnames() != "Hips":
 				continue
-			var keys := clip.track_get_key_count(track)
-			if keys < 2:
-				continue
-			var first: Vector3 = clip.track_get_key_value(track, 0)
-			var last: Vector3 = clip.track_get_key_value(track, keys - 1)
-			var drift := Vector3(last.x - first.x, 0.0, last.z - first.z)
-			var span := clip.track_get_key_time(track, keys - 1) - clip.track_get_key_time(track, 0)
-			if drift.length() < 0.05 or span <= 0.0:
-				continue
-			for key in keys:
-				var t := (
-					(clip.track_get_key_time(track, key) - clip.track_get_key_time(track, 0)) / span
-				)
-				var value: Vector3 = clip.track_get_key_value(track, key)
-				clip.track_set_key_value(track, key, value - drift * t)
+			_remove_hips_drift(clip, track)
 		clean.add_animation(clip_name, clip)
 	return clean
+
+
+## Takes the straight-line travel out of a hips position track, then moves
+## the track so its average ground spot is the origin.
+static func _remove_hips_drift(clip: Animation, track: int) -> void:
+	var keys := clip.track_get_key_count(track)
+	if keys == 0:
+		return
+	var first: Vector3 = clip.track_get_key_value(track, 0)
+	var last: Vector3 = clip.track_get_key_value(track, keys - 1)
+	var drift := Vector3(last.x - first.x, 0.0, last.z - first.z)
+	var span := clip.track_get_key_time(track, keys - 1) - clip.track_get_key_time(track, 0)
+	if drift.length() < 0.05 or span <= 0.0:
+		drift = Vector3.ZERO
+	var values: Array[Vector3] = []
+	var centre := Vector3.ZERO
+	for key in keys:
+		var t := 0.0
+		if span > 0.0:
+			t = (clip.track_get_key_time(track, key) - clip.track_get_key_time(track, 0)) / span
+		var value: Vector3 = clip.track_get_key_value(track, key)
+		value -= drift * t
+		values.append(value)
+		centre += value
+	centre /= keys
+	centre.y = 0.0
+	for key in keys:
+		clip.track_set_key_value(track, key, values[key] - centre)
 
 
 ## 2D blend space of the clips: idle in the middle, jogs at the four sides.
