@@ -367,7 +367,7 @@ func test_soft_glow_fades_when_facing_away_and_on_death() -> void:
 	var brain := _brain(creature)
 	brain.aim_override = Vector3.BACK
 	_step(creature, 2)
-	assert_float(creature.visual.get_glow_intensity()).is_equal_approx(1.0, 0.001)
+	assert_float(creature.visual.get_glow_intensity()).is_equal_approx(creature.visual.soft_glow, 0.001)
 	brain.aim_override = Vector3.FORWARD
 	_step(creature, 2)
 	assert_float(creature.visual.get_glow_intensity()).is_equal(0.0)
