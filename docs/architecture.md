@@ -545,7 +545,8 @@ stateDiagram-v2
   placeholder, or let a Spawner build it from a config whose `scene` is
   `void_npc.tscn`.
 - Void NPC configs (`void_npc/configs/`, CharacterData with `scene` =
-  `void_npc.tscn`): `brute_sword.tres` ("Void Brute", the zoo's NPC: NIGHT
+  `void_npc.tscn`), each with a ready-to-drop scene next to `void_npc.tscn`
+  (`void_brute.tscn`): `brute_sword.tres` ("Void Brute", the zoo's NPC: NIGHT
   skin, red eyes, full beard, sword, leather vest and cap; 2 health potions
   and a bread in the bag as loot). A new kind of void NPC is a new config.
 - Adding a new brain: a value in `CharacterData.Brain`, its nodes in
@@ -553,10 +554,21 @@ stateDiagram-v2
 
 ### Spawner
 
-`worlds/shared/spawner/spawner.gd` · `Marker3D`
+`worlds/shared/spawner/spawner.tscn` (`spawner.gd` on a `Marker3D`, plus an
+`EditorPreview`) · `spawner_preview.gd`
 
 - Levels place creatures through spawners, never directly. A spawner decides
   how many, when and where; who comes from its templates.
+- Using one takes no code: instance `spawner.tscn` in the level, drag
+  creature scenes under it (`void_brute.tscn`, `void_npc.tscn`,
+  `wolf.tscn`, ...) and set its rules in the inspector. A kind of NPC that
+  should be droppable as is gets its own scene: `void_brute.tscn` is
+  `void_npc.tscn` with `brute_sword.tres` already set.
+- `EditorPreview` (`SpawnerPreview`, `@tool`) shows in the editor an orange
+  ring for `spread_radius` (a small one on the marker when 0) and a label
+  with the spawner's name and rules ("2 at a time · 6 in all · respawn 10s ·
+  random"); warns when nothing is under the spawner; frees itself in game.
+  `spawner.gd` itself does not run in the editor.
 - Templates: every Creature placed under it in the editor (a `void_npc.tscn`
   with its `character_data`, a `wolf.tscn`, ...), plus `character_data` when
   set. The placeholders show in the editor (their `EditorPreview`) where
@@ -663,7 +675,7 @@ stateDiagram-v2
 - In the zoo the player starts with fists. A sword `ItemPickup` lies 2 m
   north of the spawn and `%VoidBruteSpawner` puts the hostile Void Brute
   11.5 m north at (0, 0, -11.5), outside its notice range until the player
-  walks up. Killed, it stays dead.
+  walks up. Killed, its corpse stays and a new brute appears 30 s later.
 
 ## Scene flow and UI
 
@@ -1384,10 +1396,20 @@ button so keyboard and gamepad work without a mouse.
 - Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
   onto the ground when the zoo loads. The potions and bread lie 1 m apart,
   and split into single items.
-- A sword pickup and `Spawners`: `%VoidBruteSpawner` (see Game and World;
-  placeholder `VoidBrute`, a `void_npc.tscn` with `brute_sword.tres`) and
-  `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`), the wolf side-on
-  (`facing` EAST). Both keep the defaults: one, once, no respawn.
+- A sword pickup and `Spawners`:
+  - All three are `spawner.tscn` instances with creature scenes under them.
+  - `%VoidBruteSpawner` (see Game and World; placeholder `VoidBrute`,
+    `void_brute.tscn`): one brute, back 30 s after it
+    dies (`respawn_on_death`, `spawn_delay` 30).
+  - `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`): a pack of three
+    (`max_alive` 3) spread 2.5 m round the marker at least 2 m apart, side-on
+    (`facing` EAST); a dead wolf comes back after 10 s.
+  - `%VoidPackSpawner` at (13, 0, -13), a void camp well outside the
+    player's and the brute's notice range: placeholders `VoidBrute`
+    (`void_brute.tscn`) and `VoidNpc` (`void_npc.tscn`, no config: a plain
+    fist-fighting Void NPC), picked
+    `RANDOM`; two alive at a time, staggered 10 s apart, spread 3 m, each
+    death replaced after 10 s, six in all (`max_spawned`).
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
   from the static colliders in the `navigation_source` group (Ground and
   Props, so the crates are obstacles; agent radius 0.5 m). Bake it again

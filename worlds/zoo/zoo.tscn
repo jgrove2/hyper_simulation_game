@@ -1,8 +1,8 @@
 [gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
-[ext_resource type="Script" path="res://worlds/shared/spawner/spawner.gd" id="6_spawner"]
-[ext_resource type="Resource" path="res://entities/characters/void_npc/configs/brute_sword.tres" id="7_brute"]
+[ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="6_spawner"]
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_brute.tscn" id="7_brute"]
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="8_pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 [ext_resource type="Script" path="res://worlds/shared/grass/grass_field.gd" id="10_grass"]
@@ -42,7 +42,7 @@ albedo_color = Color(0.55, 0.4, 0.25, 1)
 
 [node name="Zoo" type="Node3D"]
 script = ExtResource("3_world")
-hint = "A sword lies just north of the spawn, potions and bread to the east, a cap, vest and wooden shield to the west; a hostile void brute waits further north, past the sword and the wolf."
+hint = "A sword lies just north of the spawn, potions and bread to the east, a cap, vest and wooden shield to the west; a hostile void brute waits further north, past the sword and a pack of three wolves, and comes back 30 s after it dies; a camp of void NPCs (up to 6, two at a time) lies to the north-east."
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -100,21 +100,42 @@ item = ExtResource("40_shield")
 
 [node name="Spawners" type="Node3D" parent="."]
 
-[node name="VoidBruteSpawner" type="Marker3D" parent="Spawners"]
+[node name="VoidBruteSpawner" parent="Spawners" instance=ExtResource("6_spawner")]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11.5)
-script = ExtResource("6_spawner")
+respawn_on_death = true
+spawn_delay = 30.0
 
-[node name="VoidBrute" parent="Spawners/VoidBruteSpawner" instance=ExtResource("12_void_npc")]
-character_data = ExtResource("7_brute")
+[node name="VoidBrute" parent="Spawners/VoidBruteSpawner" instance=ExtResource("7_brute")]
 
-[node name="WolfSpawner" type="Marker3D" parent="Spawners"]
+[node name="WolfSpawner" parent="Spawners" instance=ExtResource("6_spawner")]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -6)
-script = ExtResource("6_spawner")
 facing = 3
+max_alive = 3
+respawn_on_death = true
+spawn_delay = 10.0
+spread_radius = 2.5
+min_separation = 2.0
 
 [node name="Wolf" parent="Spawners/WolfSpawner" instance=ExtResource("11_wolf")]
+
+[node name="VoidPackSpawner" parent="Spawners" instance=ExtResource("6_spawner")]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -13)
+max_alive = 2
+max_spawned = 6
+respawn_on_death = true
+spawn_delay = 10.0
+stagger_initial = true
+order = 1
+spread_radius = 3.0
+min_separation = 1.5
+
+[node name="VoidBrute" parent="Spawners/VoidPackSpawner" instance=ExtResource("7_brute")]
+
+[node name="VoidNpc" parent="Spawners/VoidPackSpawner" instance=ExtResource("12_void_npc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
 
 [node name="Props" type="Node3D" parent="." groups=["navigation_source"]]
 

@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://worlds/shared/spawner/spawner.gd" id="1_spawner"]
+[ext_resource type="Script" path="res://worlds/shared/spawner/spawner_preview.gd" id="2_preview"]
+
+[node name="Spawner" type="Marker3D"]
+script = ExtResource("1_spawner")
+
+[node name="EditorPreview" type="Node3D" parent="."]
+script = ExtResource("2_preview")

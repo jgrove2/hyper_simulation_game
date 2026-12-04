@@ -42,3 +42,11 @@ func test_brute_config_builds_the_void_npc_scene() -> void:
 	var npc: Character = auto_free(BRUTE.instantiate())
 	assert_str(npc.scene_file_path).is_equal(VOID_NPC.resource_path)
 	assert_object(npc.character_data).is_same(BRUTE)
+
+
+func test_void_brute_scene_is_the_brute_ready_to_drop() -> void:
+	var scene := load("res://entities/characters/void_npc/void_brute.tscn") as PackedScene
+	var npc := scene.instantiate()
+	add_child(auto_free(npc))
+	assert_object((npc as Character).character_data).is_same(BRUTE)
+	assert_str((npc as Character).get_display_name()).is_equal("Void Brute")
