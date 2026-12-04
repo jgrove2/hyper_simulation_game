@@ -230,6 +230,49 @@ enum PixelMode {
 ## the aim still gets a step or two.
 @export var shuffle_hold: float = 0.25
 
+@export_group("Full-body actions")
+## How much an action moves the hips, legs and whole spine while the body
+## stands (0 = upper body only). The attack, block and draw clips are
+## full-body moves (lunges, crouched guards, stepping into a swing); on
+## straight, idle legs their arms end up flung out in the air. Moving, the
+## legs keep the locomotion whatever this is.
+@export_range(0.0, 1.0) var action_body_weight: float = 1.0
+## Seconds the legs take to step into an action's stance, and back out.
+@export var action_body_fade_in: float = 0.16
+@export var action_body_fade_out: float = 0.32
+## Locomotion blend (0 standing .. 1 full jog) at which an action stops
+## moving the legs: between 0 and this the legs share.
+@export_range(0.05, 1.0) var action_body_moving: float = 0.5
+## Actions that never move the legs (the stagger falls to the ground).
+@export var upper_body_actions: Array[StringName] = [&"hit_knockback"]
+
+@export_group("Body motion")
+## Seconds per breath at rest and right after exertion, and how far a breath
+## lifts the chest (degrees).
+@export var breath_period: float = 3.6
+@export var breath_period_exerted: float = 1.5
+@export_range(0.0, 6.0) var breath_degrees: float = 1.8
+@export_range(0.0, 6.0) var breath_degrees_exerted: float = 3.2
+## Seconds exertion (moving, swinging) takes to wear off.
+@export var exertion_recovery: float = 4.0
+## Slow side-to-side sway of the spine at rest: degrees and seconds.
+@export_range(0.0, 5.0) var sway_degrees: float = 0.9
+@export var sway_period: float = 6.5
+## The spine leans into a change of velocity (forward setting off, back
+## on stopping, into turns): this many degrees per m/s of difference
+## between the velocity and a copy of it that trails by lean_lag_time
+## seconds, at most max_lean_degrees. It follows a spring that overshoots a
+## little, so stops settle.
+@export var lean_degrees_per_speed: float = 2.4
+@export var lean_lag_time: float = 0.35
+@export var max_lean_degrees: float = 9.0
+@export var lean_stiffness: float = 110.0
+@export var lean_damping: float = 13.0
+## The head leads a turn by this many seconds of the turn speed, at most
+## head_turn_degrees.
+@export var head_turn_lead: float = 0.1
+@export var head_turn_degrees: float = 25.0
+
 var state: StringName = &"idle"
 var speed: float = 1.0
 ## Yaw the model shows now (FacingComponent convention: turns -Z onto the aim).
@@ -244,6 +287,12 @@ var move_velocity: Vector3 = Vector3.ZERO
 var locomotion_blend: Vector2 = Vector2.ZERO
 ## Standing turn speed now (rad/s, + = turning left), eased; drives the shuffle.
 var turn_rate: float = 0.0
+## How much the current action moves the legs and hips now (0..1, eased).
+var body_blend: float = 0.0
+## Procedural lean of the spine now (x = pitch, y = roll, radians) and how
+## out of breath the body is (0..1).
+var body_lean: Vector2 = Vector2.ZERO
+var exertion: float = 0.0
 
 var _capture: SubViewport
 var _capture_camera: Camera3D
@@ -286,6 +335,9 @@ var _action_speed: float = 1.0
 var _action_time: float = 0.0
 ## Which of the two action one-shots plays the current action (1 is on top).
 var _action_slot: int = 0
+## Locomotion clips whose two steps are made mirror images (symmetrize_gait).
+## The strafes have no mirror image in themselves (it is the other strafe).
+const SYMMETRIC_GAITS: Array[StringName] = [&"jog_forward", &"jog_backward"]
 ## The tree's fade runs a couple of frames behind play_action.
 const COVER_MARGIN := 0.05
 ## Seconds until the one-shot under the current one can stop (it is covered).
@@ -302,6 +354,21 @@ var _fist_grip: Dictionary = {&"Left": false, &"Right": false}
 var _fist := {&"Left": 0.0, &"Right": 0.0}
 var _fist_modifiers: Array[FistModifier] = []
 var _torso_modifiers: Array[TorsoAimModifier] = []
+var _body_modifiers: Array[BodyMotionModifier] = []
+## The current action may move the legs (see upper_body_actions).
+var _action_full_body: bool = true
+## The current action's own action_body_weight (-1 = none, see
+## set_action_body_weight).
+var _action_body_override: float = -1.0
+## The action is playing and not fading out.
+var _action_playing: bool = false
+var _lean_velocity: Vector2 = Vector2.ZERO
+var _trailing_velocity: Vector3 = Vector3.ZERO
+var _breath_phase: float = 0.0
+var _sway_phase: float = 0.0
+var _head_yaw: float = 0.0
+## Shared ease-in-out for the action fades.
+static var _ease_curve: Curve
 ## Animation whose chest turn the torso follows, with its fades. Kept while
 ## it fades out.
 var _aim_clip: Animation
@@ -350,6 +417,7 @@ func _process(delta: float) -> void:
 	update_turn(delta)
 	_update_death(delta)
 	_update_locomotion(delta)
+	_update_body_motion(delta)
 	_update_fists(delta)
 	_apply_pose()
 	_sync_light()
@@ -751,15 +819,90 @@ func _update_locomotion(delta: float) -> void:
 			_request_action(0, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	var armed_target := 1.0 if _armed_clip != &"" else 0.0
 	_armed_blend = move_toward(_armed_blend, armed_target, delta / maxf(armed_blend_time, 0.001))
+	var armed := smoothstep(0.0, 1.0, _armed_blend)
+	_update_body_blend(delta)
+	var body := smoothstep(0.0, 1.0, body_blend)
 	for tree in _locomotion_trees:
 		tree.set(&"parameters/move/blend_position", locomotion_blend)
 		tree.set(&"parameters/speed/scale", time_scale)
 		if _action_clips != null:
-			tree.set(&"parameters/armed/blend_amount", _armed_blend)
-			tree.set(&"parameters/armed_upper/blend_amount", _armed_blend * armed_upper_arm_weight)
-			tree.set(&"parameters/spine_move/blend_position", locomotion_blend)
-			tree.set(&"parameters/spine_speed/scale", time_scale)
-			tree.set(&"parameters/spine/blend_amount", 1.0 - action_spine_weight)
+			tree.set(&"parameters/armed/blend_amount", armed)
+			tree.set(&"parameters/armed_upper/blend_amount", armed * armed_upper_arm_weight)
+			for copy: String in ["spine", "legs"]:
+				tree.set("parameters/%s_move/blend_position" % copy, locomotion_blend)
+				tree.set("parameters/%s_speed/scale" % copy, time_scale)
+			tree.set(&"parameters/legs/blend_amount", 1.0 - body)
+			tree.set(&"parameters/spine/blend_amount", (1.0 - action_spine_weight) * (1.0 - body))
+
+
+## How much an action moves the whole body: only while it plays, only
+## standing, eased in and out so the feet step into the stance.
+func get_action_body_target() -> float:
+	if not _action_playing or not _action_full_body:
+		return 0.0
+	var moving := clampf(locomotion_blend.length() / action_body_moving, 0.0, 1.0)
+	var weight := _action_body_override if _action_body_override >= 0.0 else action_body_weight
+	return weight * (1.0 - smoothstep(0.0, 1.0, moving))
+
+
+## Overrides action_body_weight for the action playing now (the next
+## play_action drops it).
+func set_action_body_weight(weight: float) -> void:
+	_action_body_override = weight
+
+
+func _update_body_blend(delta: float) -> void:
+	var target := get_action_body_target()
+	var fade := action_body_fade_in if target > body_blend else action_body_fade_out
+	body_blend = move_toward(body_blend, target, delta / maxf(fade, 0.001))
+
+
+## Breathing, sway, lean and head lead for the BodyMotionModifiers.
+func _update_body_motion(delta: float) -> void:
+	if _body_modifiers.is_empty() or delta <= 0.0:
+		return
+	var alive := state != &"death" and not _ragdolling
+	# Exertion builds while moving or swinging, then wears off.
+	var effort := clampf(locomotion_blend.length(), 0.0, 1.0)
+	effort = maxf(effort, _action_blend if _action_full_body else 0.0)
+	if effort > exertion:
+		exertion = move_toward(exertion, effort, delta * 0.5)
+	else:
+		exertion = move_toward(exertion, 0.0, delta / maxf(exertion_recovery, 0.001))
+	var period := lerpf(breath_period, breath_period_exerted, exertion)
+	_breath_phase = fmod(_breath_phase + delta / maxf(period, 0.1), 1.0)
+	_sway_phase = fmod(_sway_phase + delta / maxf(sway_period, 0.1), 1.0)
+	# In quicker than out: a sine bent towards the top.
+	var breath := sin(TAU * _breath_phase)
+	breath = breath * (1.0 - 0.25 * breath)
+	# Sway and breath hold back under an action or a jog, which move enough.
+	var calm := (1.0 - _action_blend * 0.7) * (1.0 - clampf(locomotion_blend.length(), 0.0, 1.0) * 0.6)
+	var sway := deg_to_rad(sway_degrees) * sin(TAU * _sway_phase) * calm
+	# Lean into the change of velocity, in the facing's frame.
+	_trailing_velocity = _trailing_velocity.lerp(
+		move_velocity, 1.0 - exp(-delta / maxf(lean_lag_time, 0.001))
+	)
+	var change := move_velocity - _trailing_velocity
+	var forward := get_forward()
+	var right := forward.cross(Vector3.UP)
+	var limit := deg_to_rad(max_lean_degrees)
+	var per := deg_to_rad(lean_degrees_per_speed)
+	var target := Vector2(
+		clampf(change.dot(forward) * per, -limit, limit), clampf(change.dot(right) * per, -limit, limit)
+	)
+	if not alive:
+		target = Vector2.ZERO
+	_lean_velocity += ((target - body_lean) * lean_stiffness - _lean_velocity * lean_damping) * delta
+	body_lean += _lean_velocity * delta
+	var head_limit := deg_to_rad(head_turn_degrees)
+	var head_target := clampf(turn_rate * head_turn_lead, -head_limit, head_limit)
+	_head_yaw = lerpf(_head_yaw, head_target, 1.0 - exp(-12.0 * delta))
+	for modifier in _body_modifiers:
+		modifier.weight = 1.0 if alive else 0.0
+		modifier.lean = body_lean + Vector2(0.0, sway)
+		modifier.breath = breath
+		modifier.breath_angle = deg_to_rad(lerpf(breath_degrees, breath_degrees_exerted, exertion)) * (0.5 + 0.5 * calm)
+		modifier.head_yaw = _head_yaw
 
 
 ## Copies of [param library]'s clips with the hips' sideways drift removed,
@@ -779,8 +922,62 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 			if clip.track_get_path(track).get_concatenated_subnames() != "Hips":
 				continue
 			_remove_hips_drift(clip, track)
+		# After the drift is gone: half a cycle on must be the same spot.
+		if clip_name in SYMMETRIC_GAITS:
+			symmetrize_gait(clip)
 		clean.add_animation(clip_name, clip)
 	return clean
+
+
+## [param clip] mirrored across the body's centre: Left and Right bones swap
+## tracks, rotations reflect in the side-to-side axis and positions flip on
+## it. Works because the humanoid profile's left and right bones are mirror
+## images of each other (rest = M * other side's rest * M, M = flip x).
+static func mirror_clip(clip: Animation) -> Animation:
+	var out := clip.duplicate(true) as Animation
+	for track in out.get_track_count():
+		var path := String(out.track_get_path(track))
+		var colon := path.rfind(":")
+		var bone := path.substr(colon + 1)
+		if bone.begins_with("Left"):
+			bone = "Right" + bone.substr(4)
+		elif bone.begins_with("Right"):
+			bone = "Left" + bone.substr(5)
+		out.track_set_path(track, NodePath(path.substr(0, colon + 1) + bone))
+		for key in out.track_get_key_count(track):
+			var value: Variant = out.track_get_key_value(track, key)
+			if value is Quaternion:
+				var q: Quaternion = value
+				out.track_set_key_value(track, key, Quaternion(q.x, -q.y, -q.z, q.w))
+			elif value is Vector3:
+				var v: Vector3 = value
+				out.track_set_key_value(track, key, Vector3(-v.x, v.y, v.z))
+	return out
+
+
+## Makes a looping gait's two steps mirror images of each other: each pose
+## is averaged with the mirror of the pose half a cycle on. The Mixamo jog
+## sinks deeper on its right step and lifts the left foot off the ground
+## sooner, which reads as a limp.
+static func symmetrize_gait(clip: Animation) -> void:
+	var mirrored := mirror_clip(clip)
+	var half := clip.length / 2.0
+	for track in clip.get_track_count():
+		var type := clip.track_get_type(track)
+		if type not in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+			continue
+		var other := mirrored.find_track(clip.track_get_path(track), type)
+		if other < 0:
+			continue
+		for key in clip.track_get_key_count(track):
+			var time := fmod(clip.track_get_key_time(track, key) + half, clip.length)
+			var value: Variant = clip.track_get_key_value(track, key)
+			if type == Animation.TYPE_ROTATION_3D:
+				var step: Quaternion = mirrored.rotation_track_interpolate(other, time)
+				clip.track_set_key_value(track, key, (value as Quaternion).slerp(step, 0.5))
+			else:
+				var step: Vector3 = mirrored.position_track_interpolate(other, time)
+				clip.track_set_key_value(track, key, ((value as Vector3) + step) / 2.0)
 
 
 ## Takes the straight-line travel out of a hips position track, then moves
@@ -848,7 +1045,9 @@ func _make_locomotion_tree_root() -> AnimationNodeBlendTree:
 ## Upper-body layers over [param input], bottom to top:
 ##   armed_upper, armed  the weapon arm into the armed idle, the shoulder and
 ##                       upper arm only partly so the arm swings with the jog
-##   action (x2)         one-shots for play_action, all bones above the hips
+##   action (x2)         one-shots for play_action, the whole body
+##   legs                puts the locomotion back on the hips and legs, all of
+##                       it while moving (see action_body_weight)
 ##   spine               puts part of the locomotion back on the spine bones
 ## Returns the last node.
 func _add_action_nodes(root: AnimationNodeBlendTree, input: StringName) -> StringName:
@@ -883,22 +1082,40 @@ func _add_action_nodes(root: AnimationNodeBlendTree, input: StringName) -> Strin
 		root.add_node(speed_node, AnimationNodeTimeScale.new())
 		root.connect_node(speed_node, 0, seek_node)
 		var shot := AnimationNodeOneShot.new()
-		_filter(shot, _is_upper_body_bone)
+		_filter(shot, _is_action_bone)
+		shot.fadein_curve = _get_ease_curve()
+		shot.fadeout_curve = _get_ease_curve()
 		root.add_node(shot_node, shot)
 		root.connect_node(shot_node, 0, last)
 		root.connect_node(shot_node, 1, speed_node)
 		last = shot_node
-	# A second copy of the locomotion, run in step with the first (a node's
-	# output can't feed two others). With no action it changes nothing.
-	root.add_node(&"spine_move", _make_move_space())
-	root.add_node(&"spine_speed", AnimationNodeTimeScale.new())
-	root.connect_node(&"spine_speed", 0, &"spine_move")
-	var spine := AnimationNodeBlend2.new()
-	_filter(spine, _is_spine_bone)
-	root.add_node(&"spine", spine)
-	root.connect_node(&"spine", 0, last)
-	root.connect_node(&"spine", 1, &"spine_speed")
-	return &"spine"
+	# More copies of the locomotion, run in step with the first (a node's
+	# output can't feed two others). With no action they change nothing.
+	for layer: Array in [[&"legs", _is_lower_body_bone], [&"spine", _is_spine_bone]]:
+		var layer_name: StringName = layer[0]
+		var move_node := StringName(String(layer_name) + "_move")
+		var speed_node := StringName(String(layer_name) + "_speed")
+		root.add_node(move_node, _make_move_space())
+		root.add_node(speed_node, AnimationNodeTimeScale.new())
+		root.connect_node(speed_node, 0, move_node)
+		var blend := AnimationNodeBlend2.new()
+		_filter(blend, layer[1])
+		root.add_node(layer_name, blend)
+		root.connect_node(layer_name, 0, last)
+		root.connect_node(layer_name, 1, speed_node)
+		last = layer_name
+	return last
+
+
+## Ease in and out (smoothstep) for the one-shot fades: a linear fade starts
+## and stops with a jolt.
+static func _get_ease_curve() -> Curve:
+	if _ease_curve == null:
+		_ease_curve = Curve.new()
+		# Flat ends on the unit square: a cubic Hermite, i.e. smoothstep.
+		_ease_curve.add_point(Vector2(0.0, 0.0), 0.0, 0.0)
+		_ease_curve.add_point(Vector2(1.0, 1.0), 0.0, 0.0)
+	return _ease_curve
 
 
 ## Limits [param node] to the bones that pass [param test].
@@ -953,6 +1170,15 @@ static func _is_upper_body_bone(bone: String) -> bool:
 		if bone.ends_with(leg):
 			return false
 	return true
+
+
+## Every bone a clip moves except the root: actions may move the hips too.
+static func _is_action_bone(bone: String) -> bool:
+	return bone != "" and bone != "Root"
+
+
+static func _is_lower_body_bone(bone: String) -> bool:
+	return _is_action_bone(bone) and not _is_upper_body_bone(bone)
 
 
 static func _is_spine_bone(bone: String) -> bool:
@@ -1060,6 +1286,8 @@ func play_action(
 		return 0
 	_action_serial += 1
 	_action_clip = clip
+	_action_full_body = clip not in upper_body_actions
+	_action_body_override = -1.0
 	_action_time = from
 	_action_speed = action_speed
 	var anim := "actions/" + String(clip) + ("_reversed" if reverse else "")
@@ -1154,16 +1382,18 @@ func _update_torso_aim(delta: float) -> void:
 	if playing and _action_speed > 0.0:
 		# A one-shot starts fading out before its clip ends.
 		playing = (_aim_clip.length - _action_time) / _action_speed > _aim_fade_out
+	_action_playing = playing
 	var fade := _aim_fade_in if playing else _aim_fade_out
 	_action_blend = move_toward(_action_blend, 1.0 if playing else 0.0, delta / maxf(fade, 0.001))
 	_aim_mix = move_toward(_aim_mix, 1.0, delta / maxf(_aim_fade_in, 0.001))
 	if _action_blend > 0.0 and _aim_clip != null:
 		var yaws := get_clip_yaws(_aim_clip, _action_time)
-		var limit := deg_to_rad(action_twist_limit_degrees)
-		yaws = Vector2(
-			clampf(yaws.x * action_twist, -limit, limit),
-			clampf(yaws.y * action_twist, -limit, limit)
-		)
+		# With the legs in the action its hips turn too: the whole turn is
+		# the clip's own, nothing wrings the waist.
+		var body := smoothstep(0.0, 1.0, body_blend)
+		var twist := lerpf(action_twist, 1.0, body)
+		var limit := lerpf(deg_to_rad(action_twist_limit_degrees), PI, body)
+		yaws = Vector2(clampf(yaws.x * twist, -limit, limit), clampf(yaws.y * twist, -limit, limit))
 		_aim_yaws = _aim_from.lerp(yaws, _aim_mix)
 	for modifier in _torso_modifiers:
 		modifier.chest_yaw = _aim_yaws.x
@@ -1281,6 +1511,7 @@ func _rebuild_models() -> void:
 	_locomotion_trees.clear()
 	_fist_modifiers.clear()
 	_torso_modifiers.clear()
+	_body_modifiers.clear()
 	for pivot in [_capture_pivot, _shadow_pivot]:
 		for old in pivot.get_child(0).get_children():
 			old.free()
@@ -1332,6 +1563,10 @@ func _add_modifiers(model: Node3D) -> void:
 	var skeletons := model.find_children("*", "Skeleton3D", true, false)
 	if skeletons.is_empty():
 		return
+	var body := BodyMotionModifier.new()
+	body.name = "BodyMotion"
+	skeletons[0].add_child(body)
+	_body_modifiers.append(body)
 	var torso := TorsoAimModifier.new()
 	torso.name = "TorsoAim"
 	skeletons[0].add_child(torso)

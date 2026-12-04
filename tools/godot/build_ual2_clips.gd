@@ -95,25 +95,7 @@ func _straighten(clip: Animation, amount: float, side: String) -> void:
 ## it. Works because the humanoid profile's left and right bones are mirror
 ## images of each other (rest = M * other side's rest * M, M = flip x).
 static func mirror(clip: Animation) -> Animation:
-	var out := clip.duplicate(true) as Animation
-	for track in out.get_track_count():
-		var path := String(out.track_get_path(track))
-		var colon := path.rfind(":")
-		var bone := path.substr(colon + 1)
-		if bone.begins_with("Left"):
-			bone = "Right" + bone.substr(4)
-		elif bone.begins_with("Right"):
-			bone = "Left" + bone.substr(5)
-		out.track_set_path(track, NodePath(path.substr(0, colon + 1) + bone))
-		for key in out.track_get_key_count(track):
-			var value: Variant = out.track_get_key_value(track, key)
-			if value is Quaternion:
-				var q: Quaternion = value
-				out.track_set_key_value(track, key, Quaternion(q.x, -q.y, -q.z, q.w))
-			elif value is Vector3:
-				var v: Vector3 = value
-				out.track_set_key_value(track, key, Vector3(-v.x, v.y, v.z))
-	return out
+	return PixelModel.mirror_clip(clip)
 
 
 func _build(pieces: Array, profile: SkeletonProfile) -> Animation:

@@ -10,20 +10,33 @@
 script = ExtResource("5_clb0b")
 band_width = 0.45
 
-[sub_resource type="Resource" id="Resource_light_a"]
+[sub_resource type="Resource" id="Resource_ltr"]
 script = ExtResource("8_attack_anim")
-clip = &"sword_light_a"
-start_time = 0.03
-contact_time = 0.26
-end_time = 0.95
-
-[sub_resource type="Resource" id="Resource_light_b"]
-script = ExtResource("8_attack_anim")
-clip = &"sword_light_b"
-start_time = 0.03
-contact_time = 0.24
-end_time = 1.05
+clip = &"swipe_left_to_right"
+start_time = 0.02
+contact_time = 0.28
+end_time = 0.66
+body_weight = 0.0
+spine_weight = 1.0
 mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_rtl"]
+script = ExtResource("8_attack_anim")
+clip = &"swipe_right_to_left"
+start_time = 0.02
+contact_time = 0.28
+end_time = 0.66
+body_weight = 0.0
+spine_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_thrust"]
+script = ExtResource("8_attack_anim")
+clip = &"thrust"
+start_time = 0.02
+contact_time = 0.28
+end_time = 0.66
+body_weight = 0.0
+spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
@@ -55,7 +68,7 @@ draw_clip = &"sword_draw"
 draw_grab_time = 0.03
 sheathe_release_clip = &"sword_sheathe"
 armed_idle_clip = &"sword_idle"
-light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_light_a"), SubResource("Resource_light_b")])
+light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_ltr"), SubResource("Resource_rtl"), SubResource("Resource_thrust")])
 heavy_attack = SubResource("Resource_heavy")
 parry_mode = 1
 parry_window = 0.25

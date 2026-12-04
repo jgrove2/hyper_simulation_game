@@ -60,6 +60,9 @@ func test_combat_clips_are_loaded() -> void:
 		"sword_idle",
 		"sword_light_a",
 		"sword_light_b",
+		"swipe_left_to_right",
+		"swipe_right_to_left",
+		"thrust",
 		"sword_heavy",
 		"hook_punch",
 		"hook_punch_left",
@@ -130,14 +133,13 @@ func test_punch_bends_the_whole_spine_then_gives_it_back() -> void:
 	creature.free()
 
 
-func test_sword_keeps_the_model_spine_weight() -> void:
+func test_sword_strikes_turn_the_whole_spine() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
 	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
-	var own := creature.visual.action_spine_weight
 	_tap(creature)
 	_step(creature, 0.2)
-	assert_float(creature.visual.action_spine_weight).is_equal(own)
+	assert_float(creature.visual.action_spine_weight).is_equal(1.0)
 	creature.free()
 
 
@@ -181,7 +183,7 @@ func test_light_slash_reaches_contact_on_the_strike() -> void:
 		func(_k, _t) -> void: struck_at[0] = creature.visual.get_action_time()
 	)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_light_a")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
 	_step(creature, SWORD.light_strike_time + 0.05)
 	assert_float(struck_at[0]).is_equal_approx(anim.contact_time, 0.06)
 	creature.free()
@@ -203,15 +205,15 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	creature.free()
 
 
-func test_sword_light_attacks_alternate_a_then_b() -> void:
+func test_sword_light_attacks_swipe_one_way_then_back() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
 	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_light_a")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
 	_step(creature, SWORD.light_strike_time + SWORD.light_recovery + 0.05)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_light_b")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_right_to_left")
 	creature.free()
 
 
@@ -315,6 +317,5 @@ func test_three_presses_slash_slash_stab() -> void:
 			animator._process(1.0 / 60.0)
 			creature.visual._process(1.0 / 60.0)
 		assert_bool(creature.attack.is_busy()).is_false()
-	assert_array(played).contains_exactly(["sword_light_a", "sword_light_b", "dagger_stab"])
-	assert_vector(DAGGER.light_attacks[2].grip_rotation_degrees).is_equal(Vector3(0.0, 0.0, -45.0))
+	assert_array(played).contains_exactly(["swipe_left_to_right", "swipe_right_to_left", "thrust"])
 	creature.free()
