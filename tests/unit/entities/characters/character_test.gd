@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## CharacterData, keeping only the nodes of the brain the data asks for.
 
 const NPC := preload("res://entities/characters/character.tscn")
-const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
+const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
 const PLAYER := preload("res://entities/characters/player/player.tres")
 
 

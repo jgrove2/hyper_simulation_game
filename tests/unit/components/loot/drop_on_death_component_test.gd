@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## LootableComponent opens.
 
 const NPC := preload("res://entities/characters/character.tscn")
-const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
+const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")

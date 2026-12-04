@@ -1,0 +1,44 @@
+extends GdUnitTestSuite
+## The generic void NPC scene: the shared Character with the void NPC body
+## and an editor-only stand-in look, made into someone by a config.
+
+const VOID_NPC := preload("res://entities/characters/void_npc/void_npc.tscn")
+const BODY := preload("res://entities/characters/void_npc/void_npc_body.tres")
+const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
+
+
+func _place(config: CharacterData) -> Character:
+	var npc := VOID_NPC.instantiate() as Character
+	npc.character_data = config
+	add_child(auto_free(npc))
+	return npc
+
+
+func test_without_config_it_is_a_plain_hostile_void_npc() -> void:
+	var npc := _place(null)
+	assert_object(npc.data).is_same(BODY)
+	assert_object(npc.controller).is_instanceof(NpcController)
+	assert_str(npc.get_display_name()).is_equal("Void NPC")
+
+
+func test_placed_with_a_config_it_becomes_that_npc() -> void:
+	var npc := _place(BRUTE)
+	assert_str(npc.get_display_name()).is_equal("Void Brute")
+	assert_object(npc.data).is_same(BODY)
+	assert_object(npc.get_appearance()).is_same(BRUTE.appearance)
+	assert_float((npc.controller as NpcController).parry_chance).is_equal(BRUTE.parry_chance)
+	assert_str(String(npc.equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND).id)).is_equal(
+		"generic_sword"
+	)
+
+
+func test_editor_preview_is_gone_in_game() -> void:
+	var npc := _place(BRUTE)
+	await await_idle_frame()
+	assert_object(npc.get_node_or_null("EditorPreview")).is_null()
+
+
+func test_brute_config_builds_the_void_npc_scene() -> void:
+	var npc: Character = auto_free(BRUTE.instantiate())
+	assert_str(npc.scene_file_path).is_equal(VOID_NPC.resource_path)
+	assert_object(npc.character_data).is_same(BRUTE)

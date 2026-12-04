@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CharacterData" format=3]
 
 [ext_resource type="Script" path="res://entities/characters/character_data.gd" id="1_profile"]
-[ext_resource type="Resource" path="res://entities/characters/void_brute/void_brute_body.tres" id="2_body"]
+[ext_resource type="Resource" path="res://entities/characters/void_npc/void_npc_body.tres" id="2_body"]
 [ext_resource type="Script" path="res://entities/void_creature/void_appearance.gd" id="3_appearance"]
 [ext_resource type="Resource" path="res://entities/void_creature/body_shapes/full_beard.tres" id="4_beard"]
 [ext_resource type="Script" path="res://items/loadout/loadout.gd" id="5_loadout"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://items/loadout/loadout_entry.gd" id="10_entry"]
 [ext_resource type="Resource" path="res://items/consumables/health_potion.tres" id="11_potion"]
 [ext_resource type="Resource" path="res://items/consumables/bread.tres" id="12_bread"]
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="13_scene"]
 
 [sub_resource type="Resource" id="Resource_look"]
 script = ExtResource("3_appearance")
@@ -38,6 +39,7 @@ bag = Array[ExtResource("10_entry")]([SubResource("Entry_potion"), SubResource("
 script = ExtResource("1_profile")
 display_name = "Void Brute"
 unique = true
+scene = ExtResource("13_scene")
 body = ExtResource("2_body")
 appearance = SubResource("Resource_look")
 loadout = SubResource("Resource_gear")

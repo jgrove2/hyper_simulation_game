@@ -246,8 +246,8 @@ The player and every humanoid NPC use it.
   4 cm towards the camera (`emission_depth_bias`) so the recessed eyes still
   show from the high camera, while the head hides them from behind.
 - `entities/void_creature/generic_void.tres` (ring off),
-  `entities/player/player_data.tres` (ring on),
-  `entities/npc/unique/void_brute_data.tres`.
+  `entities/characters/player/player_body.tres` (ring on),
+  `entities/characters/void_npc/void_npc_body.tres` (shared by every void NPC).
 
 ### PixelModel
 
@@ -527,10 +527,22 @@ stateDiagram-v2
   count), `start_drawn`. `apply(inventory, equipment)` puts each item in the
   bag and equips it, then fills the bag. Weapons start holstered.
 - Data: `player/player.tres` (brain PLAYER, no loot, body
-  `player_body.tres` with the facing ring), `void_brute/void_brute.tres`
-  (the zoo's NPC: body `void_brute_body.tres`, NIGHT skin, red eyes, full
-  beard, sword, leather vest and cap; 2 health potions and a bread in the
-  bag as loot) and `wolf/wolf.tres` (scene `wolf.tscn`, no brain).
+  `player_body.tres` with the facing ring), `void_npc/` (the generic void
+  NPC: the shared `character.tscn` with body `void_npc_body.tres`; each kind
+  of void NPC is a CharacterData under `void_npc/configs/`) and
+  `wolf/wolf.tres` (scene `wolf.tscn`, no brain).
+- `void_npc/void_npc.tscn`: the generic void NPC scene, inherited from
+  `character.tscn` with body `void_npc_body.tres` and an `EditorPreview`
+  (`CharacterPreview`, `entities/characters/character_preview.gd`, a
+  `@tool` script): the body's 3D model in its idle pose with the config's
+  name above it, so a placed NPC shows in the editor (the real model is runtime pixel art), a warning when no
+  `character_data` is set, and it frees itself in game. Drop it in a level
+  and set `character_data` to a config, or let a Spawner build it from a
+  config whose `scene` is `void_npc.tscn`.
+- Void NPC configs (`void_npc/configs/`, CharacterData with `scene` =
+  `void_npc.tscn`): `brute_sword.tres` ("Void Brute", the zoo's NPC: NIGHT
+  skin, red eyes, full beard, sword, leather vest and cap; 2 health potions
+  and a bread in the bag as loot). A new kind of void NPC is a new config.
 - Adding a new brain: a value in `CharacterData.Brain`, its nodes in
   `character.tscn` and their list on Character.
 
@@ -771,7 +783,7 @@ res://
     combat/  damage/  health/  hurtbox/  stamina/  weapon/
   components/          ... plus attack/, control/, equipment/, facing/, hitbox/, inventory/, loot/, movement/, pickup/, visuals/
   game/                game.tscn, game.gd (Game: player, camera, HUD, loads a World)
-  entities/            characters/ (Character, CharacterData, player/, void_brute/, wolf/),
+  entities/            characters/ (Character, CharacterData, player/, void_npc/, wolf/),
                        creatures/ (Creature, wolf body), void_creature/, camera/, pickups/
   items/               item_data.gd, abilities/, weapons/, equipment/, consumables/, loadout/
   ui/menus/            main_menu/, map_select/, pause_menu/, death_screen/

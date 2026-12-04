@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const PLAYER := preload("res://entities/characters/player/player.tres")
-const BRUTE := preload("res://entities/characters/void_brute/void_brute.tres")
+const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const STEP := 1.0 / 60.0
 
