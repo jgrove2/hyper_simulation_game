@@ -242,8 +242,8 @@ The player and every humanoid NPC use it.
   (128): the PixelModel captures a 2.4 m square at 128 × 128 px (about
   53 px per metre, the creature about 80 px tall), much finer than the
   0.06 m sprites. It overrides `sprite_pixel_size`. `eye_glow` (2.5)
-  multiplies the eyes' emission; `eye_soft_glow` (0.6) and
-  `eye_soft_glow_radius` (0.05 m) set the smooth glow over them;
+  multiplies the eyes' emission; `eye_soft_glow` (0.45) and
+  `eye_soft_glow_radius` (0.04 m) set the smooth glow over them;
   `eye_halo` (0, off) is an optional pixel-art halo instead
   (PixelModel `emission_strength` / `soft_glow` / `glow_halo`).
   Glowing surfaces keep their hue (no clipping to white). PixelModel can
@@ -389,7 +389,7 @@ and `pixel_display.gdshader`
   reads as scattered dots), capped at 0.8 (`CAPTURE_RIM_CAP`) and the
   1-texel outline becomes the rim colour, darkened (`VOID_OUTLINE_DARKEN`).
 - Eye bloom: the zoo's WorldEnvironment has glow on (HDR threshold 1.05,
-  screen blend). `bloom_boost` (VoidData `eye_bloom`, 1.5) multiplies the
+  screen blend). `bloom_boost` (VoidData `eye_bloom`, 1.3) multiplies the
   toon shader's glowing surfaces in OFF, or pixels at least `glow_threshold`
   (0.85) bright in the display in FULL, so only the eyes pass 1 and bloom.
 - VoidData knobs: `pixel_mode`, `eye_bloom`, `void_rim_color`,
@@ -745,10 +745,11 @@ stateDiagram-v2
 
 `entities/camera/camera_rig.tscn` · `Node3D` > Pitch > Camera3D
 
-- Follows `target` with lag (`follow_speed` 8), perspective, pitched 35
-  degrees down (`pitch_degrees`), looking at 0.7 m above the target
+- Follows `target` with lag (`follow_speed` 8), perspective, pitched 30
+  degrees down (`pitch_degrees`), looking at 1.0 m above the target
   (`look_height`). Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
-  mouse wheel (D-pad up/down) zooms 6 to 14 m with easing.
+  mouse wheel (D-pad up/down) zooms 3.5 to 14 m with easing, starting
+  close at 5 m (`zoom_distance`).
 - `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
   the press, not halfway through the ease.
 - The ease runs on `current_yaw`, an unwrapped float, never on a value read

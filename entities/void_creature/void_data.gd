@@ -34,14 +34,14 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 ## (0 = none). Off by default: the soft glow below looks cleaner.
 @export_range(0.0, 1.0, 0.05) var eye_halo: float = 0.0
 ## Smooth full-resolution glow drawn over the eyes, outside the pixel art.
-@export_range(0.0, 3.0, 0.05) var eye_soft_glow: float = 0.6
+@export_range(0.0, 3.0, 0.05) var eye_soft_glow: float = 0.45
 ## Radius of the soft glow around each eye, in metres.
-@export var eye_soft_glow_radius: float = 0.05
+@export var eye_soft_glow_radius: float = 0.04
 ## Pixel art or not: OFF (drawn straight into the scene, the default) or
 ## FULL (pixel art). See PixelModel.PixelMode.
 @export var pixel_mode: PixelModel.PixelMode = PixelModel.PixelMode.OFF
 ## How far past white the eyes go so the scene's glow blooms them (1 = none).
-@export_range(1.0, 8.0, 0.1) var eye_bloom: float = 1.5
+@export_range(1.0, 8.0, 0.1) var eye_bloom: float = 1.3
 
 @export_subgroup("Void skin")
 ## The skin reflects no light: flat black. A rim glow on the silhouette
