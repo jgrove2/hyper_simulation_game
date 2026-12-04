@@ -23,8 +23,8 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 1200.0
 offset_bottom = 68.0
-text = "WASD / left stick: move. Mouse / right stick: aim. Left click / RT: attack (hold for heavy). Hold right click: block with a drawn weapon.
-Q/E: rotate camera. Wheel: zoom. Hold Ctrl: show loot. F: pick up / loot a body. Tab: next item. I: inventory. Esc: pause."
+text = "WASD / left stick: move. Mouse / right stick: look (you turn with it when moving or armed). Left click / RT: attack (hold for heavy). Hold right click: block with a drawn weapon.
+Wheel: zoom. Hold Ctrl: show loot. F: pick up / loot a body. Tab: next item. I: inventory. Esc: pause."
 
 [node name="PlayerHud" parent="." instance=ExtResource("5_hud")]
 

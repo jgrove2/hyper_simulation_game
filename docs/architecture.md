@@ -126,11 +126,11 @@ flowchart TB
     end
     Data["VoidData (.tres)<br/>walk speed, health, stamina, ring, model"] -- apply_data --> Void
     Ctrl{{"EntityController (slot)"}} -- "get_move_input / get_aim /<br/>is_attack_held / get_view_yaw" --> Glue
-    PC["PlayerController<br/>WASD / left stick, mouse / right stick aim,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
+    PC["PlayerController<br/>WASD / left stick, faces the view when moving or armed,<br/>left click / RT attack + CameraRig yaw"] -- is a --> Ctrl
     AI["NpcController<br/>notice, draw, chase, light attacks, return"] -- is a --> Ctrl
     Player["Player = Character<br/>from player.tres (brain PLAYER)"] --> CharNode
-    Rig["CameraRig<br/>Q/E 90° snap, zoom, lag follow"] -- target --> Player
-    PC -- get_target_yaw --> Rig
+    Rig["CameraRig<br/>over-the-shoulder, mouse / stick look, zoom"] -- target --> Player
+    PC -- yaw --> Rig
     Game["Game (game.gd)"] -- "spawns at the world's %PlayerSpawn" --> Player
     Game -- "spawns, wires to PlayerController" --> Rig
     Game -- "health → DeathScreen" --> Death["DeathScreen"]
@@ -256,7 +256,7 @@ The player and every humanoid NPC use it.
 - Void skin and pixel mode knobs: see "Void skin and pixel modes".
 - `entities/void_creature/generic_void.tres` (ring off, male),
   `entities/void_creature/generic_void_female.tres` (ring off, `void_female.glb`),
-  `entities/characters/player/player_body.tres` (ring on, male),
+  `entities/characters/player/player_body.tres` (ring off, male),
   `entities/characters/void_npc/void_npc_body.tres` (shared by every male void NPC).
 - The zoo shows the female through `void_npc/void_dummy_female.tscn`
   (void_npc.tscn with `configs/female_dummy.tres`: "Void Dummy", body
@@ -545,11 +545,11 @@ uses).
   `aim_override` and `attack_override` drive any controller from tests or
   scripts.
 - `PlayerController`: reads `move_left/right/forward/back` (WASD, left stick)
-  and uses its `camera_rig`'s snapped yaw. Aim comes from whichever device
-  was used last: the right stick (`aim_*`, past `stick_deadzone` 0.3,
-  camera-relative like movement) or the mouse (the point under the cursor on
-  the ground plane at the body's height, via static `aim_from_screen`).
-  Until either is touched the player faces where they walk. Attack is the
+  and uses its `camera_rig`'s yaw. While the body is moving or in combat
+  (`is_in_combat()`: weapon drawn or being drawn, swinging, parrying, or
+  attack or block held) it aims where the camera looks, so mouse look turns
+  the player and attacks and blocks go that way. Standing at ease it has no
+  aim, so the camera looks around a still player. Attack is the
   `attack` action (left mouse button, right trigger).
 - `NpcController` (below) plugs into the same slot; animal AI will too.
 
@@ -718,7 +718,7 @@ stateDiagram-v2
   yaw steps counter-clockwise from above: NORTH=0, WEST=1, SOUTH=2, EAST=3.
 - Camera yaw 0 looks north. Input (x right, y down the screen) rotated by the
   camera yaw gives the world direction, so W is always up the screen.
-- Q/E turns the camera; the character does not turn.
+- Turning the camera alone doesn't turn a character standing at ease.
 
 ### MovementComponent
 
@@ -758,16 +758,16 @@ stateDiagram-v2
 
 `entities/camera/camera_rig.tscn` · `Node3D` > Pitch > Camera3D
 
-- Follows `target` with lag (`follow_speed` 8), perspective, pitched 30
-  degrees down (`pitch_degrees`), looking at 1.0 m above the target
-  (`look_height`). Q/E (D-pad left/right) rotate 90 degrees with a 0.2 s ease;
-  mouse wheel (D-pad up/down) zooms 3.5 to 14 m with easing, starting
-  close at 5 m (`zoom_distance`).
-- `get_target_yaw()` is the snapped yaw movement uses, so controls flip at
-  the press, not halfway through the ease.
-- The ease runs on `current_yaw`, an unwrapped float, never on a value read
-  back from `rotation.y`: the transform wraps that into -180..180, so easing
-  from 270 to 360 used to sweep the long way round through 0.
+- Over the right shoulder: follows `target` with lag (`follow_speed` 18),
+  starts 5 m back, 30 degrees down, `shoulder_offset` 0.6 m, pivot 1.4 m up
+  (`look_height`). Mouse wheel (D-pad up/down) zooms 2 to 14 m with easing.
+- `look(degrees)` turns `yaw` and tilts `pitch_degrees` (clamped to
+  `pitch_min`..`pitch_max`, -5..70). Mouse motion (`mouse_sensitivity`) and
+  the right stick (`stick_turn_speed`) call it.
+- World geometry (physics layer 1; creatures ignored) pulls the camera in.
+- Captures the mouse while running; releases it while the tree is paused
+  (menus, death screen) and when it leaves the tree. `handle_input = false`
+  turns off both input and capture (tests).
 
 ### Game and World
 
@@ -779,7 +779,8 @@ stateDiagram-v2
 - `load_world(scene)` frees the current world, adds the new one as `World`,
   spawns the player from `player_data` the first time (later it keeps the
   same one), puts it at the world's `%PlayerSpawn`, makes or snaps the
-  camera rig, points the InventoryScreen's drops at the world and adds the
+  camera rig (turned to the spawn's yaw, the player facing the same way),
+  points the InventoryScreen's drops at the world and adds the
   world's `hint` to the help text. `world_loaded(world)`.
 - `worlds/world.gd` (`World`, `Node3D`) is the root of every world: terrain,
   props, pickups and Spawners only. `player_spawn` (`%PlayerSpawn`),
@@ -1573,7 +1574,7 @@ images and whole-pixel bending. The details are inferred and adjustable.
   vertices sit on its root. COLOR holds a density rank (r), an atlas variant
   (g) and height jitter (b). The vertex shader spreads the corners
   sideways along the camera's right vector and upward, so tufts always face
-  the camera at any Q/E rotation. Heights get the same 1/cos(pitch) stretch
+  the camera at any camera rotation. Heights get the same 1/cos(pitch) stretch
   as the characters.
 - Density map (R8, `map_resolution` 2 texels per metre): 6 levels (0,
   1/5 ... 1) from `base_density` and noise `patchiness`. A tuft shows when
@@ -1661,9 +1662,9 @@ Set in `project.godot` (Project Settings > Input Map):
 
 - `pause`: Esc, gamepad Start.
 - `move_forward/back/left/right`: WASD, left stick.
-- `aim_up/down/left/right`: right stick (the mouse aims without an action).
+- `aim_up/down/left/right`: right stick, turns the camera (as does the mouse,
+  without an action).
 - `attack`: left mouse button, right trigger. Tap = light, hold = heavy.
-- `camera_rotate_left/right`: Q/E, D-pad left/right.
 - `zoom_in/out`: mouse wheel, D-pad up/down.
 - `interact`: F, gamepad X. Takes the best item in reach, or loots the
   body (container) in front when that is the better choice. Closes the loot

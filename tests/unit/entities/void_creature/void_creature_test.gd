@@ -191,7 +191,7 @@ func test_player_is_a_void_with_player_controller() -> void:
 	var player := _spawn(PLAYER)
 	assert_object(player).is_instanceof(VoidCreature)
 	assert_object(player.controller).is_instanceof(PlayerController)
-	assert_bool(player.facing_indicator.visible).is_true()
+	assert_bool(player.facing_indicator.visible).is_false()
 	assert_bool(player.is_in_group(&"player")).is_true()
 	player.free()
 
