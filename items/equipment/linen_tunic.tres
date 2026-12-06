@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/male/linen_tunic.glb" id="2_male"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/female/linen_tunic.glb" id="3_female"]
+
+[resource]
+script = ExtResource("1_equipment")
+slot = 3
+armor = 1.0
+hides_body = 1
+mesh_scene = ExtResource("2_male")
+female_mesh_scene = ExtResource("3_female")
+id = &"linen_tunic"
+display_name = "Linen Tunic"
+description = "Undyed linen tunic to mid-thigh, laced at the neck and belted with a cord."
+weight = 1.0

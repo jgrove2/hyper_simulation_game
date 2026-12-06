@@ -95,6 +95,7 @@ func show_creature(creature: VoidCreature) -> void:
 	# Start already turned (no swing round from the default facing).
 	body.visual.yaw = FacingComponent.yaw_of(body.facing.aim_vector)
 	sync_weapon()
+	sync_clothing()
 
 
 ## Copies the source's weapon, shield and whether the weapon is drawn, so
@@ -110,6 +111,15 @@ func sync_weapon() -> void:
 			body.weapon_visual.draw(false)
 		else:
 			body.weapon_visual.sheathe(false)
+
+
+## Dresses the copy in the source's worn clothing, hood up or down like it.
+func sync_clothing() -> void:
+	if body == null or source == null or source.clothing == null:
+		return
+	body.clothing.hood_up = source.clothing.hood_up
+	for slot: int in EquipmentComponent.Slot.values():
+		body.clothing.set_worn(slot, source.clothing.get_worn(slot))
 
 
 func clear() -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="6_spawner"]
@@ -12,6 +12,12 @@
 [ext_resource type="Resource" path="res://items/consumables/bread.tres" id="14_bread"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="15_cap"]
 [ext_resource type="Resource" path="res://items/equipment/leather_vest.tres" id="16_vest"]
+[ext_resource type="Resource" path="res://items/equipment/linen_tunic.tres" id="50_linen_tunic"]
+[ext_resource type="Resource" path="res://items/equipment/linen_shirt.tres" id="51_linen_shirt"]
+[ext_resource type="Resource" path="res://items/equipment/linen_trousers.tres" id="53_linen_trousers"]
+[ext_resource type="Resource" path="res://items/equipment/linen_breeches.tres" id="54_linen_breeches"]
+[ext_resource type="Resource" path="res://items/equipment/linen_shorts.tres" id="55_linen_shorts"]
+[ext_resource type="Resource" path="res://items/equipment/linen_hooded_cape.tres" id="56_linen_hooded_cape"]
 [ext_resource type="NavigationMesh" path="res://worlds/zoo/zoo_navigation_mesh.tres" id="18_navmesh"]
 [ext_resource type="Resource" path="res://items/shields/wooden_shield.tres" id="40_shield"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="41_female"]
@@ -99,6 +105,30 @@ item = ExtResource("15_cap")
 [node name="VestPickup" parent="." instance=ExtResource("8_pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.6, 1)
 item = ExtResource("16_vest")
+
+[node name="LinenTunicPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 0.6, 2.5)
+item = ExtResource("50_linen_tunic")
+
+[node name="LinenShirtPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0.6, 2.5)
+item = ExtResource("51_linen_shirt")
+
+[node name="LinenTrousersPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0, 0.6, 2.5)
+item = ExtResource("53_linen_trousers")
+
+[node name="LinenBreechesPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.0, 0.6, 2.5)
+item = ExtResource("54_linen_breeches")
+
+[node name="LinenShortsPickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.0, 0.6, 2.5)
+item = ExtResource("55_linen_shorts")
+
+[node name="LinenHoodedCapePickup" parent="." instance=ExtResource("8_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.0, 0.6, 2.5)
+item = ExtResource("56_linen_hooded_cape")
 
 [node name="ShieldPickup" parent="." instance=ExtResource("8_pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.6, 1)

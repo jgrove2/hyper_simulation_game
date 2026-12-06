@@ -1067,7 +1067,7 @@ past-tense signals.
   writes `StaminaComponent.load_regen_multiplier`, separate from
   `regen_multiplier` (food, skills).
 - `EquipmentComponent`: slots `MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS,
-  FEET`. MAIN_HAND is the WeaponComponent's `weapon` (no copy kept; empty =
+  FEET, CLOAK` (CLOAK last so saved slot numbers stay valid). MAIN_HAND is the WeaponComponent's `weapon` (no copy kept; empty =
   fists); a WeaponData always goes there. Other slots hold EquipmentData.
   `equip(item)` takes it from the bag if it is there and returns the old
   item to the bag (a weapon swap goes straight to the new weapon, not via
@@ -1084,6 +1084,32 @@ past-tense signals.
   sheathed (so on the back), and a shield set directly on the
   OffHandComponent is reported. Without an OffHandComponent, OFF_HAND holds
   EquipmentData. The inventory preview copies the shield too.
+- `ClothingVisualComponent` (`components/visuals/`, on `void_creature.tscn`):
+  draws worn clothing. An EquipmentData with a `mesh_scene` is a garment glb
+  (`assets/characters/void_creature/clothing/<male|female>/`): the garment
+  skinned to the shared Mixamo skeleton, imported with the same bone map and
+  rest fixer as the body. Its MeshInstance3Ds are moved under the body's
+  Skeleton3D in both model copies, their skins rebound by bone name, and
+  dressed by `PixelModel.dress` (toon, outline, shadow); rebuilt on
+  `models_rebuilt`. `female_mesh_scene` is the void_female fit (picked when the
+  model glb's file name contains "female"). Hooded garments add
+  `hood_up_mesh_scene` / `female_hood_up_mesh_scene`; `hood_up`
+  (`toggle_hood()`, the `toggle_hood` action, H, via PlayerController) swaps
+  them and sends `hood_changed`. While a hood is up `covers_hair()` is true
+  and VoidAppearanceComponent hides TOP body shapes unless the shape has
+  `fits_under_hood` set. The inventory preview copies worn clothes and the
+  hood (`PlayerPreview.sync_clothing`). Skin under what is worn is not
+  drawn: each garment's `hides_body` bits (EquipmentData) go into the void
+  skin's `clothing_mask`, and void_skin.gdshader discards body vertices
+  carrying those bits (baked into the void bodies' vertex colours by
+  `tools/blender/bake_clothing_mask.py`). A cloak (`hides_clothes_under`)
+  also hides the parts of other clothes baked as lying under it
+  (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
+  the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
+  Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
+  open-front hooded cloak clasped at the throat) are built by
+  `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
+  zoo.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

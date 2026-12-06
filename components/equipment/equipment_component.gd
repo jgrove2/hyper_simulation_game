@@ -16,7 +16,8 @@ extends Node
 
 signal equipment_changed(slot: Slot, item: ItemData)
 
-enum Slot { MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS, FEET }
+## CLOAK (capes, cloaks) is last so saved slot numbers stay valid.
+enum Slot { MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS, FEET, CLOAK }
 
 @export var inventory: InventoryComponent
 @export var weapon: WeaponComponent

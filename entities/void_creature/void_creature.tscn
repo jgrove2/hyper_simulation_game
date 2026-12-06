@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://entities/void_creature/void_creature.gd" id="1_void"]
 [ext_resource type="Resource" path="res://entities/void_creature/generic_void.tres" id="16_data"]
@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://components/visuals/weapon_visual_component.gd" id="20_weapon_visual"]
 [ext_resource type="Script" path="res://components/visuals/combat_animator.gd" id="21_combat_animator"]
 [ext_resource type="Script" path="res://components/visuals/void_appearance_component.gd" id="22_appearance"]
+[ext_resource type="Script" path="res://components/visuals/clothing_visual_component.gd" id="46_clothing"]
 [ext_resource type="Script" path="res://components/ragdoll/ragdoll_component.gd" id="31_ragdoll"]
 
 [ext_resource type="Script" path="res://components/combat/off_hand_component.gd" id="40_off_hand"]
@@ -142,6 +143,10 @@ stun = NodePath("../StunComponent")
 script = ExtResource("44_stun_indicator")
 stun = NodePath("../StunComponent")
 height = 1.75
+
+[node name="ClothingVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model")]
+script = ExtResource("46_clothing")
+model = NodePath("../Model")
 
 [node name="VoidAppearanceComponent" type="Node" parent="." node_paths=PackedStringArray("model")]
 script = ExtResource("22_appearance")
