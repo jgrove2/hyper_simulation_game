@@ -61,10 +61,8 @@ func test_flinch_falls_back_to_the_plain_clip_without_a_directional_one() -> voi
 
 func test_flinch_picks_the_directional_clip_when_the_library_has_it() -> void:
 	var creature := _victim()
-	# The shared library has the Paragon flinches; take the front one out
-	# to see the fallback.
 	var library := (creature.visual.actions as AnimationLibrary).duplicate() as AnimationLibrary
-	library.remove_animation(&"hit_front_light")
+	library.add_animation(&"hit_back_light", library.get_animation(&"hit_light"))
 	creature.visual.actions = library
 	var directions: Array = []
 	creature.receiver.flinched.connect(

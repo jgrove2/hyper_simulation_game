@@ -41,37 +41,40 @@ const CLIPS := {
 	"sword_swing_a": [["terra_melee_a", 0.0, 1.1]],
 	"sword_swing_b": [["terra_melee_b", 0.0, 1.0]],
 	"sword_swing_c": [["terra_melee_c", 0.0, 1.0]],
+	# Heavy with a shield on the arm (Terra): sword raised high, shield tucked
+	# in, a diagonal cut. ShieldData.heavy_attack plays it instead of the
+	# weapon's own heavy. terramanny/Attack/Primary_Melee_D_slow
+	"sword_shield_heavy": [["terra_melee_d", 0.0, 1.0]],
 	# Sword heavy (Yin): blade raised over the head, then a diagonal cut.
 	# YinManny/Primary_Attack_D_Slow, cut before the long hold.
 	"sword_overhead": [["yin_attack_d_slow", 0.0, 0.8]],
 	# Shield guard (Murdock): upright, shield up in front, head beside it.
 	# MurdockManny/Shield_Loop
 	"shield_guard": [["murdock_shield_loop", 0.0, -1.0]],
-	# Dagger (Countess, Feng Mao): a backhand slash, a rising slash, a thrust,
-	# and a lunging cross cut for the heavy.
-	# CountessManny/Primary_Attack_A_Normal, Primary_Attack_Normal,
-	# Primary_Attack_B_Normal; FengMaoManny/Melee_A_Fast
-	"dagger_slash": [["countess_attack_a", 0.0, 0.7]],
-	"dagger_rising": [["countess_attack_n", 0.0, 0.7]],
-	"dagger_thrust": [["fengmao_melee_a_fast", 0.0, -1.0]],
-	"dagger_lunge": [["countess_attack_b", 0.0, -1.0]],
+	# A blocked hit (Murdock): the shield arm jolts, the body stays upright.
+	# MurdockManny/hitreact/Shield_HitReact_A
+	"shield_impact": [["murdock_shield_hit_a", 0.0, -1.0]],
+	# Dual wielding, main-hand weapon plus an off-hand dagger (Countess, two
+	# blades): a backhand cut with both, a rising cut, and a lunging cross cut
+	# for the heavy. A lone dagger plays the sword's swings instead: these
+	# swing the off hand too.
+	# CountessManny/Primary_Attack_A_Normal, Primary_Attack_Normal, Primary_Attack_B_Normal
+	"dual_slash": [["countess_attack_a", 0.0, 0.7]],
+	"dual_rising": [["countess_attack_n", 0.0, 0.7]],
+	"dual_cross": [["countess_attack_b", 0.0, -1.0]],
 	# Unarmed: Crunch's right hook (mirrored for the left), and Steel's
 	# shield bash as the heavy punch.
 	# CrunchManny/Ability/Ability_Hook; steelmanny/Attack/Steel_Attack_Melee_A_Normal_V1
 	"fist_hook": [["crunch_hook", 0.1, 0.9]],
 	"fist_bash": [["steel_melee_a", 0.0, -1.0]],
-	# Directional flinches (Kallari). KallariManny/HitReact_Front/Back/Left/Right
-	"hit_front_light": [["kallari_hitreact_front", 0.0, -1.0]],
-	"hit_back_light": [["kallari_hitreact_back", 0.0, -1.0]],
-	"hit_left_light": [["kallari_hitreact_left", 0.0, -1.0]],
-	"hit_right_light": [["kallari_hitreact_right", 0.0, -1.0]],
 	# Stun (Kallari): a dazed, swaying stoop. KallariManny/Stun_Idle
 	"stun_wobble": [["kallari_stun_idle", 0.0, -1.0]],
 }
 ## Tried and left out (2026-12-06, judged on captures of the void):
 ##   Kallari Attack_Melee_A/B/C, Attack01, Attack_GuardBreak_A/C: dagger
 ##     blows that leap, flip or spin through the air. Feng Mao Melee_B/C_Fast,
-##     Fast_Attack_Var_A: spins and dashes.
+##     Fast_Attack_Var_A: spins and dashes; Melee_A_Fast (a thrust) was the
+##     dagger's third light until the dagger took the sword's swings.
 ##   Crunch Ability_Combo_01-04, _Uppercut, _GutPunch: the combo pieces start
 ##     mid-punch and read as flailing on the void. Minion Melee_Combo_A-D:
 ##     two-handed palm shoves and a leap. Khaimera Melee_A-C: open-hand claw
@@ -83,6 +86,14 @@ const CLIPS := {
 ##   Shield guards: Steel Block_Idle (head inside the shield, cowering),
 ##     Steel_NewShieldPose / Shield_Idle, Feng Mao Shield_Loop / Shield_v2,
 ##     Terra RMB_* (shield held edge-on out to the side).
+##   Kallari HitReact_Front/Back/Left/Right: used for a round as directional
+##     flinches; Justin preferred the old Mixamo hit_light / hit_heavy.
+##   Shield heavies: Yin Attack_D flings the shield arm out; Steel
+##     Attack_Melee_B/C_Normal_V1 and Charge_C hold the shield over the head
+##     or crouch deep; Steel Ability_Bash (a shield bash, then a sword cut)
+##     and Terra Q_swing_B (jumps) are the runners-up.
+##   Block impacts: Murdock Shield_HitReact_B pushes the shield into the
+##     face; Shield_Knockback swings the shield wide (a guard break, maybe).
 ##   Terra Stun_start (drops to the knees). Steel Attack_Melee_Charge_A (shield
 ##     shove), Attack_GuardBreak_A (kick), ShieldBlock_Deploy (0.2 s).
 ## Clips that loop (held poses the game replays while they last).
@@ -94,8 +105,9 @@ const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash"]
 ## shuffles half a body height sideways, which would slide the void.
 const FORWARD_ONLY: Array[String] = ["fist_hook"]
 ## Clip -> share of its hips' and spine's turn about the vertical to keep:
-## Terra's first swing turns the shoulders past side-on.
-const TWIST := {"sword_swing_a": 0.45}
+## Terra's first and last swings turn the shoulders past side-on, Crunch's hook
+## winds the chest through 250 degrees (Steel's bash through 130).
+const TWIST := {"sword_swing_a": 0.45, "sword_swing_c": 0.45, "fist_hook": 0.3, "fist_bash": 0.5}
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 

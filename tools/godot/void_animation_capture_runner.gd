@@ -44,6 +44,11 @@ func _run() -> void:
 		"parry": _parry,
 		"hit_reactions": _hit_reactions,
 		"dagger_combo": _dagger_combo,
+		"sword_shield_combo": _sword_shield_combo,
+		"dual_combo": _dual_combo,
+		"shield_blocked_hits": _shield_blocked_hits,
+		"dual_heavy": _dual_heavy,
+		"sword_shield_heavy": _sword_shield_heavy,
 		"dagger_heavy": _dagger_heavy,
 		"stun": _stun,
 	}
@@ -268,6 +273,81 @@ func _parry() -> void:
 	_controller.block_override = true
 	await _wait(0.15)
 	_controller.block_override = false
+	await _wait(1.2)
+
+
+## Guard up, then a light and a heavy blow land on the shield.
+func _shield_blocked_hits() -> void:
+	await _equip_sword(true, true)
+	_controller.block_override = true
+	await _wait(0.6)
+	var source := Node3D.new()
+	_world.add_child(source)
+	source.global_position = _void.global_position + Vector3.RIGHT
+	for heavy in [false, true]:
+		var hit := HitData.new()
+		hit.amount = 1.0
+		hit.is_heavy = heavy
+		hit.source = source
+		_void.get(&"hurtbox").receive_hit(hit)
+		await _wait(0.9)
+	_controller.block_override = false
+	await _wait(0.5)
+
+
+func _sword_shield_combo() -> void:
+	await _equip_sword(true, true)
+	for i in 3:
+		await _tap_attack()
+		await _wait(0.9)
+	await _wait(0.6)
+
+
+func _sword_shield_heavy() -> void:
+	await _equip_sword(true, true)
+	await _tap_attack(1.0)
+	await _wait(1.4)
+
+
+## Sword in the right hand and, for the look only, a dagger in the left: the
+## game has no off-hand weapon slot yet, so the sword plays the dagger's
+## dual-wield attacks and the dagger model is pinned to the left hand here.
+func _equip_dual() -> void:
+	var sword := (load(SWORD) as WeaponData).duplicate() as WeaponData
+	var dagger := load(DAGGER) as WeaponData
+	sword.light_attacks = dagger.dual_wield_light_attacks
+	sword.heavy_attack = dagger.dual_wield_heavy_attack
+	_void.get(&"weapon").equip(sword)
+	await _wait(0.1)
+	_void.get(&"weapon_visual").draw(false)
+	var m: PixelModel = _void.get(&"visual")
+	for copy in m.get_model_copies():
+		var root: Node3D = copy[0]
+		var skeleton := BoneFrames.find_skeleton(root)
+		var bone := skeleton.find_bone(&"LeftHand")
+		var hand := BoneFrames.attach(skeleton, &"LeftHand", "OffHandDagger")
+		var target := BoneFrames.hand_target(
+			root, skeleton, bone, dagger.hand_position, dagger.hand_rotation_degrees
+		)
+		var knife := dagger.model_scene.instantiate() as Node3D
+		hand.add_child(knife)
+		knife.transform = BoneFrames.bone_offset(root, skeleton, bone, target)
+		m.dress(knife, copy[1])
+	m.set_fist(&"Left", true, true)
+	await _wait(0.4)
+
+
+func _dual_combo() -> void:
+	await _equip_dual()
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.7)
+	await _wait(0.4)
+
+
+func _dual_heavy() -> void:
+	await _equip_dual()
+	await _tap_attack(0.9)
 	await _wait(1.2)
 
 

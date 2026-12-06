@@ -2,6 +2,18 @@
 
 [ext_resource type="Script" path="res://items/shields/shield_data.gd" id="1_shield"]
 [ext_resource type="PackedScene" path="res://assets/items/shields/shield/shield.glb" id="2_model"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="3_attack_anim"]
+
+[sub_resource type="Resource" id="Resource_shield_heavy"]
+script = ExtResource("3_attack_anim")
+clip = &"sword_shield_heavy"
+start_time = 0.1
+hold_time = 0.28
+strike_start_time = 0.33
+contact_time = 0.42
+end_time = 0.9
+release_speed = 1.5
+body_weight = 0.5
 
 [resource]
 script = ExtResource("1_shield")
@@ -9,7 +21,8 @@ model_scene = ExtResource("2_model")
 holster_position = Vector3(0, 0, -0.08)
 holster_rotation_degrees = Vector3(0, 180, 15)
 block_idle_clip = &"shield_guard"
-block_clip = &"shield_block"
+block_clip = &"shield_impact"
+heavy_attack = SubResource("Resource_shield_heavy")
 id = &"wooden_shield"
 display_name = "Wooden Shield"
 description = "A round plank shield. Stops most of a blow from the front."

@@ -37,6 +37,10 @@ extends ItemData
 @export var block_clip: StringName
 ## Seconds of block_clip shown before the guard pose comes back.
 @export var block_clip_time: float = 0.3
+## Heavy attack played instead of the main weapon's while this shield is on
+## the arm (the weapon's own heavy may fling the shield arm out). Null keeps
+## the weapon's.
+@export var heavy_attack: AttackAnimation
 
 
 func get_world_model() -> PackedScene:

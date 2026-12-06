@@ -217,6 +217,11 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
 			current = data.heavy_attack
+			# A shield on the arm can bring its own heavy (one that keeps the
+			# shield tucked in).
+			var shield := off_hand.shield if off_hand != null else null
+			if shield != null and shield.heavy_attack != null and data.model_scene != null:
+				current = shield.heavy_attack
 		elif not data.light_attacks.is_empty():
 			if _idle_time > combo_reset_time:
 				light_index = 0

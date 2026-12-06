@@ -69,17 +69,14 @@ func test_combat_clips_are_loaded() -> void:
 		"sword_swing_c",
 		"sword_overhead",
 		"shield_guard",
-		"dagger_slash",
-		"dagger_rising",
-		"dagger_thrust",
-		"dagger_lunge",
+		"dual_slash",
+		"dual_rising",
+		"dual_cross",
 		"fist_hook",
 		"fist_hook_left",
 		"fist_bash",
-		"hit_front_light",
-		"hit_back_light",
-		"hit_left_light",
-		"hit_right_light",
+		"sword_shield_heavy",
+		"shield_impact",
 		"stun_wobble",
 		"hook_punch",
 		"hook_punch_left",
@@ -206,6 +203,19 @@ func test_light_slash_reaches_contact_on_the_strike() -> void:
 	creature.free()
 
 
+func test_a_shield_on_the_arm_brings_its_own_heavy() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SWORD)
+	creature.off_hand.equip(load("res://items/shields/wooden_shield.tres"))
+	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
+	_holding = true
+	creature.attack.update(true, 0.0)
+	_step(creature, 0.25)  # past the hold threshold -> heavy
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_shield_heavy")
+	_holding = false
+	creature.free()
+
+
 func test_heavy_holds_its_windup_while_charged() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
@@ -239,8 +249,7 @@ func test_hit_plays_a_reaction_when_not_attacking() -> void:
 	var hit := HitData.new()
 	hit.amount = 1.0
 	creature.hurtbox.receive_hit(hit)
-	# No source: counts as from the front.
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hit_front_light")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("hit_light")
 	creature.free()
 
 
@@ -315,8 +324,9 @@ func test_contact_frame_is_at_full_reach() -> void:
 	creature.free()
 
 
-## Light combo: slash, rising slash, then the thrust with the point forward.
-func test_three_presses_slash_slash_stab() -> void:
+## A lone dagger swings like the one-handed sword (the dual-wield cuts are
+## kept for a dagger in the off hand).
+func test_three_dagger_presses_play_the_sword_swings() -> void:
 	var creature := VOID.instantiate() as VoidCreature
 	add_child(creature)
 	creature.set_physics_process(false)
@@ -335,5 +345,5 @@ func test_three_presses_slash_slash_stab() -> void:
 			animator._process(1.0 / 60.0)
 			creature.visual._process(1.0 / 60.0)
 		assert_bool(creature.attack.is_busy()).is_false()
-	assert_array(played).contains_exactly(["dagger_slash", "dagger_rising", "dagger_thrust"])
+	assert_array(played).contains_exactly(["sword_swing_a", "sword_swing_b", "sword_swing_c"])
 	creature.free()

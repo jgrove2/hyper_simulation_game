@@ -150,7 +150,7 @@ func test_blocked_hit_flinches_then_guards_again() -> void:
 	creature.weapon_visual.draw(false)
 	_raise_guard(creature)
 	_hit(creature, true)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_block")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_impact")
 	creature.get_node("ShieldVisualComponent")._process(SHIELD.block_clip_time + 0.01)
 	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
 	creature.free()
