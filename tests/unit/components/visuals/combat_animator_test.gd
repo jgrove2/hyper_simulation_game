@@ -67,8 +67,15 @@ func test_combat_clips_are_loaded() -> void:
 		"sword_swing_a",
 		"sword_swing_b",
 		"sword_swing_c",
-		"sword_chop",
+		"sword_overhead",
 		"shield_guard",
+		"dagger_slash",
+		"dagger_rising",
+		"dagger_thrust",
+		"dagger_lunge",
+		"fist_hook",
+		"fist_hook_left",
+		"fist_bash",
 		"hit_front_light",
 		"hit_back_light",
 		"hit_left_light",
@@ -91,14 +98,14 @@ func test_combat_clips_are_loaded() -> void:
 func test_fist_punches_alternate_right_then_left_hook() -> void:
 	var creature := _spawn()
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hook_punch")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook")
 	_step(creature, 0.6)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hook_punch_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook_left")
 	creature.free()
 
 
-func test_fist_attacks_use_ual2_clips() -> void:
+func test_fist_attacks_use_paragon_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
 	clips.append(FISTS.heavy_attack)
@@ -108,7 +115,7 @@ func test_fist_attacks_use_ual2_clips() -> void:
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		assert_str(clip.resource_path).contains("/ual2/")
+		assert_str(clip.resource_path).contains("/paragon/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)
@@ -206,7 +213,7 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	_holding = true
 	creature.attack.update(true, 0.0)
 	_step(creature, 0.25)  # past the hold threshold -> heavy
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_chop")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_overhead")
 	_step(creature, SWORD.heavy_charge_time + 0.5)
 	var hold := CombatAnimator.get_hold_time(SWORD.heavy_attack)
 	assert_float(creature.visual.get_action_time()).is_equal_approx(hold, 0.05)
@@ -308,7 +315,7 @@ func test_contact_frame_is_at_full_reach() -> void:
 	creature.free()
 
 
-## Light combo: slash, backhand slash, then the stab with the point forward.
+## Light combo: slash, rising slash, then the thrust with the point forward.
 func test_three_presses_slash_slash_stab() -> void:
 	var creature := VOID.instantiate() as VoidCreature
 	add_child(creature)
@@ -328,5 +335,5 @@ func test_three_presses_slash_slash_stab() -> void:
 			animator._process(1.0 / 60.0)
 			creature.visual._process(1.0 / 60.0)
 		assert_bool(creature.attack.is_busy()).is_false()
-	assert_array(played).contains_exactly(["swipe_left_to_right", "swipe_right_to_left", "thrust"])
+	assert_array(played).contains_exactly(["dagger_slash", "dagger_rising", "dagger_thrust"])
 	creature.free()

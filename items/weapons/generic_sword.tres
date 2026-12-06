@@ -43,10 +43,10 @@ spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
-clip = &"sword_chop"
-hold_time = 0.1
-strike_start_time = 0.11
-contact_time = 0.18
+clip = &"sword_overhead"
+hold_time = 0.12
+strike_start_time = 0.2
+contact_time = 0.28
 end_time = 0.62
 release_speed = 1.5
 body_weight = 0.5

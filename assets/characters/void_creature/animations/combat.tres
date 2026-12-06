@@ -21,13 +21,20 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_a.res" id="19_sword_swing_a"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_b.res" id="20_sword_swing_b"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_c.res" id="21_sword_swing_c"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_chop.res" id="22_sword_chop"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_overhead.res" id="22_sword_overhead"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_guard.res" id="23_shield_guard"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_front_light.res" id="24_hit_front_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_light.res" id="25_hit_back_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_light.res" id="26_hit_left_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_light.res" id="27_hit_right_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/stun_wobble.res" id="28_stun_wobble"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/dagger_slash.res" id="29_dagger_slash"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/dagger_rising.res" id="30_dagger_rising"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/dagger_thrust.res" id="31_dagger_thrust"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/dagger_lunge.res" id="32_dagger_lunge"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_hook.res" id="33_fist_hook"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_hook_left.res" id="34_fist_hook_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_bash.res" id="35_fist_bash"]
 
 [resource]
 _data = {
@@ -52,11 +59,18 @@ _data = {
 &"sword_swing_a": ExtResource("19_sword_swing_a"),
 &"sword_swing_b": ExtResource("20_sword_swing_b"),
 &"sword_swing_c": ExtResource("21_sword_swing_c"),
-&"sword_chop": ExtResource("22_sword_chop"),
+&"sword_overhead": ExtResource("22_sword_overhead"),
 &"shield_guard": ExtResource("23_shield_guard"),
 &"hit_front_light": ExtResource("24_hit_front_light"),
 &"hit_back_light": ExtResource("25_hit_back_light"),
 &"hit_left_light": ExtResource("26_hit_left_light"),
 &"hit_right_light": ExtResource("27_hit_right_light"),
-&"stun_wobble": ExtResource("28_stun_wobble")
+&"stun_wobble": ExtResource("28_stun_wobble"),
+&"dagger_slash": ExtResource("29_dagger_slash"),
+&"dagger_rising": ExtResource("30_dagger_rising"),
+&"dagger_thrust": ExtResource("31_dagger_thrust"),
+&"dagger_lunge": ExtResource("32_dagger_lunge"),
+&"fist_hook": ExtResource("33_fist_hook"),
+&"fist_hook_left": ExtResource("34_fist_hook_left"),
+&"fist_bash": ExtResource("35_fist_bash")
 }

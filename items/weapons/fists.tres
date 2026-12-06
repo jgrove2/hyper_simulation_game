@@ -6,27 +6,32 @@
 
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
-clip = &"hook_punch"
+clip = &"fist_hook"
 start_time = 0.1
-contact_time = 0.29
+strike_start_time = 0.32
+contact_time = 0.4
 end_time = 0.7
+body_weight = 0.5
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
-clip = &"hook_punch_left"
+clip = &"fist_hook_left"
 start_time = 0.1
-contact_time = 0.29
+strike_start_time = 0.32
+contact_time = 0.4
 end_time = 0.7
+body_weight = 0.5
 spine_weight = 1.0
 mirror_slash = true
 
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
-clip = &"hook_punch"
-hold_time = 0.2
-contact_time = 0.29
-end_time = 0.95
+clip = &"fist_bash"
+hold_time = 0.1
+strike_start_time = 0.11
+contact_time = 0.18
+end_time = 0.62
 release_speed = 2.0
 spine_weight = 1.0
 

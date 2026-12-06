@@ -41,12 +41,25 @@ const CLIPS := {
 	"sword_swing_a": [["terra_melee_a", 0.0, 1.1]],
 	"sword_swing_b": [["terra_melee_b", 0.0, 1.0]],
 	"sword_swing_c": [["terra_melee_c", 0.0, 1.0]],
-	# Sword heavy (Steel): a short, committed downward chop.
-	# steelmanny/Attack/Steel_Attack_Melee_A_Normal_V1
-	"sword_chop": [["steel_melee_a", 0.0, -1.0]],
-	# Shield guard (Steel): shield up over the chest and head, loops.
-	# steelmanny/Ability/Steel_Ability_Block_Idle
-	"shield_guard": [["steel_block_idle", 0.0, -1.0]],
+	# Sword heavy (Yin): blade raised over the head, then a diagonal cut.
+	# YinManny/Primary_Attack_D_Slow, cut before the long hold.
+	"sword_overhead": [["yin_attack_d_slow", 0.0, 0.8]],
+	# Shield guard (Murdock): upright, shield up in front, head beside it.
+	# MurdockManny/Shield_Loop
+	"shield_guard": [["murdock_shield_loop", 0.0, -1.0]],
+	# Dagger (Countess, Feng Mao): a backhand slash, a rising slash, a thrust,
+	# and a lunging cross cut for the heavy.
+	# CountessManny/Primary_Attack_A_Normal, Primary_Attack_Normal,
+	# Primary_Attack_B_Normal; FengMaoManny/Melee_A_Fast
+	"dagger_slash": [["countess_attack_a", 0.0, 0.7]],
+	"dagger_rising": [["countess_attack_n", 0.0, 0.7]],
+	"dagger_thrust": [["fengmao_melee_a_fast", 0.0, -1.0]],
+	"dagger_lunge": [["countess_attack_b", 0.0, -1.0]],
+	# Unarmed: Crunch's right hook (mirrored for the left), and Steel's
+	# shield bash as the heavy punch.
+	# CrunchManny/Ability/Ability_Hook; steelmanny/Attack/Steel_Attack_Melee_A_Normal_V1
+	"fist_hook": [["crunch_hook", 0.1, 0.9]],
+	"fist_bash": [["steel_melee_a", 0.0, -1.0]],
 	# Directional flinches (Kallari). KallariManny/HitReact_Front/Back/Left/Right
 	"hit_front_light": [["kallari_hitreact_front", 0.0, -1.0]],
 	"hit_back_light": [["kallari_hitreact_back", 0.0, -1.0]],
@@ -57,20 +70,34 @@ const CLIPS := {
 }
 ## Tried and left out (2026-12-06, judged on captures of the void):
 ##   Kallari Attack_Melee_A/B/C, Attack01, Attack_GuardBreak_A/C: dagger
-##     blows that leap, flip or spin through the air.
-##   Crunch Ability_Combo_01-04, _Hook, _Uppercut: made for huge arms; on
-##     the void the fists never reach out, and the stance is a wide crouch.
-##   Terra Primary_Melee_D_slow (B again), Q_swing_B (jumps), RMB_* (shield
-##     held edge-on out to the side), Stun_start (drops to the knees).
-##   Steel Attack_Melee_Charge_A (shield shove), Attack_GuardBreak_A (kick),
-##     ShieldBlock_Deploy (0.2 s; the guard's fade-in does the same).
+##     blows that leap, flip or spin through the air. Feng Mao Melee_B/C_Fast,
+##     Fast_Attack_Var_A: spins and dashes.
+##   Crunch Ability_Combo_01-04, _Uppercut, _GutPunch: the combo pieces start
+##     mid-punch and read as flailing on the void. Minion Melee_Combo_A-D:
+##     two-handed palm shoves and a leap. Khaimera Melee_A-C: open-hand claw
+##     swipes. Riktor ShockingPunch: a wide arm sweep.
+##   Steel Attack_Melee_A as the sword heavy: it reads as a shield-bash punch
+##     (now the unarmed heavy). Greystone and Kwang attacks: two-handed swords.
+##     Feng Mao Melee_A/B_Med: spins. Yin Attack_C: chops then raises the blade
+##     back up. Terra Primary_Melee_D_slow (B again), Q_swing_B (jumps).
+##   Shield guards: Steel Block_Idle (head inside the shield, cowering),
+##     Steel_NewShieldPose / Shield_Idle, Feng Mao Shield_Loop / Shield_v2,
+##     Terra RMB_* (shield held edge-on out to the side).
+##   Terra Stun_start (drops to the knees). Steel Attack_Melee_Charge_A (shield
+##     shove), Attack_GuardBreak_A (kick), ShieldBlock_Deploy (0.2 s).
 ## Clips that loop (held poses the game replays while they last).
 const LOOP: Array[String] = ["shield_guard"]
 ## Clips whose hips carry real travel (a step into the blow): baked into
 ## root motion (RootMotionBaker, HIPS) so the body steps with the feet.
-const ROOT_MOTION: Array[String] = ["sword_chop"]
+const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash"]
+## Root-motion clips that keep only their forward travel: Crunch's hook
+## shuffles half a body height sideways, which would slide the void.
+const FORWARD_ONLY: Array[String] = ["fist_hook"]
+## Clip -> share of its hips' and spine's turn about the vertical to keep:
+## Terra's first swing turns the shoulders past side-on.
+const TWIST := {"sword_swing_a": 0.45}
 ## Clip to write -> the built clip it mirrors left to right.
-const MIRROR := {}
+const MIRROR := {"fist_hook_left": "fist_hook"}
 
 var _profile := SkeletonProfileHumanoid.new()
 var _map: BoneMap
@@ -83,10 +110,17 @@ func _initialize() -> void:
 	var failed := false
 	for clip_name: String in CLIPS:
 		var clip := _build(CLIPS[clip_name])
+		if clip != null and TWIST.has(clip_name):
+			_scale_twist(clip, TWIST[clip_name])
 		if clip != null and clip_name in LOOP:
 			clip.loop_mode = Animation.LOOP_LINEAR
 		if clip != null and clip_name in ROOT_MOTION:
 			clip = RootMotionBaker.bake(clip, RootMotionBaker.Mode.HIPS)
+			if clip != null and clip_name in FORWARD_ONLY:
+				var track := RootMotionBaker.find_root_track(clip)
+				for key in clip.track_get_key_count(track):
+					var v: Vector3 = clip.track_get_key_value(track, key)
+					clip.track_set_key_value(track, key, Vector3(0.0, v.y, v.z))
 		var path := DIR + clip_name + ".res"
 		if clip == null or ResourceSaver.save(clip, path) != OK:
 			push_error("build_paragon_clips: could not build " + path)
@@ -102,6 +136,25 @@ func _initialize() -> void:
 			continue
 		print("%s  mirrored from %s" % [path, MIRROR[clip_name]])
 	quit(1 if failed else 0)
+
+
+## Keeps [param amount] of the turn about each bone's own up axis (its Y,
+## along the spine) for the hips and spine bones, the bend and lean whole.
+func _scale_twist(clip: Animation, amount: float) -> void:
+	for bone in ["Hips", "Spine", "Chest", "UpperChest"]:
+		var track := clip.find_track(
+			NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D
+		)
+		if track < 0:
+			continue
+		var rest := _profile.get_reference_pose(_profile.find_bone(bone)).basis.get_rotation_quaternion()
+		for key in clip.track_get_key_count(track):
+			var pose: Quaternion = rest.inverse() * (clip.track_get_key_value(track, key) as Quaternion)
+			# Swing-twist split about Y.
+			var twist := Quaternion(0.0, pose.y, 0.0, pose.w).normalized()
+			var swing := pose * twist.inverse()
+			var kept := Quaternion.IDENTITY.slerp(twist, amount)
+			clip.track_set_key_value(track, key, (rest * swing * kept).normalized())
 
 
 func _build(pieces: Array) -> Animation:

@@ -15,11 +15,18 @@ The raw pack (FBX files) is not in the repository: it stays local under
 assets/characters/shared/zip/ (gitignored, .gdignore). Only the clips the game
 uses are committed, built by tools/godot/build_paragon_clips.gd:
 
-  sword_swing_a.res    Terra  Attack/Primary_Melee_A_slow   0.0-1.1 s
-  sword_swing_b.res    Terra  Attack/Primary_Melee_B_slow   0.0-1.0 s
-  sword_swing_c.res    Terra  Attack/Primary_Melee_C_slow   0.0-1.0 s
-  sword_chop.res       Steel  Attack/Steel_Attack_Melee_A_Normal_V1
-  shield_guard.res     Steel  Ability/Steel_Ability_Block_Idle (looped)
+  sword_swing_a.res    Terra   Attack/Primary_Melee_A_slow   0.0-1.1 s (twist damped)
+  sword_swing_b.res    Terra   Attack/Primary_Melee_B_slow   0.0-1.0 s
+  sword_swing_c.res    Terra   Attack/Primary_Melee_C_slow   0.0-1.0 s
+  sword_overhead.res   Yin     Primary_Attack_D_Slow         0.0-0.8 s
+  shield_guard.res     Murdock Shield_Loop (looped)
+  dagger_slash.res     Countess Primary_Attack_A_Normal      0.0-0.7 s
+  dagger_rising.res    Countess Primary_Attack_Normal        0.0-0.7 s
+  dagger_thrust.res    Feng Mao Melee_A_Fast
+  dagger_lunge.res     Countess Primary_Attack_B_Normal
+  fist_hook.res        Crunch  Ability/Ability_Hook          0.1-0.9 s
+  fist_hook_left.res   fist_hook mirrored
+  fist_bash.res        Steel   Attack/Steel_Attack_Melee_A_Normal_V1
   hit_front_light.res  Kallari HitReact_Front
   hit_back_light.res   Kallari HitReact_Back
   hit_left_light.res   Kallari HitReact_Left

@@ -12,42 +12,46 @@ color = Color(1, 0.72, 0.72, 0.85)
 band_width = 0.3
 heavy_color = Color(1, 0.5, 0.5, 0.95)
 
-[sub_resource type="Resource" id="Resource_ltr"]
+[sub_resource type="Resource" id="Resource_slash"]
 script = ExtResource("8_attack_anim")
-clip = &"swipe_left_to_right"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
+clip = &"dagger_slash"
+start_time = 0.05
+strike_start_time = 0.15
+contact_time = 0.22
+end_time = 0.5
+body_weight = 0.3
+spine_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_rising"]
+script = ExtResource("8_attack_anim")
+clip = &"dagger_rising"
+start_time = 0.03
+strike_start_time = 0.14
+contact_time = 0.21
+end_time = 0.5
+body_weight = 0.3
 spine_weight = 1.0
 mirror_slash = true
 
-[sub_resource type="Resource" id="Resource_rtl"]
-script = ExtResource("8_attack_anim")
-clip = &"swipe_right_to_left"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
-spine_weight = 1.0
-
 [sub_resource type="Resource" id="Resource_thrust"]
 script = ExtResource("8_attack_anim")
-clip = &"thrust"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
+clip = &"dagger_thrust"
+start_time = 0.05
+strike_start_time = 0.17
+contact_time = 0.25
+end_time = 0.5
+body_weight = 0.3
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
-clip = &"sword_light_a"
-start_time = 0.03
-hold_time = 0.16
-contact_time = 0.26
-end_time = 0.95
+clip = &"dagger_lunge"
+hold_time = 0.13
+strike_start_time = 0.15
+contact_time = 0.22
+end_time = 0.7
 release_speed = 1.5
+body_weight = 0.7
 
 [resource]
 script = ExtResource("4_nnh2e")
@@ -70,7 +74,7 @@ holster_position = Vector3(-0.153, 0.02, 0.06)
 holster_rotation_degrees = Vector3(0, 98, 45)
 sheathed_position = Vector3(0, 0.045, 0)
 sheathed_rotation_degrees = Vector3(0, 0, 180)
-light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_ltr"), SubResource("Resource_rtl"), SubResource("Resource_thrust")])
+light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_slash"), SubResource("Resource_rising"), SubResource("Resource_thrust")])
 heavy_attack = SubResource("Resource_heavy")
 parry_mode = 1
 parry_window = 0.18

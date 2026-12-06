@@ -43,6 +43,8 @@ func _run() -> void:
 		"shield_block": _shield_block,
 		"parry": _parry,
 		"hit_reactions": _hit_reactions,
+		"dagger_combo": _dagger_combo,
+		"dagger_heavy": _dagger_heavy,
 		"stun": _stun,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
@@ -269,6 +271,27 @@ func _parry() -> void:
 	await _wait(1.2)
 
 
+func _equip_dagger() -> void:
+	_void.get(&"weapon").equip(load(DAGGER))
+	await _wait(0.1)
+	_void.get(&"weapon_visual").draw(false)
+	await _wait(0.4)
+
+
+func _dagger_combo() -> void:
+	await _equip_dagger()
+	for i in 3:
+		await _tap_attack()
+		await _wait(0.7)
+	await _wait(0.4)
+
+
+func _dagger_heavy() -> void:
+	await _equip_dagger()
+	await _tap_attack(0.9)
+	await _wait(1.2)
+
+
 ## Light blows from the front, back, left and right (the void faces +X).
 func _hit_reactions() -> void:
 	var source := Node3D.new()
@@ -291,10 +314,7 @@ func _stun() -> void:
 func _raw(clip: String) -> void:
 	# Sword blows are shown with the sword in hand.
 	if "dagger" in clip:
-		_void.get(&"weapon").equip(load(DAGGER))
-		await _wait(0.1)
-		_void.get(&"weapon_visual").draw(false)
-		await _wait(0.4)
+		await _equip_dagger()
 	elif "slash" in clip or "sword" in clip or "shield" in clip:
 		await _equip_sword(true, "terra" in clip or "shield" in clip or "sword" in clip)
 	var m: PixelModel = _void.get(&"visual")

@@ -536,12 +536,16 @@ uses).
   leaves spine_02/spine_04 at rest and loses 10-20 degrees of torso turn, so the
   script also imports each FBX raw and folds the unmapped bones' turn into the
   mapped ones. In the game: the sword's light combo `sword_swing_a/b/c` (Terra,
-  `body_weight` 0.5), its heavy `sword_chop` (Steel), the shield guard
-  `shield_guard` (Steel, looped), the flinches `hit_<front|back|left|right>_light`
-  (Kallari, picked by CombatReceiver) and the stun `stun_wobble` (Kallari,
-  CombatAnimator.stun_clip). Dagger, fists, heavy flinches and the parry guard
-  keep their clips; the candidates that were tried and left out are listed in
-  the script.
+  `body_weight` 0.5; `TWIST` keeps 45% of swing A's hips and spine turn) and
+  heavy `sword_overhead` (Yin), the shield guard `shield_guard` (Murdock,
+  looped), the dagger's `dagger_slash`, `dagger_rising`, `dagger_thrust` and
+  heavy `dagger_lunge` (Countess, Feng Mao), the fists' `fist_hook` /
+  `fist_hook_left` (Crunch, mirrored; root motion forward only) and heavy
+  `fist_bash` (Steel's shield bash), the flinches
+  `hit_<front|back|left|right>_light` (Kallari, picked by CombatReceiver) and
+  the stun `stun_wobble` (Kallari, CombatAnimator.stun_clip). Heavy flinches
+  and the parry guard keep their clips; the candidates that were tried and
+  left out are listed in the script.
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.
