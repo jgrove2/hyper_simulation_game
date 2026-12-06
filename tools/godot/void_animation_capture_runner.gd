@@ -5,6 +5,7 @@ extends Node
 const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
 const SHIELD := "res://items/shields/wooden_shield.tres"
+const DAGGER := "res://items/weapons/generic_dagger.tres"
 ## Saved frames per second of game time (the run is at --fixed-fps 60).
 const FRAME_STEP := 4
 ## Where the camera sits, from the void, and where it looks.
@@ -41,6 +42,8 @@ func _run() -> void:
 		"punches": _punches,
 		"shield_block": _shield_block,
 		"parry": _parry,
+		"hit_reactions": _hit_reactions,
+		"stun": _stun,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -266,11 +269,34 @@ func _parry() -> void:
 	await _wait(1.2)
 
 
+## Light blows from the front, back, left and right (the void faces +X).
+func _hit_reactions() -> void:
+	var source := Node3D.new()
+	_world.add_child(source)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		source.global_position = _void.global_position + side
+		var hit := HitData.new()
+		hit.amount = 1.0
+		hit.source = source
+		_void.get(&"hurtbox").receive_hit(hit)
+		await _wait(0.8)
+
+
+func _stun() -> void:
+	_void.get(&"stun").stun(1.5)
+	await _wait(2.0)
+
+
 ## Plays one action clip straight on the model, no tree (checks the clip).
 func _raw(clip: String) -> void:
 	# Sword blows are shown with the sword in hand.
-	if "slash" in clip or "sword" in clip:
-		await _equip_sword(true)
+	if "dagger" in clip:
+		_void.get(&"weapon").equip(load(DAGGER))
+		await _wait(0.1)
+		_void.get(&"weapon_visual").draw(false)
+		await _wait(0.4)
+	elif "slash" in clip or "sword" in clip or "shield" in clip:
+		await _equip_sword(true, "terra" in clip or "shield" in clip or "sword" in clip)
 	var m: PixelModel = _void.get(&"visual")
 	for tree in m.get_locomotion_trees():
 		tree.active = false

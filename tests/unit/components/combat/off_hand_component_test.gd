@@ -124,7 +124,7 @@ func test_blocking_holds_the_guard_slows_and_ends_with_the_button() -> void:
 	creature.weapon_visual.draw(false)
 	var speed := creature.movement.get_max_speed()
 	_block(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_block_idle")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
 	assert_float(creature.movement.get_max_speed()).is_equal_approx(
 		speed * SHIELD.move_multiplier, 0.001
 	)
@@ -152,7 +152,7 @@ func test_blocked_hit_flinches_then_guards_again() -> void:
 	_hit(creature, true)
 	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_block")
 	creature.get_node("ShieldVisualComponent")._process(SHIELD.block_clip_time + 0.01)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_block_idle")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
 	creature.free()
 
 

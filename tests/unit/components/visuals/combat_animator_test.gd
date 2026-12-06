@@ -64,6 +64,16 @@ func test_combat_clips_are_loaded() -> void:
 		"swipe_right_to_left",
 		"thrust",
 		"sword_heavy",
+		"sword_swing_a",
+		"sword_swing_b",
+		"sword_swing_c",
+		"sword_chop",
+		"shield_guard",
+		"hit_front_light",
+		"hit_back_light",
+		"hit_left_light",
+		"hit_right_light",
+		"stun_wobble",
 		"hook_punch",
 		"hook_punch_left",
 		"hit_light",
@@ -183,7 +193,7 @@ func test_light_slash_reaches_contact_on_the_strike() -> void:
 		func(_k, _t) -> void: struck_at[0] = creature.visual.get_action_time()
 	)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_a")
 	_step(creature, SWORD.light_strike_time + 0.05)
 	assert_float(struck_at[0]).is_equal_approx(anim.contact_time, 0.06)
 	creature.free()
@@ -196,7 +206,7 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	_holding = true
 	creature.attack.update(true, 0.0)
 	_step(creature, 0.25)  # past the hold threshold -> heavy
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_heavy")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_chop")
 	_step(creature, SWORD.heavy_charge_time + 0.5)
 	var hold := CombatAnimator.get_hold_time(SWORD.heavy_attack)
 	assert_float(creature.visual.get_action_time()).is_equal_approx(hold, 0.05)
@@ -205,15 +215,15 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	creature.free()
 
 
-func test_sword_light_attacks_swipe_one_way_then_back() -> void:
+func test_sword_light_attacks_play_the_swings_in_order() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
 	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_a")
 	_step(creature, SWORD.light_strike_time + SWORD.light_recovery + 0.05)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_right_to_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_b")
 	creature.free()
 
 
@@ -222,7 +232,8 @@ func test_hit_plays_a_reaction_when_not_attacking() -> void:
 	var hit := HitData.new()
 	hit.amount = 1.0
 	creature.hurtbox.receive_hit(hit)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hit_light")
+	# No source: counts as from the front.
+	assert_str(String(creature.visual.get_action_clip())).is_equal("hit_front_light")
 	creature.free()
 
 

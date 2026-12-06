@@ -523,8 +523,25 @@ uses).
   `AttackAnimation.spine_weight` 1 (CombatAnimator eases the model's
   `action_spine_weight` to it over `spine_blend_time` and back after), since
   at 0.6 the chest stays upright and the fist rises to head height.
-  Draw/sheathe, sword_idle and hit reactions stay Mixamo (the old Mixamo
+  Draw/sheathe, sword_idle and heavy hit reactions stay Mixamo (the old Mixamo
   `punch_left`/`punch_right` files are no longer in the library).
+- Paragon (Epic Games, Unreal EULA, not CC0; see `paragon/license.txt`):
+  the raw Fab pack "Paragon animations retargeted to Manny" stays local and
+  gitignored (`assets/characters/shared/zip/`). `tools/godot/build_paragon_clips.gd`
+  reads staged copies in `animations/paragon/source/` (gitignored; setup steps
+  at the top of the script), retargeted through
+  `assets/characters/shared/manny_bone_map.tres` with Fix Silhouette on (Manny's
+  rest is an A-pose), and writes `animations/paragon/<clip>.res`. Manny has five
+  spine and two neck bones against the profile's three and one: Godot's retarget
+  leaves spine_02/spine_04 at rest and loses 10-20 degrees of torso turn, so the
+  script also imports each FBX raw and folds the unmapped bones' turn into the
+  mapped ones. In the game: the sword's light combo `sword_swing_a/b/c` (Terra,
+  `body_weight` 0.5), its heavy `sword_chop` (Steel), the shield guard
+  `shield_guard` (Steel, looped), the flinches `hit_<front|back|left|right>_light`
+  (Kallari, picked by CombatReceiver) and the stun `stun_wobble` (Kallari,
+  CombatAnimator.stun_clip). Dagger, fists, heavy flinches and the parry guard
+  keep their clips; the candidates that were tried and left out are listed in
+  the script.
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.

@@ -51,9 +51,11 @@ const ACTION_FADE_OUT := 0.2
 ## Playback speed of the rest of parry_clip after a parry.
 @export var parry_follow_speed: float = 2.0
 ## Knocked off balance by a stun; its stagger pose is held while it lasts.
-@export var stun_clip: StringName = &"hit_knockback"
-## Seconds into stun_clip where the stagger pose is held.
-@export var stagger_time: float = 0.75
+@export var stun_clip: StringName = &"stun_wobble"
+## Seconds into stun_clip where the stagger pose is held (stun_wobble
+## sways for 3.6 s, longer than any stun, so it is only held when a guard
+## break jumps to it).
+@export var stagger_time: float = 3.5
 ## Seconds the model's spine weight takes to reach an attack's
 ## AttackAnimation.spine_weight, and to go back after it.
 @export var spine_blend_time: float = 0.15

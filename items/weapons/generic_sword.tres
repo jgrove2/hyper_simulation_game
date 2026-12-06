@@ -10,42 +10,46 @@
 script = ExtResource("5_clb0b")
 band_width = 0.45
 
-[sub_resource type="Resource" id="Resource_ltr"]
+[sub_resource type="Resource" id="Resource_swing_a"]
 script = ExtResource("8_attack_anim")
-clip = &"swipe_left_to_right"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
+clip = &"sword_swing_a"
+start_time = 0.12
+strike_start_time = 0.4
+contact_time = 0.53
+end_time = 1.0
+body_weight = 0.5
+spine_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_swing_b"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_swing_b"
+start_time = 0.1
+strike_start_time = 0.3
+contact_time = 0.4
+end_time = 0.9
+body_weight = 0.5
 spine_weight = 1.0
 mirror_slash = true
 
-[sub_resource type="Resource" id="Resource_rtl"]
+[sub_resource type="Resource" id="Resource_swing_c"]
 script = ExtResource("8_attack_anim")
-clip = &"swipe_right_to_left"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
-spine_weight = 1.0
-
-[sub_resource type="Resource" id="Resource_thrust"]
-script = ExtResource("8_attack_anim")
-clip = &"thrust"
-start_time = 0.02
-contact_time = 0.28
-end_time = 0.66
-body_weight = 0.0
+clip = &"sword_swing_c"
+start_time = 0.1
+strike_start_time = 0.3
+contact_time = 0.43
+end_time = 0.9
+body_weight = 0.5
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
-clip = &"sword_heavy"
-start_time = 0.0
-hold_time = 0.18
-contact_time = 0.32
-end_time = 0.9
+clip = &"sword_chop"
+hold_time = 0.1
+strike_start_time = 0.11
+contact_time = 0.18
+end_time = 0.62
 release_speed = 1.5
+body_weight = 0.5
 
 [resource]
 script = ExtResource("4_hm21d")
@@ -68,7 +72,7 @@ draw_clip = &"sword_draw"
 draw_grab_time = 0.03
 sheathe_release_clip = &"sword_sheathe"
 armed_idle_clip = &"sword_idle"
-light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_ltr"), SubResource("Resource_rtl"), SubResource("Resource_thrust")])
+light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_swing_a"), SubResource("Resource_swing_b"), SubResource("Resource_swing_c")])
 heavy_attack = SubResource("Resource_heavy")
 parry_mode = 1
 parry_window = 0.25

@@ -531,7 +531,7 @@ func test_press_mid_strike_never_cuts_the_blow_and_chains_late() -> void:
 		if clip_times.size() > 120:
 			break
 	assert_int(started.size()).is_equal(2)
-	assert_str(String(started[1])).is_equal("swipe_right_to_left")
+	assert_str(String(started[1])).is_equal("sword_swing_b")
 	for i in range(1, clip_times.size()):
 		assert_float(clip_times[i]).is_greater_equal(clip_times[i - 1])
 	# The chain came in the late recovery, not before.
