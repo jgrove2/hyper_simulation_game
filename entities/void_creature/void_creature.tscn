@@ -118,12 +118,19 @@ facing = NodePath("../FacingComponent")
 stamina = NodePath("../StaminaComponent")
 wielder = NodePath("..")
 
-[node name="WeaponVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "weapon", "attack", "animator")]
+[node name="WeaponVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "weapon", "off_hand_visual", "attack", "animator")]
 script = ExtResource("20_weapon_visual")
 model = NodePath("../Model")
 weapon = NodePath("../WeaponComponent")
+off_hand_visual = NodePath("../OffHandWeaponVisualComponent")
 attack = NodePath("../MeleeAttackComponent")
 animator = NodePath("../CombatAnimator")
+
+[node name="OffHandWeaponVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "off_hand")]
+script = ExtResource("20_weapon_visual")
+model = NodePath("../Model")
+is_off_hand = true
+off_hand = NodePath("../OffHandComponent")
 
 [node name="ShieldVisualComponent" type="Node" parent="." node_paths=PackedStringArray("model", "off_hand", "weapon_visual")]
 script = ExtResource("41_shield_visual")

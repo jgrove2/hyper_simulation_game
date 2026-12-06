@@ -224,7 +224,7 @@ func test_shield_press_keeps_the_shield_guard_pose() -> void:
 	var creature := _spawn_with_shield()
 	_hold_block(creature, 0.0)
 	assert_bool(creature.parry.is_window_open()).is_true()
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_block_idle")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
 
 
 func test_no_attack_during_the_window_or_its_recovery() -> void:
@@ -252,7 +252,7 @@ func test_stun_shows_the_stagger_until_it_ends() -> void:
 	var creature := _spawn_with_shield()
 	var animator := creature.get_node("CombatAnimator") as CombatAnimator
 	creature.stun.stun(1.0)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hit_knockback")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("stun_wobble")
 	assert_bool(animator.is_stagger_playing()).is_true()
 	assert_bool((creature.get_node("StunIndicator") as Node3D).visible).is_true()
 	creature.stun.tick(1.1)

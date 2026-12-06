@@ -51,9 +51,11 @@ const ACTION_FADE_OUT := 0.2
 ## Playback speed of the rest of parry_clip after a parry.
 @export var parry_follow_speed: float = 2.0
 ## Knocked off balance by a stun; its stagger pose is held while it lasts.
-@export var stun_clip: StringName = &"hit_knockback"
-## Seconds into stun_clip where the stagger pose is held.
-@export var stagger_time: float = 0.75
+@export var stun_clip: StringName = &"stun_wobble"
+## Seconds into stun_clip where the stagger pose is held (stun_wobble
+## sways for 3.6 s, longer than any stun, so it is only held when a guard
+## break jumps to it).
+@export var stagger_time: float = 3.5
 ## Seconds the model's spine weight takes to reach an attack's
 ## AttackAnimation.spine_weight, and to go back after it.
 @export var spine_blend_time: float = 0.15
@@ -212,13 +214,29 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	_strike_speed = -1.0
 	current = null
 	var data := weapon.get_active_weapon() if weapon != null else null
+	# Dual wielding: a weapon in the off hand brings its two-handed set.
+	var off_weapon := off_hand.weapon if off_hand != null else null
+	var lights: Array[AttackAnimation] = []
+	var heavy_attack: AttackAnimation = null
+	if data != null:
+		lights = data.light_attacks
+		heavy_attack = data.heavy_attack
+	if data != null and off_weapon != null and not off_weapon.dual_wield_light_attacks.is_empty():
+		lights = off_weapon.dual_wield_light_attacks
+		if off_weapon.dual_wield_heavy_attack != null:
+			heavy_attack = off_weapon.dual_wield_heavy_attack
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
-			current = data.heavy_attack
-		elif not data.light_attacks.is_empty():
+			current = heavy_attack
+			# A shield on the arm can bring its own heavy (one that keeps the
+			# shield tucked in).
+			var shield := off_hand.shield if off_hand != null else null
+			if shield != null and shield.heavy_attack != null and data.model_scene != null:
+				current = shield.heavy_attack
+		elif not lights.is_empty():
 			if _idle_time > combo_reset_time:
 				light_index = 0
-			current = data.light_attacks[light_index % data.light_attacks.size()]
+			current = lights[light_index % lights.size()]
 			light_index += 1
 	_idle_time = 0.0
 	if current == null or model == null or not model.has_action(current.clip):

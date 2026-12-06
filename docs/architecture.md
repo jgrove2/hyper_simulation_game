@@ -523,8 +523,47 @@ uses).
   `AttackAnimation.spine_weight` 1 (CombatAnimator eases the model's
   `action_spine_weight` to it over `spine_blend_time` and back after), since
   at 0.6 the chest stays upright and the fist rises to head height.
-  Draw/sheathe, sword_idle and hit reactions stay Mixamo (the old Mixamo
+  Draw/sheathe, sword_idle and heavy hit reactions stay Mixamo (the old Mixamo
   `punch_left`/`punch_right` files are no longer in the library).
+- Paragon (Epic Games, Unreal EULA, not CC0; see `paragon/license.txt`):
+  the raw Fab pack "Paragon animations retargeted to Manny" stays local and
+  gitignored (`assets/characters/shared/zip/`). `tools/godot/build_paragon_clips.gd`
+  reads staged copies in `animations/paragon/source/` (gitignored; setup steps
+  at the top of the script), retargeted through
+  `assets/characters/shared/manny_bone_map.tres` with Fix Silhouette on (Manny's
+  rest is an A-pose), and writes `animations/paragon/<clip>.res`. Manny has five
+  spine and two neck bones against the profile's three and one: Godot's retarget
+  leaves spine_02/spine_04 at rest and loses 10-20 degrees of torso turn, so the
+  script also imports each FBX raw and folds the unmapped bones' turn into the
+  mapped ones. In the game: the sword's light combo `sword_swing_a/b/c` (Terra,
+  `body_weight` 0.5; `TWIST` keeps 45% of swings A and C's hips and spine
+  turn) and heavy `sword_overhead` (Yin); a lone dagger plays the same
+  swings and heavy. With the wooden shield on the arm the heavy is
+  `sword_shield_heavy` (Terra, shield tucked in; `ShieldData.heavy_attack`
+  replaces a weapon's heavy, CombatAnimator), the guard `shield_guard`
+  (Murdock, looped) and the blocked-hit flinch `shield_impact` (Murdock);
+  `LEFT_HAND_TURN` turns the left hand in both so the wooden shield's face is
+  level (Murdock's forearm-mounted shield tipped it 11 degrees down).
+  Fists: `fist_hook` / `fist_hook_left` (Crunch, mirrored, twist 30%, root
+  motion forward only) and heavy `fist_bash` (Steel's shield bash). The stun
+  is `stun_wobble` (Kallari, CombatAnimator.stun_clip). Dual wielding:
+  `OffHandComponent.equip_weapon` puts a one-handed weapon in the off hand
+  (it and a shield take turns). A second `WeaponVisualComponent`
+  (`OffHandWeaponVisualComponent`, `is_off_hand`) shows it with
+  `WeaponData.off_hand_*`: left-hand grip (the right-hand grip mirrored),
+  scabbard on the right hip, and the draw clips' `_left` copies
+  (`sword_draw_left`, `sword_sheathe_left`, built by
+  `tools/godot/build_off_hand_clips.gd`: mirrored, right arm held in the armed
+  idle). The main visual draws first and then has the off hand draw; it
+  sheathes the off hand first. While both hands are armed CombatAnimator
+  plays the off-hand weapon's `dual_wield_light_attacks` /
+  `dual_wield_heavy_attack` (the dagger's `dual_slash`, `dual_rising`,
+  `dual_cross`, Countess, two blades). Not done yet: the equipment UI has no
+  off-hand weapon slot, and the off-hand weapon deals no hits of its own (the
+  main weapon's hitbox and damage cover both). A main-hand dagger hangs on
+  the left hip and draws like the sword. Hit reactions, heavy flinches and the parry guard
+  keep their Mixamo / UAL2 clips; the candidates that were tried and left
+  out are listed in the script.
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.

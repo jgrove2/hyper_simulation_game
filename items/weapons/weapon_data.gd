@@ -113,6 +113,21 @@ enum ParryMode {
 ## a short pause).
 @export var light_attacks: Array[AttackAnimation] = []
 @export var heavy_attack: AttackAnimation
+## Dual wielding: the attacks played when this weapon is held in the off
+## hand alongside a main-hand weapon (both hands strike). Data only for now:
+## nothing equips an off-hand weapon or picks these yet.
+@export var dual_wield_light_attacks: Array[AttackAnimation] = []
+## Off hand (dual wielding): the hand that holds it, the grip there (same
+## hand space as hand_position; the right-hand grip mirrored across the
+## body) and the scabbard on the other side from the main-hand one. The draw
+## plays draw_clip and sheathe_release_clip with "_left" added (mirrored
+## copies) when the library has them.
+@export var off_hand_bone: StringName = &"LeftHand"
+@export var off_hand_position: Vector3 = Vector3(0.077, 0.0, 0.031)
+@export var off_hand_rotation_degrees: Vector3 = Vector3(10.0, 180.0, 25.0)
+@export var off_hand_holster_position: Vector3 = Vector3.ZERO
+@export var off_hand_holster_rotation_degrees: Vector3 = Vector3.ZERO
+@export var dual_wield_heavy_attack: AttackAnimation
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT

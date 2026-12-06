@@ -114,8 +114,10 @@ so a heavy blow staggers the body back on its own feet.
 | `hook_punch`, `hook_punch_left` | baked from the hips | UAL2 (CC0) |
 | `sword_heavy` | baked from the hips | UAL2 (CC0) |
 | `hit_light`, `hit_heavy` | baked from the hips | Mixamo |
-| `swipe_*`, `thrust` | none (`body_weight` 0, feet planted) | hand built |
+| `swipe_*`, `thrust` (no weapon uses them now) | none (`body_weight` 0, feet planted) | hand built |
 | draw, sheathe, idles, blocks, `hit_knockback` | none | Mixamo / UAL2 |
+| `sword_swing_a/b/c`, `sword_shield_heavy`, `shield_guard`, `shield_impact`, `dual_slash/rising/cross`, `stun_wobble` | none | Paragon (Epic, Unreal EULA; see `animations/paragon/license.txt`) |
+| `sword_overhead`, `fist_hook`, `fist_hook_left` (forward only), `fist_bash` | baked from the hips | Paragon (Epic, Unreal EULA; see `animations/paragon/license.txt`) |
 
 No clip in the repo is from the mocap sets below yet: they need the steps in
 the next section, which need a desktop.

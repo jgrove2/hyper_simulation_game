@@ -197,10 +197,8 @@ func test_light_sword_strikes_stay_on_their_feet() -> void:
 	for attack in sword.light_attacks:
 		clips.append(attack.clip)
 		assert_float(attack.body_weight).is_less_equal(0.5)
-	# A swipe each way and a thrust: no lunges.
-	assert_array(clips).contains_exactly(
-		[&"swipe_left_to_right", &"swipe_right_to_left", &"thrust"]
-	)
+	# Terra's three swings (Paragon), legs only half joining: no lunges.
+	assert_array(clips).contains_exactly([&"sword_swing_a", &"sword_swing_b", &"sword_swing_c"])
 
 
 ## Bone position (model space) at [param time] of [param clip], rest pose
