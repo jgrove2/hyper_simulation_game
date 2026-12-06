@@ -53,6 +53,14 @@ func _run() -> void:
 		"sword_shield_heavy": _sword_shield_heavy,
 		"dagger_heavy": _dagger_heavy,
 		"stun": _stun,
+		"jog_unarmed": _jog_attacks.bind(""),
+		"jog_sword": _jog_attacks.bind("sword"),
+		"jog_dagger": _jog_attacks.bind("dagger"),
+		"jog_shield": _jog_attacks.bind("shield"),
+		"jog_dual": _jog_attacks.bind("dual"),
+		"draw_dagger": _draw_sheathe_with.bind("dagger"),
+		"draw_shield": _draw_sheathe_with.bind("shield"),
+		"draw_dual": _draw_sheathe_with.bind("dual"),
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -222,6 +230,53 @@ func _turn_on_spot() -> void:
 
 func _draw_sheathe() -> void:
 	await _equip_sword(false)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(1.6)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(1.6)
+
+
+## Jogging forward: two light attacks and a heavy (with a shield, then a
+## block held on the move). [param loadout]: "" (fists), sword, dagger,
+## shield (sword and shield) or dual (sword and off-hand dagger).
+func _jog_attacks(loadout: String) -> void:
+	match loadout:
+		"sword":
+			await _equip_sword(true)
+		"shield":
+			await _equip_sword(true, true)
+		"dagger":
+			await _equip_dagger()
+		"dual":
+			await _equip_dual()
+	_move(Vector3.RIGHT)
+	await _wait(0.6)
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.75)
+	await _tap_attack(0.8)
+	await _wait(1.0)
+	if loadout == "shield":
+		_controller.block_override = true
+		await _wait(1.2)
+		_controller.block_override = false
+	_move(Vector3.ZERO)
+	await _wait(0.6)
+
+
+## Draw, then sheathe, through the game's own flow. Dual: the sword draws;
+## the off-hand dagger has no holster or draw yet and stays in the hand.
+func _draw_sheathe_with(loadout: String) -> void:
+	match loadout:
+		"dagger":
+			_void.get(&"weapon").equip(load(DAGGER))
+		"shield":
+			_void.get(&"weapon").equip(load(SWORD))
+			_void.get(&"off_hand").equip(load(SHIELD))
+		"dual":
+			await _equip_dual()
+			_void.get(&"weapon_visual").sheathe(false)
+	await _wait(0.5)
 	_void.get(&"weapon_visual").toggle()
 	await _wait(1.6)
 	_void.get(&"weapon_visual").toggle()

@@ -117,6 +117,10 @@ const LEFT_HAND_TURN := {
 	"shield_guard": Vector3(-7.6, -1.7, 11.9),
 	"shield_impact": Vector3(-7.6, -1.7, 11.9),
 }
+## Clips whose head is brought level at every key (the neck takes the turn):
+## Murdock's guard leans the chest back and drops the head 15 degrees, so on
+## the void the chin sinks into the chest.
+const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 
@@ -133,6 +137,8 @@ func _initialize() -> void:
 		var clip := _build(CLIPS[clip_name])
 		if clip != null and LEFT_HAND_TURN.has(clip_name):
 			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
+		if clip != null and clip_name in HEAD_LEVEL:
+			_level_head(clip)
 		if clip != null and TWIST.has(clip_name):
 			_scale_twist(clip, TWIST[clip_name])
 		if clip != null and clip_name in LOOP:
@@ -183,6 +189,32 @@ func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
 			)
 		var local: Quaternion = clip.track_get_key_value(hand, key)
 		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
+
+
+## Pitches the neck at every key so the head looks level ahead (its turn to
+## the side kept).
+func _level_head(clip: Animation) -> void:
+	var neck := clip.find_track(NodePath("%GeneralSkeleton:Neck"), Animation.TYPE_ROTATION_3D)
+	for key in clip.track_get_key_count(neck):
+		var time := clip.track_get_key_time(neck, key)
+		var chest := Quaternion.IDENTITY
+		for bone in ["Hips", "Spine", "Chest", "UpperChest"]:
+			chest *= _pose(clip, bone, time)
+		var head := chest * _pose(clip, "Neck", time) * _pose(clip, "Head", time)
+		var ahead := Basis(head) * Vector3.BACK
+		var level := Vector3(ahead.x, 0.0, ahead.z)
+		if level.length_squared() < 0.0001:
+			continue
+		var lift := Quaternion(ahead.normalized(), level.normalized())
+		var local: Quaternion = clip.track_get_key_value(neck, key)
+		clip.track_set_key_value(neck, key, (chest.inverse() * lift * chest * local).normalized())
+
+
+func _pose(clip: Animation, bone: String, time: float) -> Quaternion:
+	var track := clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
+	if track >= 0:
+		return clip.rotation_track_interpolate(track, time)
+	return _profile.get_reference_pose(_profile.find_bone(bone)).basis.get_rotation_quaternion()
 
 
 ## Keeps [param amount] of the turn about each bone's own up axis (its Y,
