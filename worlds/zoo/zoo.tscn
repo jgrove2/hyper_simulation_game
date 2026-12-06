@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=60 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="6_spawner"]
@@ -15,6 +15,42 @@
 [ext_resource type="NavigationMesh" path="res://worlds/zoo/zoo_navigation_mesh.tres" id="18_navmesh"]
 [ext_resource type="Resource" path="res://items/shields/wooden_shield.tres" id="40_shield"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="41_female"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_huge_v1.tscn" id="r1_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_huge_v2.tscn" id="r2_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_huge_v3.tscn" id="r3_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_slanted_v1.tscn" id="r4_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_slanted_v2.tscn" id="r5_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_slanted_v3.tscn" id="r6_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_large_v1.tscn" id="r7_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_large_v2.tscn" id="r8_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_large_v3.tscn" id="r9_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_large_v4.tscn" id="r10_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_layered_v1.tscn" id="r11_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_layered_v2.tscn" id="r12_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_layered_v3.tscn" id="r13_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_flat_layered_v1.tscn" id="r14_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_flat_layered_v2.tscn" id="r15_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_flat_layered_v3.tscn" id="r16_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_sharp_v1.tscn" id="r17_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_sharp_v2.tscn" id="r18_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_sharp_v3.tscn" id="r19_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_sharp_v4.tscn" id="r20_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_medium_v1.tscn" id="r21_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_medium_v2.tscn" id="r22_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_medium_v3.tscn" id="r23_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_medium_v4.tscn" id="r24_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_small_v1.tscn" id="r25_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_small_v2.tscn" id="r26_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_small_v3.tscn" id="r27_geo"]
+[ext_resource type="PackedScene" path="res://worlds/shared/props/rocks/rock_small_v4.tscn" id="r28_geo"]
+[ext_resource type="Script" path="res://worlds/shared/props/prop_scatter.gd" id="r29_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_limestone_v1.glb" id="r30_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_limestone_v2.glb" id="r31_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_sandstone_v1.glb" id="r32_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_sharp_v1.glb" id="r33_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_sharp_v2.glb" id="r34_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_dirt_v1.glb" id="r35_geo"]
+[ext_resource type="PackedScene" path="res://assets/props/geology/pebbles/pebble_dirt_v2.glb" id="r36_geo"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -190,3 +226,118 @@ surface_material_override/0 = SubResource("StandardMaterial3D_crate")
 
 [node name="Collision" type="CollisionShape3D" parent="Props/Crate4"]
 shape = SubResource("BoxShape3D_crate")
+
+[node name="Rocks" type="Node3D" parent="." groups=["navigation_source"]]
+
+[node name="Rock1" parent="Rocks" instance=ExtResource("r1_geo")]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, -11, 0, -17.5)
+
+[node name="Rock2" parent="Rocks" instance=ExtResource("r2_geo")]
+transform = Transform3D(-0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, -0.766044, 17.5, 0, 10.5)
+
+[node name="Rock3" parent="Rocks" instance=ExtResource("r3_geo")]
+transform = Transform3D(-0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, -0.173648, -16.0, 0, 13.0)
+
+[node name="Rock4" parent="Rocks" instance=ExtResource("r4_geo")]
+transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, -4.0, 0, -17.5)
+
+[node name="Rock5" parent="Rocks" instance=ExtResource("r5_geo")]
+transform = Transform3D(-0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, -0.939693, 17.0, 0, -9.0)
+
+[node name="Rock6" parent="Rocks" instance=ExtResource("r6_geo")]
+transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 2.0, 0, 17.0)
+
+[node name="Rock7" parent="Rocks" instance=ExtResource("r7_geo")]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 16.5, 0, -1.0)
+
+[node name="Rock8" parent="Rocks" instance=ExtResource("r8_geo")]
+transform = Transform3D(-0.34202, 0, -0.939693, 0, 1, 0, 0.939693, 0, -0.34202, -12.5, 0, -9.5)
+
+[node name="Rock9" parent="Rocks" instance=ExtResource("r9_geo")]
+transform = Transform3D(-0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, -0.34202, 9.5, 0, 15.0)
+
+[node name="Rock10" parent="Rocks" instance=ExtResource("r10_geo")]
+transform = Transform3D(-0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, -0.984808, -17.0, 0, 2.0)
+
+[node name="Rock11" parent="Rocks" instance=ExtResource("r11_geo")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 6.5, 0, -14.5)
+
+[node name="Rock12" parent="Rocks" instance=ExtResource("r12_geo")]
+transform = Transform3D(-0.0871557, 0, -0.996195, 0, 1, 0, 0.996195, 0, -0.0871557, -14.0, 0, -5.0)
+
+[node name="Rock13" parent="Rocks" instance=ExtResource("r13_geo")]
+transform = Transform3D(-0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, -0.939693, -7.5, 0, 16.5)
+
+[node name="Rock14" parent="Rocks" instance=ExtResource("r14_geo")]
+transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 9.5, 0, -3.5)
+
+[node name="Rock15" parent="Rocks" instance=ExtResource("r15_geo")]
+transform = Transform3D(-0.642788, 0, -0.766044, 0, 1, 0, 0.766044, 0, -0.642788, -7.5, 0, 8.5)
+
+[node name="Rock16" parent="Rocks" instance=ExtResource("r16_geo")]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 13.0, 0, 8.0)
+
+[node name="Rock17" parent="Rocks" instance=ExtResource("r17_geo")]
+transform = Transform3D(0.258819, 0, -0.965926, 0, 1, 0, 0.965926, 0, 0.258819, -10.0, 0, -3.5)
+
+[node name="Rock18" parent="Rocks" instance=ExtResource("r18_geo")]
+transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, 14.0, 0, 3.0)
+
+[node name="Rock19" parent="Rocks" instance=ExtResource("r19_geo")]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, -3.0, 0, 11.0)
+
+[node name="Rock20" parent="Rocks" instance=ExtResource("r20_geo")]
+transform = Transform3D(-0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, -0.766044, 8.0, 0, -9.0)
+
+[node name="Rock21" parent="Rocks" instance=ExtResource("r21_geo")]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 7.0, 0, -7.5)
+
+[node name="Rock22" parent="Rocks" instance=ExtResource("r22_geo")]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -9.0, 0, 4.0)
+
+[node name="Rock23" parent="Rocks" instance=ExtResource("r23_geo")]
+transform = Transform3D(0.173648, 0, -0.984808, 0, 1, 0, 0.984808, 0, 0.173648, 10.5, 0, 6.0)
+
+[node name="Rock24" parent="Rocks" instance=ExtResource("r24_geo")]
+transform = Transform3D(-0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, -0.984808, -5.5, 0, 13.5)
+
+[node name="Rock25" parent="Rocks" instance=ExtResource("r21_geo")]
+transform = Transform3D(-0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, -0.173648, 2.5, 0, 10.0)
+
+[node name="Rock26" parent="Rocks" instance=ExtResource("r23_geo")]
+transform = Transform3D(-0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, -0.766044, -13.5, 0, -13.0)
+
+[node name="Rock27" parent="Rocks" instance=ExtResource("r25_geo")]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 4.5, 0, -9.5)
+
+[node name="Rock28" parent="Rocks" instance=ExtResource("r26_geo")]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, -7.0, 0, -12.0)
+
+[node name="Rock29" parent="Rocks" instance=ExtResource("r27_geo")]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -2.0, 0, 8.0)
+
+[node name="Rock30" parent="Rocks" instance=ExtResource("r28_geo")]
+transform = Transform3D(-0.642788, 0, -0.766044, 0, 1, 0, 0.766044, 0, -0.642788, 8.0, 0, 10.0)
+
+[node name="Rock31" parent="Rocks" instance=ExtResource("r25_geo")]
+transform = Transform3D(-0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, -0.939693, -11.0, 0, 9.0)
+
+[node name="Rock32" parent="Rocks" instance=ExtResource("r26_geo")]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 12.0, 0, -9.5)
+
+[node name="Rock33" parent="Rocks" instance=ExtResource("r27_geo")]
+transform = Transform3D(0.34202, 0, -0.939693, 0, 1, 0, 0.939693, 0, 0.34202, -1.0, 0, -7.5)
+
+[node name="Rock34" parent="Rocks" instance=ExtResource("r28_geo")]
+transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, 6.0, 0, 2.5)
+
+[node name="Rock35" parent="Rocks" instance=ExtResource("r26_geo")]
+transform = Transform3D(-0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, -0.34202, -6.0, 0, -5.5)
+
+
+[node name="Pebbles" type="Node3D" parent="."]
+script = ExtResource("r29_geo")
+models = Array[PackedScene]([ExtResource("r30_geo"), ExtResource("r31_geo"), ExtResource("r32_geo"), ExtResource("r33_geo"), ExtResource("r34_geo"), ExtResource("r35_geo"), ExtResource("r36_geo")])
+count = 260
+size = Vector2(38, 38)
+keep_clear = Array[Vector3]([Vector3(0, 0, 2.0), Vector3(0, -2, 1.0), Vector3(2.5, 1, 1.2), Vector3(-3, 1, 1.6)])

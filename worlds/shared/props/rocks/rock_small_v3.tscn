@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/props/geology/rocks/rock_small_v3.glb" id="1_yeroj"]
+
+[node name="RockSmallV3" type="StaticBody3D" unique_id=81140416]
+
+[node name="Model" type="Node3D" parent="." unique_id=720707817 instance=ExtResource("1_yeroj")]
+transform = Transform3D(0.31794664, 0, 0, 0, 0.31794664, 0, 0, 0, 0.31794664, 0, -2.8426644e-08, 0)

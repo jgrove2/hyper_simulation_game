@@ -216,9 +216,21 @@ func clear_under_blockers() -> void:
 	for node in get_tree().get_nodes_in_group(blocker_group):
 		for child in node.get_children():
 			var shape := child as CollisionShape3D
-			if shape != null and shape.shape is BoxShape3D:
+			if shape == null or shape.shape == null:
+				continue
+			if shape.shape is BoxShape3D:
 				var box := shape.shape as BoxShape3D
 				clear_area(shape.global_position, Vector2(box.size.x, box.size.z))
+			elif shape.shape is ConvexPolygonShape3D:
+				# Rocks: the hull's footprint on the ground.
+				var points := (shape.shape as ConvexPolygonShape3D).points
+				if points.is_empty():
+					continue
+				var bounds := AABB(points[0], Vector3.ZERO)
+				for point in points:
+					bounds = bounds.expand(point)
+				bounds = shape.global_transform * bounds
+				clear_area(bounds.get_center(), Vector2(bounds.size.x, bounds.size.z))
 
 
 func get_trample_at(world: Vector3) -> float:
