@@ -11,6 +11,9 @@ extends CharacterBody3D
 ## red flash. Death stops everything and is for good: the capsule and hurtbox
 ## go and the body falls as a ragdoll (without a RagdollComponent it plays the
 ## death animation).
+## Optional CombatHitStop: while it freezes, this body's whole step (moves,
+## actions, animation) runs on its slowed clock; nobody else's does.
+## Optional RootMotionComponent: an action's root motion moves the body.
 
 @export var data: CreatureData
 ## The brain. Null = stands still (animals until their AI exists).
@@ -34,6 +37,10 @@ var _taking_hit: bool = false
 @onready var ragdoll: RagdollComponent = get_node_or_null(^"RagdollComponent")
 ## Optional: without one the creature is never stunned.
 @onready var stun: StunComponent = get_node_or_null(^"StunComponent")
+## Optional: impact micro-freezes of this body alone.
+@onready var hit_stop: CombatHitStop = get_node_or_null(^"CombatHitStop")
+## Optional: actions with root motion move the body.
+@onready var root_motion: RootMotionComponent = get_node_or_null(^"RootMotionComponent")
 @onready var collision: CollisionShape3D = $Collision
 @onready var hurtbox_shape: CollisionShape3D = $HurtboxComponent/Shape
 
@@ -47,18 +54,32 @@ func _ready() -> void:
 	hurtbox.hit_received.connect(_on_hit_received)
 	if stun != null:
 		hurtbox.stunned.connect(stun.stun)
+	if hit_stop != null:
+		# A freeze starts mid-step (a blow lands): slow the model that frame.
+		hit_stop.freeze_started.connect(func(_d: float, _s: float) -> void: _sync_clock())
+		hit_stop.freeze_ended.connect(_sync_clock)
 
 
 func _physics_process(delta: float) -> void:
 	if health.is_dead():
 		return
 	# A stunned body ignores its controller: it slows to a stop and can't turn.
+	# This body's own clock: a hit-stop slows it and nothing else.
+	var time_scale := get_time_scale()
+	if visual != null:
+		visual.local_time_scale = time_scale
+	movement.time_scale = time_scale
+	var real_delta := delta
 	var stunned := is_stunned()
 	var has_brain := controller != null and not stunned
 	var input := controller.get_move_input() if has_brain else Vector2.ZERO
+	input = _filter_move_input(input)
 	var view_yaw := controller.get_view_yaw() if controller != null else 0.0
 	var aim: Variant = controller.get_aim() if has_brain else null
-	var world_dir := movement.move(input, view_yaw, delta)
+	if root_motion != null:
+		root_motion.apply(delta)
+	var world_dir := movement.move(input, view_yaw, delta * time_scale)
+	delta *= time_scale
 	# Aim (mouse, stick, AI target) wins; otherwise face where we walk.
 	# Ignored while an attack has facing locked.
 	if not stunned:
@@ -66,6 +87,8 @@ func _physics_process(delta: float) -> void:
 	_update_actions(delta)
 	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_update_sprite_state()
+	if hit_stop != null:
+		hit_stop.tick(real_delta)
 
 
 ## Pushes [member data] into the components. Call again after swapping data.
@@ -94,12 +117,34 @@ func revive() -> void:
 	_cancel_actions()
 	if stun != null:
 		stun.clear()
+	if hit_stop != null:
+		hit_stop.clear()
+	if root_motion != null:
+		root_motion.clear()
 	_last_hit = null
 	health.reset()
 	stamina.reset()
 	_hurt_left = 0.0
 	visual.stop_flash()
 	visual.set_state(&"idle", get_idle_speed())
+
+
+## Hands the clock's speed to the model now.
+func _sync_clock() -> void:
+	if visual != null:
+		visual.local_time_scale = get_time_scale()
+	movement.time_scale = get_time_scale()
+
+
+## Speed of this body's own clock now (a hit-stop slows it), 1 normally.
+func get_time_scale() -> float:
+	return hit_stop.get_time_scale() if hit_stop != null else 1.0
+
+
+## Hook: the move input the body acts on (VoidCreature holds still while a
+## blow is committed).
+func _filter_move_input(input: Vector2) -> Vector2:
+	return input
 
 
 ## Idle animation speed from the data (1 when there is no data).
@@ -155,6 +200,10 @@ func _on_hit_received(_hit: HitData, _damage: float) -> void:
 func _on_died() -> void:
 	velocity = Vector3.ZERO
 	_cancel_actions()
+	if hit_stop != null:
+		hit_stop.clear()
+	if root_motion != null:
+		root_motion.clear()
 	visual.stop_flash()
 	_set_solid(false)
 	# The state also fades the glow and stops the turning.

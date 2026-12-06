@@ -18,6 +18,10 @@ var knockback: float = 0.0
 var is_heavy: bool = false
 ## The node that caused the hit (attacker entity), may be null.
 var source: Node = null
+## Impact micro-freeze both bodies take when it connects (CombatHitStop):
+## seconds and clock scale. 0 seconds = none.
+var hit_stop_duration: float = 0.0
+var hit_stop_scale: float = CombatHitStop.DEFAULT_SCALE
 
 ## Set by the target's HurtboxComponent while the hit is received:
 ## Turned aside by a parry (no damage, stun or knockback).

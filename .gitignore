@@ -18,3 +18,10 @@ assets/characters/shared/zip/*
 !assets/characters/void_creature/source/void_creature_rigged.blend
 !assets/characters/void_creature/source/void_male_rigged.blend
 !assets/characters/void_creature/source/void_female_rigged.blend
+
+# Paragon animations (Epic content, Unreal EULA): raw FBX pack stays local and
+# out of Godot's import (.gdignore). Do not push these to the public repo.
+assets/characters/shared/zip/
+# The few Paragon FBX copied in for import (tools/godot/build_paragon_clips.gd
+# reads them); only the built clips in animations/paragon/ are committed.
+assets/characters/void_creature/animations/paragon/source/

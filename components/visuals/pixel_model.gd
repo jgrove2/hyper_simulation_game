@@ -246,6 +246,13 @@ enum PixelMode {
 ## Actions that never move the legs (the stagger falls to the ground).
 @export var upper_body_actions: Array[StringName] = [&"hit_knockback"]
 
+@export_group("Root motion")
+## Action clips that carry a [constant ROOT_MOTION_TRACK] track (baked by
+## tools/godot/bake_root_motion.gd from the hips or a mocap root bone) move
+## the body through RootMotionComponent instead of sliding the hips away from
+## the collider. Off = the track is ignored and the body stays put.
+@export var root_motion_enabled: bool = true
+
 @export_group("Body motion")
 ## Seconds per breath at rest and right after exertion, and how far a breath
 ## lifts the chest (degrees).
@@ -293,6 +300,11 @@ var body_blend: float = 0.0
 ## out of breath the body is (0..1).
 var body_lean: Vector2 = Vector2.ZERO
 var exertion: float = 0.0
+## Local playback speed of this model alone (1 = normal). CombatHitStop drops
+## it for a few hundredths of a second when this body lands or takes a blow;
+## every animation, turn and fade this model runs is slowed by it, nothing
+## else in the scene is.
+var local_time_scale: float = 1.0
 
 var _capture: SubViewport
 var _capture_camera: Camera3D
@@ -329,6 +341,20 @@ var _imported_emission: Array[Color] = []
 var _animation_players: Array[AnimationPlayer] = []
 var _locomotion_clips: AnimationLibrary
 var _locomotion_trees: Array[AnimationTree] = []
+## Path, relative to each model copy, of the Node3D the root motion track
+## animates. Every copy gets one so the track always resolves.
+const ROOT_MOTION_TRACK := ^"RootMotion"
+## Extracts the action's root motion (AnimationTree.get_root_motion_position)
+## on the game-world copy. Its library holds the action clips stripped down to
+## the root motion track, so it never poses a bone.
+var _root_tree: AnimationTree
+var _root_skeleton: Skeleton3D
+## The current action has root motion (and the root tree is playing it).
+var _root_clip_active: bool = false
+var _root_clip_length: float = 0.0
+## World-space root motion gathered since the last take_root_motion().
+var _root_motion: Vector3 = Vector3.ZERO
+static var _root_library_cache := {}
 var _action_clips: AnimationLibrary
 var _action_serial: int = 0
 var _action_speed: float = 1.0
@@ -410,6 +436,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Hit-stop and other local slow-downs: everything below runs on this
+	# body's own clock.
+	delta *= local_time_scale
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _flash_left <= 0.0:
@@ -694,6 +723,10 @@ func begin_ragdoll(root_bone: int) -> void:
 	_ragdoll_focus = global_position + Vector3.UP * capture_center_height
 	for tree in _locomotion_trees:
 		tree.active = false
+	_root_clip_active = false
+	_root_motion = Vector3.ZERO
+	if _root_tree != null:
+		_root_tree.active = false
 	for modifier in _torso_modifiers:
 		modifier.weight = 0.0
 	for player in _animation_players:
@@ -734,6 +767,8 @@ func end_ragdoll() -> void:
 			skeleton.reset_bone_poses()
 	for tree in _locomotion_trees:
 		tree.active = true
+	if _root_tree != null:
+		_root_tree.active = true
 	_apply_pose()
 	_sync_capture()
 
@@ -835,6 +870,66 @@ func _update_locomotion(delta: float) -> void:
 				tree.set("parameters/%s_speed/scale" % copy, time_scale)
 			tree.set(&"parameters/legs/blend_amount", 1.0 - body)
 			tree.set(&"parameters/spine/blend_amount", (1.0 - action_spine_weight) * (1.0 - body))
+	_advance_trees(delta)
+
+
+## Runs the AnimationTrees [param delta] seconds of this body's own time (they
+## are on manual processing so a hit-stop slows them and no one else), then
+## collects the root motion the action moved through.
+func _advance_trees(delta: float) -> void:
+	for tree in _locomotion_trees:
+		if tree.active:
+			tree.advance(delta)
+	if _root_tree == null or not _root_tree.active:
+		return
+	_root_tree.advance(delta)
+	if not _root_clip_active or _root_skeleton == null:
+		return
+	if _action_time >= _root_clip_length:
+		# Past the clip's last frame: its travel is done.
+		_root_clip_active = false
+	var local := _root_tree.get_root_motion_position()
+	var weight := get_root_motion_weight()
+	if weight <= 0.0 or local == Vector3.ZERO:
+		return
+	# Track values are in the humanoid profile's units (hips height = 1, like
+	# every retargeted position track); the skeleton's motion_scale makes them
+	# metres, its global basis turns them with the model.
+	_root_motion += _root_skeleton.global_basis * (local * _root_skeleton.motion_scale) * weight
+
+
+## How much of the action's root motion moves the body now: how much the
+## action is meant to move the legs (all of it for a full-body action
+## standing still, none while jogging or for an upper-body action). Taken at once rather than eased in with the legs: the motion is
+## the body's own travel, and following a fading weight would add up to
+## travel the clip never makes (the way out of a lunge counted at full
+## weight, the way in at half).
+func get_root_motion_weight() -> float:
+	if not _root_clip_active or not _action_full_body:
+		return 0.0
+	# Not get_action_body_target(): that lets go of the legs for the clip's
+	# fade-out, but the clip's travel runs to its last frame.
+	var moving := clampf(locomotion_blend.length() / action_body_moving, 0.0, 1.0)
+	var weight := _action_body_override if _action_body_override >= 0.0 else action_body_weight
+	return weight * (1.0 - smoothstep(0.0, 1.0, moving))
+
+
+## The root motion (world metres) gathered since the last call, and clears it.
+## RootMotionComponent turns it into the body's velocity each physics step.
+func take_root_motion() -> Vector3:
+	var motion := _root_motion
+	_root_motion = Vector3.ZERO
+	return motion
+
+
+## Whether the playing action carries root motion.
+func has_root_motion() -> bool:
+	return _root_clip_active
+
+
+## Whether [param clip] in the action library has a root motion track.
+func action_has_root_motion(clip: StringName) -> bool:
+	return has_action(clip) and RootMotionBaker.find_root_track(_action_clips.get_animation(clip)) >= 0
 
 
 ## How much an action moves the whole body: only while it plays, only
@@ -1320,13 +1415,37 @@ func play_action(
 	_request_action(_action_slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	if under:
 		_request_action(1, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	_play_root_motion(StringName(String(clip) + ("_reversed" if reverse else "")), from, action_speed)
 	return _action_serial
+
+
+## Starts the root motion tree on [param anim] (the action clip being played)
+## at [param from], or stops extracting when the clip has no root motion.
+func _play_root_motion(anim: StringName, from: float, action_speed: float) -> void:
+	_root_clip_active = false
+	if _root_tree == null or not root_motion_enabled:
+		return
+	var library := _root_tree.get_animation_library(&"")
+	if library == null or not library.has_animation(anim):
+		return
+	var root := _root_tree.tree_root as AnimationNodeBlendTree
+	(root.get_node(&"clip") as AnimationNodeAnimation).animation = anim
+	_root_tree.set(&"parameters/seek/seek_request", from)
+	_root_tree.set(&"parameters/speed/scale", action_speed)
+	# Take the seek now, with no time passing: the jump to [param from] is
+	# not motion.
+	_root_tree.advance(0.0)
+	_root_tree.get_root_motion_position()
+	_root_clip_active = true
+	_root_clip_length = library.get_animation(anim).length
 
 
 func set_action_speed(action_speed: float) -> void:
 	_action_speed = action_speed
 	for tree in _locomotion_trees:
 		tree.set("parameters/%s/scale" % _slot_node("action_speed", _action_slot), action_speed)
+	if _root_tree != null:
+		_root_tree.set(&"parameters/speed/scale", action_speed)
 
 
 ## Fades the current action out.
@@ -1334,6 +1453,8 @@ func stop_action() -> void:
 	if _action_clip == &"":
 		return
 	_action_clip = &""
+	# The body stays where the clip took it; the fade-out moves only the bones.
+	_root_clip_active = false
 	_request_action(_action_slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	if _cover_left > 0.0:
 		_cover_left = 0.0
@@ -1408,6 +1529,7 @@ func _rebuild_locomotion() -> void:
 		tree.get_parent().remove_child(tree)
 		tree.queue_free()
 	_locomotion_trees.clear()
+	_free_root_tree()
 	locomotion_blend = Vector2.ZERO
 	for pivot in [_capture_pivot, _shadow_pivot]:
 		if pivot.get_child(0).get_child_count() > 0:
@@ -1419,6 +1541,8 @@ func _add_locomotion(model: Node3D) -> void:
 		return
 	var tree := AnimationTree.new()
 	tree.name = "Locomotion"
+	# Advanced by hand (_advance_trees) on this body's own clock.
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	tree.add_animation_library(&"", _locomotion_clips)
 	if _action_clips != null:
 		tree.add_animation_library(&"actions", _action_clips)
@@ -1427,6 +1551,75 @@ func _add_locomotion(model: Node3D) -> void:
 	tree.root_node = NodePath("..")
 	tree.active = not _ragdolling
 	_locomotion_trees.append(tree)
+	if model.get_parent().get_parent() == _shadow_pivot:
+		_add_root_tree(model)
+
+
+## The root motion tree on the game-world copy [param model]: the action
+## clips' root motion tracks only, seek > speed > clip, extracted with
+## AnimationTree.root_motion_track.
+func _add_root_tree(model: Node3D) -> void:
+	_free_root_tree()
+	var library := _root_library(_action_clips)
+	if library == null:
+		return
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	_root_skeleton = skeletons[0] as Skeleton3D
+	var root := AnimationNodeBlendTree.new()
+	var clip := AnimationNodeAnimation.new()
+	clip.animation = library.get_animation_list()[0]
+	clip.play_mode = AnimationNodeAnimation.PLAY_MODE_FORWARD
+	root.add_node(&"clip", clip)
+	root.add_node(&"seek", AnimationNodeTimeSeek.new())
+	root.connect_node(&"seek", 0, &"clip")
+	root.add_node(&"speed", AnimationNodeTimeScale.new())
+	root.connect_node(&"speed", 0, &"seek")
+	root.connect_node(&"output", 0, &"speed")
+	_root_tree = AnimationTree.new()
+	_root_tree.name = "RootMotionTree"
+	_root_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_root_tree.add_animation_library(&"", library)
+	_root_tree.tree_root = root
+	_root_tree.root_motion_track = ROOT_MOTION_TRACK
+	model.add_child(_root_tree)
+	_root_tree.root_node = NodePath("..")
+	_root_tree.active = not _ragdolling
+	_root_clip_active = false
+	_root_motion = Vector3.ZERO
+
+
+func _free_root_tree() -> void:
+	if _root_tree != null and is_instance_valid(_root_tree):
+		_root_tree.get_parent().remove_child(_root_tree)
+		_root_tree.queue_free()
+	_root_tree = null
+	_root_skeleton = null
+	_root_clip_active = false
+
+
+## The clips of [param library] that have root motion, each cut down to its
+## root motion track. Null when none has any. Cached per library.
+static func _root_library(library: AnimationLibrary) -> AnimationLibrary:
+	if library == null:
+		return null
+	if _root_library_cache.has(library):
+		return _root_library_cache[library]
+	var out := AnimationLibrary.new()
+	for clip_name in library.get_animation_list():
+		var clip := library.get_animation(clip_name)
+		var track := RootMotionBaker.find_root_track(clip)
+		if track < 0:
+			continue
+		var only := Animation.new()
+		only.length = clip.length
+		only.loop_mode = Animation.LOOP_NONE
+		clip.copy_track(track, only)
+		out.add_animation(clip_name, only)
+	var result: AnimationLibrary = out if not out.get_animation_list().is_empty() else null
+	_root_library_cache[library] = result
+	return result
 
 
 func _has_animation(anim: StringName) -> bool:
@@ -1511,6 +1704,10 @@ func _rebuild_models() -> void:
 	_imported_emission.clear()
 	_animation_players.clear()
 	_locomotion_trees.clear()
+	# Freed with the models below.
+	_root_tree = null
+	_root_skeleton = null
+	_root_clip_active = false
 	_fist_modifiers.clear()
 	_torso_modifiers.clear()
 	_body_modifiers.clear()
@@ -1539,6 +1736,11 @@ func _add_model(pivot: Node3D, for_capture: bool) -> void:
 	pivot.get_child(0).add_child(model)
 	for player in model.find_children("*", "AnimationPlayer", true, false):
 		_animation_players.append(player)
+	# The root motion track animates this empty node; with it every copy's
+	# trees resolve the track.
+	var root_motion := Node3D.new()
+	root_motion.name = String(ROOT_MOTION_TRACK)
+	model.add_child(root_motion)
 	_add_locomotion(model)
 	_add_modifiers(model)
 	dress(model, for_capture)

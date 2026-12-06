@@ -1,0 +1,13 @@
+Motion data from the CMU Graphics Lab Motion Capture Database
+(http://mocap.cs.cmu.edu/), created with funding from NSF EIA-0196217.
+BVH conversion by Bruce Hahne (cgspeed), via
+https://github.com/una-dinosauria/cmu-mocap. Free to use for any purpose,
+including commercial; credit to CMU is requested.
+
+Clips in cmu_attacks.glb (built by tools/mocap/bvh_to_glb.py):
+  cross        13_17 (boxing)         1.30-2.60 s
+  jab          13_17 (boxing)        19.90-20.90 s
+  power_cross  14_01 (boxing)        36.70-38.00 s
+  lunge_punch  135_09 (Oizuki)        5.40-7.20 s
+  front_kick   135_04 (Front Kick)    2.20-4.00 s
+  roundhouse   135_07 (Mawashigeri)   5.40-7.40 s

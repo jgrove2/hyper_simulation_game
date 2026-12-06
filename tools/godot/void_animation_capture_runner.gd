@@ -7,6 +7,7 @@ extends Node
 const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
 const SHIELD := "res://items/shields/wooden_shield.tres"
+const DAGGER := "res://items/weapons/generic_dagger.tres"
 ## Saved frames per second of game time (the run is at --fixed-fps 60).
 const FRAME_STEP := 4
 ## Where the camera sits, from the void, and where it looks.
@@ -20,6 +21,7 @@ var wear: PackedStringArray = []
 var female: bool = false
 var hood_up: bool = false
 
+var _camera_offset: Vector3 = CAMERA_OFFSET
 var _world: Node3D
 var _camera: Camera3D
 var _void: CharacterBody3D
@@ -58,6 +60,24 @@ func _run() -> void:
 		"punches": _punches,
 		"shield_block": _shield_block,
 		"parry": _parry,
+		"hit_reactions": _hit_reactions,
+		"dagger_combo": _dagger_combo,
+		"sword_shield_combo": _sword_shield_combo,
+		"dual_combo": _dual_combo,
+		"shield_blocked_hits": _shield_blocked_hits,
+		"dual_heavy": _dual_heavy,
+		"dual_closeup": _dual_closeup,
+		"sword_shield_heavy": _sword_shield_heavy,
+		"dagger_heavy": _dagger_heavy,
+		"stun": _stun,
+		"jog_unarmed": _jog_attacks.bind(""),
+		"jog_sword": _jog_attacks.bind("sword"),
+		"jog_dagger": _jog_attacks.bind("dagger"),
+		"jog_shield": _jog_attacks.bind("shield"),
+		"jog_dual": _jog_attacks.bind("dual"),
+		"draw_dagger": _draw_sheathe_with.bind("dagger"),
+		"draw_shield": _draw_sheathe_with.bind("shield"),
+		"draw_dual": _draw_sheathe_with.bind("dual"),
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -158,7 +178,7 @@ func _setup() -> void:
 func _process(_delta: float) -> void:
 	if _camera != null and _void != null and is_instance_valid(_void):
 		var at := _void.global_position + Vector3.UP * LOOK_HEIGHT
-		_camera.global_position = at + CAMERA_OFFSET - Vector3.UP * LOOK_HEIGHT
+		_camera.global_position = at + _camera_offset - Vector3.UP * LOOK_HEIGHT
 		_camera.look_at(at)
 
 
@@ -242,6 +262,52 @@ func _draw_sheathe() -> void:
 	await _wait(1.6)
 
 
+## Jogging forward: two light attacks and a heavy (with a shield, then a
+## block held on the move). [param loadout]: "" (fists), sword, dagger,
+## shield (sword and shield) or dual (sword and off-hand dagger).
+func _jog_attacks(loadout: String) -> void:
+	match loadout:
+		"sword":
+			await _equip_sword(true)
+		"shield":
+			await _equip_sword(true, true)
+		"dagger":
+			await _equip_dagger()
+		"dual":
+			await _equip_dual()
+	_move(Vector3.RIGHT)
+	await _wait(0.6)
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.75)
+	await _tap_attack(0.8)
+	await _wait(1.0)
+	if loadout == "shield":
+		_controller.block_override = true
+		await _wait(1.2)
+		_controller.block_override = false
+	_move(Vector3.ZERO)
+	await _wait(0.6)
+
+
+## Draw, then sheathe, through the game's own flow. Dual: the sword draws,
+## then the off-hand dagger; sheathing puts the dagger away first.
+func _draw_sheathe_with(loadout: String) -> void:
+	match loadout:
+		"dagger":
+			_void.get(&"weapon").equip(load(DAGGER))
+		"shield":
+			_void.get(&"weapon").equip(load(SWORD))
+			_void.get(&"off_hand").equip(load(SHIELD))
+		"dual":
+			await _equip_dual(false)
+	await _wait(0.5)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(2.6 if loadout == "dual" else 1.6)
+	_void.get(&"weapon_visual").toggle()
+	await _wait(2.8 if loadout == "dual" else 1.6)
+
+
 func _sword_combo() -> void:
 	await _equip_sword(true)
 	for i in 3:
@@ -292,8 +358,121 @@ func _parry() -> void:
 	await _wait(1.2)
 
 
+## Guard up, then a light and a heavy blow land on the shield.
+func _shield_blocked_hits() -> void:
+	await _equip_sword(true, true)
+	_controller.block_override = true
+	await _wait(0.6)
+	var source := Node3D.new()
+	_world.add_child(source)
+	source.global_position = _void.global_position + Vector3.RIGHT
+	for heavy in [false, true]:
+		var hit := HitData.new()
+		hit.amount = 1.0
+		hit.is_heavy = heavy
+		hit.source = source
+		_void.get(&"hurtbox").receive_hit(hit)
+		await _wait(0.9)
+	_controller.block_override = false
+	await _wait(0.5)
+
+
+func _sword_shield_combo() -> void:
+	await _equip_sword(true, true)
+	for i in 3:
+		await _tap_attack()
+		await _wait(0.9)
+	await _wait(0.6)
+
+
+func _sword_shield_heavy() -> void:
+	await _equip_sword(true, true)
+	await _tap_attack(1.0)
+	await _wait(1.4)
+
+
+## Sword in the right hand and the dagger in the off hand (dual wielding):
+## drawn, both in hand, unless [param drawn] is false.
+func _equip_dual(drawn: bool = true) -> void:
+	_void.get(&"weapon").equip(load(SWORD))
+	_void.get(&"off_hand").equip_weapon(load(DAGGER))
+	await _wait(0.1)
+	if drawn:
+		_void.get(&"weapon_visual").draw(false)
+	await _wait(0.4)
+
+
+## Close on the hands: the off-hand dagger's grip, idle then one swing.
+func _dual_closeup() -> void:
+	_camera_offset = Vector3(0.0, -0.25, 1.1)
+	_controller.aim_override = Vector3.BACK
+	await _equip_dual()
+	await _wait(0.6)
+	await _tap_attack()
+	await _wait(0.8)
+	_camera_offset = CAMERA_OFFSET
+
+
+func _dual_combo() -> void:
+	await _equip_dual()
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.7)
+	await _wait(0.4)
+
+
+func _dual_heavy() -> void:
+	await _equip_dual()
+	await _tap_attack(0.9)
+	await _wait(1.2)
+
+
+func _equip_dagger() -> void:
+	_void.get(&"weapon").equip(load(DAGGER))
+	await _wait(0.1)
+	_void.get(&"weapon_visual").draw(false)
+	await _wait(0.4)
+
+
+func _dagger_combo() -> void:
+	await _equip_dagger()
+	for i in 3:
+		await _tap_attack()
+		await _wait(0.7)
+	await _wait(0.4)
+
+
+func _dagger_heavy() -> void:
+	await _equip_dagger()
+	await _tap_attack(0.9)
+	await _wait(1.2)
+
+
+## Light blows from the front, back, left and right (the void faces +X).
+func _hit_reactions() -> void:
+	var source := Node3D.new()
+	_world.add_child(source)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		source.global_position = _void.global_position + side
+		var hit := HitData.new()
+		hit.amount = 1.0
+		hit.source = source
+		_void.get(&"hurtbox").receive_hit(hit)
+		await _wait(0.8)
+
+
+func _stun() -> void:
+	_void.get(&"stun").stun(1.5)
+	await _wait(2.0)
+
+
 ## Plays one action clip straight on the model, no tree (checks the clip).
 func _raw(clip: String) -> void:
+	# Sword blows are shown with the sword in hand.
+	if "dagger" in clip:
+		await _equip_dagger()
+	elif "slash" in clip or "sword" in clip or "shield" in clip:
+		await _equip_sword(true, "terra" in clip or "shield" in clip or "sword" in clip)
 	var m: PixelModel = _void.get(&"visual")
 	for tree in m.get_locomotion_trees():
 		tree.active = false

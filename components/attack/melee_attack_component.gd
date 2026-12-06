@@ -8,8 +8,16 @@ extends Node
 ## and after as long a hold as the wielder likes. Charge (0..1) reaches its
 ## max after the weapon's heavy_charge_time and then stays there; it scales
 ## the heavy hit (WeaponComponent.build_hit).
-## Each press makes one attack; no combos. From the moment an attack starts
-## until it recovers, facing is locked (the wielder can move but not turn).
+## Each press makes one attack. From the moment an attack starts until it
+## recovers, facing is locked.
+## Commitment and canceling: from the start of a light swing through the
+## early recovery the blow is committed ([method is_committed]): the body
+## holds still and presses don't cut in. A press then is buffered for
+## [member buffer_time]; once the recovery reaches the weapon's
+## cancel_window the rest of the recovery is skipped and the buffered press
+## starts the next attack at once (light chains continue the combo; still
+## held, it charges a heavy). A dodge can cancel there too
+## ([method try_cancel_recovery]).
 ## The strike asks WeaponComponent for the HitData (spending stamina) and
 ## the HitboxComponent to land it along the locked aim.
 ## Timings come from the active WeaponData and slow down when exhausted.
@@ -28,6 +36,14 @@ signal attack_finished
 signal parried(hit: HitData)
 ## A perfect parry knocked the wielder off balance for [param duration] seconds.
 signal stunned(duration: float)
+## The strike connected with [param targets] (not parried; a shield block
+## counts). The attacker's CombatHitStop freezes on it.
+signal impact(hit: HitData, targets: Array[HurtboxComponent])
+## The recovery was cut short by a buffered press or a dodge.
+signal recovery_canceled
+## The recovery was cut short by a buffered attack press (before
+## attack_finished): the next swing follows at once.
+signal chained
 
 enum Phase { READY, CHARGING, WINDUP, RECOVERY }
 
@@ -38,6 +54,11 @@ enum Phase { READY, CHARGING, WINDUP, RECOVERY }
 @export var stamina: StaminaComponent
 ## Seconds the button must be held for a heavy attack.
 @export var hold_threshold: float = 0.2
+## Seconds a press made during a swing is remembered, waiting for the
+## recovery's cancel window.
+@export var buffer_time: float = 0.35
+## Committed blows hold the body still (no walking out of a strike).
+@export var lock_movement_while_committed: bool = true
 
 var phase: Phase = Phase.READY
 var kind: WeaponComponent.AttackKind = WeaponComponent.AttackKind.LIGHT
@@ -49,6 +70,9 @@ var phase_length: float = 0.0
 var charge: float = 0.0
 
 var _was_held: bool = false
+## Seconds the buffered press has left (0 = none) and how long ago it came.
+var _buffer_left: float = 0.0
+var _buffer_age: float = 0.0
 
 
 func is_attacking() -> bool:
@@ -61,6 +85,47 @@ func is_busy() -> bool:
 
 func is_charging_heavy() -> bool:
 	return phase == Phase.WINDUP and kind == WeaponComponent.AttackKind.HEAVY
+
+
+## The blow's momentum owns the body: a light wind-up and the strike, and
+## the recovery until its cancel window. A heavy being charged is not
+## committed (the wielder may still shuffle while winding up).
+func is_committed() -> bool:
+	if phase == Phase.WINDUP:
+		return kind == WeaponComponent.AttackKind.LIGHT
+	return phase == Phase.RECOVERY and not is_in_cancel_window()
+
+
+## Late recovery: the next attack or a dodge may cut the rest short.
+func is_in_cancel_window() -> bool:
+	if phase != Phase.RECOVERY:
+		return false
+	var data := _data()
+	var ratio := data.cancel_window if data != null else 1.0
+	return phase_time >= phase_length * ratio
+
+
+## A press is waiting for the cancel window.
+func has_buffered_press() -> bool:
+	return _buffer_left > 0.0
+
+
+## Whether the body should hold still now (see [method is_committed]).
+func holds_movement() -> bool:
+	return lock_movement_while_committed and is_committed()
+
+
+## Ends the recovery now if it is in its cancel window (a dodge calls this).
+## Returns whether the wielder is free: true when nothing was under way too.
+func try_cancel_recovery() -> bool:
+	if phase == Phase.READY:
+		return true
+	if not is_in_cancel_window():
+		return false
+	_buffer_left = 0.0
+	recovery_canceled.emit()
+	_finish()
+	return true
 
 
 ## Animation speed for the swing: a charging heavy stretches the opening
@@ -80,6 +145,8 @@ func get_animation_speed() -> float:
 func update(held: bool, delta: float) -> void:
 	var pressed := held and not _was_held
 	_was_held = held
+	if is_attacking():
+		_update_buffer(pressed, delta)
 	match phase:
 		Phase.READY:
 			if pressed and _data() != null:
@@ -101,12 +168,40 @@ func update(held: bool, delta: float) -> void:
 				_strike()
 		Phase.RECOVERY:
 			phase_time += delta * _speed_multiplier()
-			if phase_time >= phase_length:
+			if has_buffered_press() and is_in_cancel_window():
+				_chain(held)
+			elif phase_time >= phase_length:
 				_finish()
+
+
+## Remembers a press made mid-swing for [member buffer_time].
+func _update_buffer(pressed: bool, delta: float) -> void:
+	if pressed:
+		_buffer_left = buffer_time
+		_buffer_age = 0.0
+	elif _buffer_left > 0.0:
+		_buffer_left = maxf(_buffer_left - delta, 0.0)
+		_buffer_age += delta
+
+
+## The buffered press cancels the rest of the recovery: the swing ends and
+## the press starts over as a fresh one (a tap already let go is a light
+## attack on the next step; still held, it charges towards a heavy).
+func _chain(held: bool) -> void:
+	var age := _buffer_age
+	_buffer_left = 0.0
+	recovery_canceled.emit()
+	chained.emit()
+	_finish()
+	if _data() == null:
+		return
+	phase = Phase.CHARGING
+	phase_time = age if held else 0.0
 
 
 ## Drops whatever attack is in progress (death, stagger) without striking.
 func cancel() -> void:
+	_buffer_left = 0.0
 	if phase == Phase.READY:
 		return
 	var was_attacking := is_attacking()
@@ -152,6 +247,8 @@ func _strike() -> void:
 	if hitbox != null and data != null:
 		targets = hitbox.strike(hit, direction, data.hit_radius, data.hit_arc_degrees)
 	struck.emit(kind, targets)
+	if hit != null and not hit.parried and not targets.is_empty():
+		impact.emit(hit, targets)
 	phase = Phase.RECOVERY
 	phase_time = 0.0
 	phase_length = (

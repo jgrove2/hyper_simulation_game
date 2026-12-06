@@ -57,7 +57,7 @@ avoidance_enabled = true
 radius = 0.35
 neighbor_distance = 5.0
 
-[node name="NpcController" type="Node" parent="." node_paths=PackedStringArray("body", "agent", "health", "stamina", "movement", "facing", "weapon", "weapon_visual", "attack", "parry", "off_hand", "stun")]
+[node name="NpcController" type="Node" parent="." node_paths=PackedStringArray("body", "agent", "health", "stamina", "movement", "facing", "weapon", "weapon_visual", "attack", "parry", "off_hand", "stun", "root_motion")]
 script = ExtResource("3_npc_controller")
 body = NodePath("..")
 agent = NodePath("../NavigationAgent3D")
@@ -71,6 +71,7 @@ attack = NodePath("../MeleeAttackComponent")
 parry = NodePath("../ParryComponent")
 off_hand = NodePath("../OffHandComponent")
 stun = NodePath("../StunComponent")
+root_motion = NodePath("../RootMotionComponent")
 
 [node name="PlayerController" type="Node" parent="."]
 script = ExtResource("8_player_controller")

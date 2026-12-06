@@ -27,6 +27,14 @@ enum ParryMode {
 ## Width of the swing in front of the wielder, in degrees.
 @export_range(10.0, 360.0) var hit_arc_degrees: float = 120.0
 
+@export_group("Impact")
+## Seconds both bodies freeze when a light / heavy blow connects
+## (CombatHitStop: only attacker and victim, 60-100 ms reads as weight).
+@export_range(0.0, 0.15, 0.005) var light_hit_stop: float = 0.07
+@export_range(0.0, 0.15, 0.005) var heavy_hit_stop: float = 0.1
+## Clock speed of the two bodies during the freeze.
+@export_range(0.02, 0.05, 0.005) var hit_stop_scale: float = 0.03
+
 @export_group("Stamina")
 @export var light_stamina_cost: float = 10.0
 @export var heavy_stamina_cost: float = 25.0
@@ -49,6 +57,10 @@ enum ParryMode {
 @export_range(0.0, 1.0) var heavy_min_power: float = 0.4
 ## Seconds after a heavy strike before the next attack.
 @export var heavy_recovery: float = 0.5
+## Share of the recovery (0..1) after which the next attack (or a dodge)
+## may cancel it. Before it the blow's momentum plays out; presses then are
+## buffered and fire the moment the window opens.
+@export_range(0.0, 1.0, 0.05) var cancel_window: float = 0.55
 
 @export_group("Visuals")
 ## Ground swoosh drawn over the hit area. Null = no swoosh (fists).
@@ -101,6 +113,21 @@ enum ParryMode {
 ## a short pause).
 @export var light_attacks: Array[AttackAnimation] = []
 @export var heavy_attack: AttackAnimation
+## Dual wielding: the attacks played when this weapon is held in the off
+## hand alongside a main-hand weapon (both hands strike). Data only for now:
+## nothing equips an off-hand weapon or picks these yet.
+@export var dual_wield_light_attacks: Array[AttackAnimation] = []
+## Off hand (dual wielding): the hand that holds it, the grip there (same
+## hand space as hand_position; the right-hand grip mirrored across the
+## body) and the scabbard on the other side from the main-hand one. The draw
+## plays draw_clip and sheathe_release_clip with "_left" added (mirrored
+## copies) when the library has them.
+@export var off_hand_bone: StringName = &"LeftHand"
+@export var off_hand_position: Vector3 = Vector3(0.077, 0.0, 0.031)
+@export var off_hand_rotation_degrees: Vector3 = Vector3(10.0, 180.0, 25.0)
+@export var off_hand_holster_position: Vector3 = Vector3.ZERO
+@export var off_hand_holster_rotation_degrees: Vector3 = Vector3.ZERO
+@export var dual_wield_heavy_attack: AttackAnimation
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT

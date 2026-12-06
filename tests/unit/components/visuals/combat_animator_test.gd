@@ -64,6 +64,20 @@ func test_combat_clips_are_loaded() -> void:
 		"swipe_right_to_left",
 		"thrust",
 		"sword_heavy",
+		"sword_swing_a",
+		"sword_swing_b",
+		"sword_swing_c",
+		"sword_overhead",
+		"shield_guard",
+		"dual_slash",
+		"dual_rising",
+		"dual_cross",
+		"fist_hook",
+		"fist_hook_left",
+		"fist_bash",
+		"sword_shield_heavy",
+		"shield_impact",
+		"stun_wobble",
 		"hook_punch",
 		"hook_punch_left",
 		"hit_light",
@@ -81,14 +95,14 @@ func test_combat_clips_are_loaded() -> void:
 func test_fist_punches_alternate_right_then_left_hook() -> void:
 	var creature := _spawn()
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hook_punch")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook")
 	_step(creature, 0.6)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("hook_punch_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook_left")
 	creature.free()
 
 
-func test_fist_attacks_use_ual2_clips() -> void:
+func test_fist_attacks_use_paragon_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
 	clips.append(FISTS.heavy_attack)
@@ -98,7 +112,7 @@ func test_fist_attacks_use_ual2_clips() -> void:
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		assert_str(clip.resource_path).contains("/ual2/")
+		assert_str(clip.resource_path).contains("/paragon/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)
@@ -183,9 +197,22 @@ func test_light_slash_reaches_contact_on_the_strike() -> void:
 		func(_k, _t) -> void: struck_at[0] = creature.visual.get_action_time()
 	)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_a")
 	_step(creature, SWORD.light_strike_time + 0.05)
 	assert_float(struck_at[0]).is_equal_approx(anim.contact_time, 0.06)
+	creature.free()
+
+
+func test_a_shield_on_the_arm_brings_its_own_heavy() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SWORD)
+	creature.off_hand.equip(load("res://items/shields/wooden_shield.tres"))
+	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
+	_holding = true
+	creature.attack.update(true, 0.0)
+	_step(creature, 0.25)  # past the hold threshold -> heavy
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_shield_heavy")
+	_holding = false
 	creature.free()
 
 
@@ -196,7 +223,7 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	_holding = true
 	creature.attack.update(true, 0.0)
 	_step(creature, 0.25)  # past the hold threshold -> heavy
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_heavy")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_overhead")
 	_step(creature, SWORD.heavy_charge_time + 0.5)
 	var hold := CombatAnimator.get_hold_time(SWORD.heavy_attack)
 	assert_float(creature.visual.get_action_time()).is_equal_approx(hold, 0.05)
@@ -205,15 +232,15 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	creature.free()
 
 
-func test_sword_light_attacks_swipe_one_way_then_back() -> void:
+func test_sword_light_attacks_play_the_swings_in_order() -> void:
 	var creature := _spawn()
 	creature.weapon.equip(SWORD)
 	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_left_to_right")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_a")
 	_step(creature, SWORD.light_strike_time + SWORD.light_recovery + 0.05)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("swipe_right_to_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_swing_b")
 	creature.free()
 
 
@@ -297,8 +324,9 @@ func test_contact_frame_is_at_full_reach() -> void:
 	creature.free()
 
 
-## Light combo: slash, backhand slash, then the stab with the point forward.
-func test_three_presses_slash_slash_stab() -> void:
+## A lone dagger swings like the one-handed sword (the dual-wield cuts are
+## kept for a dagger in the off hand).
+func test_three_dagger_presses_play_the_sword_swings() -> void:
 	var creature := VOID.instantiate() as VoidCreature
 	add_child(creature)
 	creature.set_physics_process(false)
@@ -317,5 +345,5 @@ func test_three_presses_slash_slash_stab() -> void:
 			animator._process(1.0 / 60.0)
 			creature.visual._process(1.0 / 60.0)
 		assert_bool(creature.attack.is_busy()).is_false()
-	assert_array(played).contains_exactly(["swipe_left_to_right", "swipe_right_to_left", "thrust"])
+	assert_array(played).contains_exactly(["sword_swing_a", "sword_swing_b", "sword_swing_c"])
 	creature.free()

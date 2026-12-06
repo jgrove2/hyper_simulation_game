@@ -1,6 +1,7 @@
 class_name OffHandComponent
 extends Node
-## What the off hand carries (a shield) and whether it is held up.
+## What the off hand carries (a shield, or a weapon for dual wielding) and
+## whether a shield is held up.
 ##
 ## The body decides when blocking is allowed (set_blocking). HurtboxComponent
 ## passes every hit's damage through [method absorb], which marks blocked
@@ -8,6 +9,8 @@ extends Node
 ## the block drops and [signal stunned] asks for the shield's guard_break_stun.
 
 signal shield_changed(shield: ShieldData)
+## A weapon went into (or out of) the off hand: dual wielding.
+signal weapon_changed(weapon: WeaponData)
 signal blocking_changed(blocking: bool)
 signal hit_blocked(hit: HitData)
 ## A blocked hit emptied the stamina (comes after hit_blocked).
@@ -21,6 +24,9 @@ signal stunned(duration: float)
 @export var wielder: Node3D
 
 var shield: ShieldData
+## A one-handed weapon held in the off hand (a dagger beside the main weapon).
+## It and the shield take turns: equipping one takes off the other.
+var weapon: WeaponData
 var blocking: bool = false
 
 
@@ -28,8 +34,21 @@ func equip(new_shield: ShieldData) -> void:
 	if new_shield == shield:
 		return
 	set_blocking(false)
+	if new_shield != null and weapon != null:
+		weapon = null
+		weapon_changed.emit(null)
 	shield = new_shield
 	shield_changed.emit(shield)
+
+
+## Puts [param new_weapon] in the off hand (null empties it).
+func equip_weapon(new_weapon: WeaponData) -> void:
+	if new_weapon == weapon:
+		return
+	if new_weapon != null and shield != null:
+		equip(null)
+	weapon = new_weapon
+	weapon_changed.emit(weapon)
 
 
 func unequip() -> void:

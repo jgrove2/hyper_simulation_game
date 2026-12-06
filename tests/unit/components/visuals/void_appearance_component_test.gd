@@ -152,6 +152,9 @@ func test_shapes_sit_on_the_head_and_follow_it() -> void:
 	for i in 30:
 		creature.visual.move_velocity = Vector3(0, 0, 2.4)
 		creature.visual._process(1.0 / 30.0)
+	# The model advances its AnimationTrees itself (on its own clock); the
+	# attachments catch up with the skeleton when the frame flushes it.
+	await get_tree().process_frame
 	var head_moved := _head_world(creature) - head_before
 	assert_float((crest.global_position - crest_before - head_moved).length()).is_less(0.02)
 	creature.free()

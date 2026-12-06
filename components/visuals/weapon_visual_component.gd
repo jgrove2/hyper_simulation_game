@@ -21,6 +21,12 @@ extends Node
 ## then stays drawn until [method toggle] or [method sheathe], or, when set,
 ## [member auto_sheathe_delay] seconds after the last attack. While drawn the
 ## weapon arm holds the armed idle.
+##
+## Dual wielding: a second instance with [member is_off_hand] shows
+## OffHandComponent.weapon in the off hand (WeaponData.off_hand_*: left
+## grip, scabbard on the other hip, the draw clips' "_left" mirrored copies).
+## The main one, given it as [member off_hand_visual], draws first and then
+## has it draw; sheathing goes the other way (off hand first).
 
 signal drawn_changed(drawn: bool)
 
@@ -36,6 +42,13 @@ const MAX_GRAB_WAIT := 0.25
 
 @export var model: PixelModel
 @export var weapon: WeaponComponent
+## Shows the off hand's weapon (OffHandComponent.weapon) instead of the main one.
+@export var is_off_hand: bool = false
+## Off-hand instance only: where its weapon comes from.
+@export var off_hand: OffHandComponent
+## Main instance only: the off-hand instance, drawn after this one and
+## sheathed before it.
+@export var off_hand_visual: WeaponVisualComponent
 ## Optional: draws on attack_started and sheathes after the delay.
 @export var attack: MeleeAttackComponent
 ## Optional: its attack clips turn the weapon in the hand (grip_rotation_degrees).
@@ -72,13 +85,17 @@ var _grip_progress: float = 1.0
 var _serial: int = 0
 ## Drawing: the closest the hand has been to the hilt so far.
 var _closest_gap: float = INF
+## Sheathing waits for the off-hand weapon to go back first.
+var _sheathe_after_off_hand: bool = false
 
 
 func _ready() -> void:
 	if model != null:
 		model.models_rebuilt.connect(rebuild)
-	if weapon != null:
+	if weapon != null and not is_off_hand:
 		weapon.weapon_changed.connect(func(_w: WeaponData) -> void: rebuild())
+	if off_hand != null and is_off_hand:
+		off_hand.weapon_changed.connect(func(_w: WeaponData) -> void: rebuild())
 	if attack != null:
 		attack.attack_started.connect(_on_attack_started)
 		attack.attack_finished.connect(_on_attack_finished)
@@ -88,10 +105,21 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# The body's own clock: in a hit-stop the grip and draw freeze with the
+	# hand, so the weapon never turns or lags in a frozen fist.
+	if model != null:
+		delta *= model.local_time_scale
 	if _sheathe_left > 0.0:
 		_sheathe_left -= delta
 		if _sheathe_left <= 0.0:
 			sheathe()
+	if (
+		_sheathe_after_off_hand
+		and not _off_hand_drawn()
+		and off_hand_visual.stage == Stage.IDLE
+	):
+		_sheathe_after_off_hand = false
+		sheathe()
 	_update_stage(delta)
 	_update_grip(delta)
 
@@ -102,25 +130,37 @@ func draw(animated: bool = true) -> void:
 	var data := get_shown_weapon()
 	if data == null:
 		return
-	if animated and not drawn and model != null and model.has_action(data.draw_clip):
+	var clip := _draw_clip(data)
+	if animated and not drawn and model != null and model.has_action(clip):
 		_reaching = true
 		_closest_gap = INF
-		_serial = model.play_action(data.draw_clip, 0.0, 0.0, false, data.draw_reach_time)
+		_serial = model.play_action(clip, 0.0, 0.0, false, data.draw_reach_time)
 		_set_stage(Stage.DRAWING)
 	else:
 		_set_stage(Stage.IDLE)
 		drawn = true
+		if not animated and off_hand_visual != null:
+			off_hand_visual.draw(false)
 
 
 ## Puts the weapon back on the body, animated when [param animated].
 func sheathe(animated: bool = true) -> void:
 	_sheathe_left = 0.0
+	if _off_hand_drawn():
+		# The off hand puts its weapon away first.
+		if animated:
+			if off_hand_visual.stage != Stage.SHEATHING:
+				off_hand_visual.sheathe()
+			_sheathe_after_off_hand = true
+			return
+		off_hand_visual.sheathe(false)
 	var data := get_shown_weapon()
-	if animated and drawn and data != null and model != null and model.has_action(data.draw_clip):
+	var clip := _draw_clip(data) if data != null else &""
+	if animated and drawn and data != null and model != null and model.has_action(clip):
 		# No fade-out when the release clip follows: a fade would pull the hand
 		# off the hilt before the weapon is back on the body.
-		var fade_out := 0.0 if model.has_action(data.sheathe_release_clip) else 0.2
-		_serial = model.play_action(data.draw_clip, 0.0, 1.0, true, 0.12, fade_out)
+		var fade_out := 0.0 if model.has_action(_release_clip(data)) else 0.2
+		_serial = model.play_action(clip, 0.0, 1.0, true, 0.12, fade_out)
 		_set_stage(Stage.SHEATHING)
 	else:
 		_set_stage(Stage.IDLE)
@@ -132,6 +172,8 @@ func sheathe(animated: bool = true) -> void:
 func toggle() -> void:
 	if stage == Stage.SHEATHING or (stage == Stage.DRAWING and not drawn):
 		return
+	if _sheathe_after_off_hand or (off_hand_visual != null and off_hand_visual.stage != Stage.IDLE):
+		return
 	if drawn:
 		sheathe()
 	else:
@@ -140,6 +182,9 @@ func toggle() -> void:
 
 ## True when an attack may start: nothing to draw (fists), or fully drawn.
 func is_ready_to_attack() -> bool:
+	if off_hand_visual != null and off_hand_visual.get_shown_weapon() != null:
+		if not off_hand_visual.drawn or off_hand_visual.stage != Stage.IDLE:
+			return false
 	return get_shown_weapon() == null or (drawn and stage == Stage.IDLE)
 
 
@@ -153,6 +198,10 @@ func is_sheathing() -> bool:
 
 ## The weapon whose model is shown: the equipped one only (fists show nothing).
 func get_shown_weapon() -> WeaponData:
+	if is_off_hand:
+		if off_hand == null or off_hand.weapon == null or off_hand.weapon.model_scene == null:
+			return null
+		return off_hand.weapon
 	if weapon == null or weapon.weapon == null or weapon.weapon.model_scene == null:
 		return null
 	return weapon.weapon
@@ -194,8 +243,36 @@ func rebuild() -> void:
 
 
 func _set_stage(new_stage: Stage) -> void:
+	var finished_drawing := stage == Stage.DRAWING and new_stage == Stage.IDLE and drawn
 	stage = new_stage
 	_stage_time = 0.0
+	# The main weapon is out: now the off hand draws its own.
+	if finished_drawing and off_hand_visual != null and not off_hand_visual.drawn:
+		off_hand_visual.draw()
+
+
+## The draw clip this hand plays: the off hand's mirrored copy when it has one.
+func _draw_clip(data: WeaponData) -> StringName:
+	return _hand_clip(data.draw_clip)
+
+
+func _release_clip(data: WeaponData) -> StringName:
+	return _hand_clip(data.sheathe_release_clip)
+
+
+func _hand_clip(clip: StringName) -> StringName:
+	if not is_off_hand or clip == &"":
+		return clip
+	var left := StringName(String(clip) + "_left")
+	return left if model != null and model.has_action(left) else clip
+
+
+func _off_hand_drawn() -> bool:
+	return (
+		off_hand_visual != null
+		and off_hand_visual.get_shown_weapon() != null
+		and (off_hand_visual.drawn or off_hand_visual.stage == Stage.DRAWING)
+	)
 
 
 func _update_stage(delta: float) -> void:
@@ -211,7 +288,7 @@ func _update_stage(delta: float) -> void:
 		_set_stage(Stage.IDLE)
 		return
 	_stage_time += delta
-	var length := model.get_action_length(data.draw_clip)
+	var length := model.get_action_length(_draw_clip(data))
 	match stage:
 		Stage.DRAWING:
 			if _reaching:
@@ -227,14 +304,14 @@ func _update_stage(delta: float) -> void:
 		Stage.SHEATHING:
 			if _stage_time >= length - data.draw_grab_time:
 				drawn = false
-				if model.has_action(data.sheathe_release_clip):
+				if model.has_action(_release_clip(data)):
 					# Fading in here would start from the arm at the side, not the hilt.
-					_serial = model.play_action(data.sheathe_release_clip, 0.0, 1.0, false, 0.0)
+					_serial = model.play_action(_release_clip(data), 0.0, 1.0, false, 0.0)
 					_set_stage(Stage.RELEASING)
 				else:
 					_set_stage(Stage.IDLE)
 		Stage.RELEASING:
-			if _stage_time >= model.get_action_length(data.sheathe_release_clip):
+			if _stage_time >= model.get_action_length(_release_clip(data)):
 				_set_stage(Stage.IDLE)
 
 
@@ -264,6 +341,12 @@ func _update_armed_idle() -> void:
 	if model == null:
 		return
 	var data := get_shown_weapon()
+	if is_off_hand:
+		# The off hand only closes on its weapon; the armed idle is the main arm's.
+		if data != null or _gripping:
+			model.set_fist(&"Left", drawn and data != null, true)
+		_gripping = drawn and data != null
+		return
 	model.set_armed_idle(data.armed_idle_clip if drawn and data != null else &"")
 	# The right hand closes on a drawn weapon, the left only on a two-handed
 	# one. With no weapon shown and none just
@@ -271,7 +354,11 @@ func _update_armed_idle() -> void:
 	var gripping := drawn and data != null
 	if data != null or _gripping:
 		# A shield in the left hand is ShieldVisualComponent's.
-		if gripping and data.two_handed or not model.has_shield_in_hand:
+		var left_busy := (
+			model.has_shield_in_hand
+			or (off_hand_visual != null and off_hand_visual.get_shown_weapon() != null)
+		)
+		if gripping and data.two_handed or not left_busy:
 			model.set_fist(&"Left", gripping and data.two_handed, true)
 		model.set_fist(&"Right", gripping, true)
 	_gripping = gripping
@@ -283,26 +370,32 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 	var skeleton := BoneFrames.find_skeleton(root)
 	if skeleton == null:
 		return null
-	var hand_bone := skeleton.find_bone(data.hand_bone)
+	var hand_name := data.off_hand_bone if is_off_hand else data.hand_bone
+	var grip_position := data.off_hand_position if is_off_hand else data.hand_position
+	var grip_rotation := data.off_hand_rotation_degrees if is_off_hand else data.hand_rotation_degrees
+	var holster_position := data.off_hand_holster_position if is_off_hand else data.holster_position
+	var holster_rotation := (
+		data.off_hand_holster_rotation_degrees if is_off_hand else data.holster_rotation_degrees
+	)
+	var hand_bone := skeleton.find_bone(hand_name)
 	var holster_bone := skeleton.find_bone(data.holster_bone)
 	if hand_bone < 0 or holster_bone < 0:
 		push_warning(
-			"WeaponVisualComponent: bone %s or %s not found" % [data.hand_bone, data.holster_bone]
+			"WeaponVisualComponent: bone %s or %s not found" % [hand_name, data.holster_bone]
 		)
 		return null
 	var rig := Rig.new()
-	rig.hand = BoneFrames.attach(skeleton, data.hand_bone, "WeaponHand")
-	rig.holster = BoneFrames.attach(skeleton, data.holster_bone, "WeaponHolster")
+	var suffix := "OffHand" if is_off_hand else ""
+	rig.hand = BoneFrames.attach(skeleton, hand_name, "WeaponHand" + suffix)
+	rig.holster = BoneFrames.attach(skeleton, data.holster_bone, "WeaponHolster" + suffix)
 	rig.hand_offset = BoneFrames.bone_offset(
 		root,
 		skeleton,
 		hand_bone,
-		BoneFrames.hand_target(
-			root, skeleton, hand_bone, data.hand_position, data.hand_rotation_degrees
-		)
+		BoneFrames.hand_target(root, skeleton, hand_bone, grip_position, grip_rotation)
 	)
 	var holster_target := BoneFrames.body_target(
-		root, skeleton, holster_bone, data.holster_position, data.holster_rotation_degrees
+		root, skeleton, holster_bone, holster_position, holster_rotation
 	)
 	rig.holster_point = Node3D.new()
 	rig.holster_point.name = "HolsterPoint"

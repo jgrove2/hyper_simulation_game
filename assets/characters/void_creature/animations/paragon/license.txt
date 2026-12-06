@@ -1,0 +1,31 @@
+Paragon animations (Epic Games)
+
+These clips are built from Epic Games' Paragon character animations, taken from
+the Fab pack "Paragon animations retargeted to Manny" (Paragon heroes' animations
+retargeted to the UE5 Manny skeleton).
+
+Licence: Epic Games content, under the Unreal Engine EULA / Fab Standard License.
+NOT CC0 and not free for any use. Epic's terms for this content are written for
+use in Unreal Engine projects; this project is non-commercial and uses only the
+derived clips below. Check the current Fab / Unreal EULA terms before any
+commercial release or any release outside Unreal Engine, and replace these clips
+if needed.
+
+The raw pack (FBX files) is not in the repository: it stays local under
+assets/characters/shared/zip/ (gitignored, .gdignore). Only the clips the game
+uses are committed, built by tools/godot/build_paragon_clips.gd:
+
+  sword_swing_a.res      Terra    Attack/Primary_Melee_A_slow  0.0-1.1 s (twist damped)
+  sword_swing_b.res      Terra    Attack/Primary_Melee_B_slow  0.0-1.0 s
+  sword_swing_c.res      Terra    Attack/Primary_Melee_C_slow  0.0-1.0 s (twist damped)
+  sword_overhead.res     Yin      Primary_Attack_D_Slow        0.0-0.8 s
+  sword_shield_heavy.res Terra    Attack/Primary_Melee_D_slow  0.0-1.0 s
+  shield_guard.res       Murdock  Shield_Loop (looped)
+  shield_impact.res      Murdock  hitreact/Shield_HitReact_A
+  dual_slash.res         Countess Primary_Attack_A_Normal      0.0-0.7 s
+  dual_rising.res        Countess Primary_Attack_Normal        0.0-0.7 s
+  dual_cross.res         Countess Primary_Attack_B_Normal
+  fist_hook.res          Crunch   Ability/Ability_Hook         0.1-0.9 s (twist damped)
+  fist_hook_left.res     fist_hook mirrored
+  fist_bash.res          Steel    Attack/Steel_Attack_Melee_A_Normal_V1 (twist damped)
+  stun_wobble.res        Kallari  Stun_Idle

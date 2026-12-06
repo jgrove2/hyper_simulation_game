@@ -523,11 +523,54 @@ uses).
   `AttackAnimation.spine_weight` 1 (CombatAnimator eases the model's
   `action_spine_weight` to it over `spine_blend_time` and back after), since
   at 0.6 the chest stays upright and the fist rises to head height.
-  Draw/sheathe, sword_idle and hit reactions stay Mixamo (the old Mixamo
+  Draw/sheathe, sword_idle and heavy hit reactions stay Mixamo (the old Mixamo
   `punch_left`/`punch_right` files are no longer in the library).
+- Paragon (Epic Games, Unreal EULA, not CC0; see `paragon/license.txt`):
+  the raw Fab pack "Paragon animations retargeted to Manny" stays local and
+  gitignored (`assets/characters/shared/zip/`). `tools/godot/build_paragon_clips.gd`
+  reads staged copies in `animations/paragon/source/` (gitignored; setup steps
+  at the top of the script), retargeted through
+  `assets/characters/shared/manny_bone_map.tres` with Fix Silhouette on (Manny's
+  rest is an A-pose), and writes `animations/paragon/<clip>.res`. Manny has five
+  spine and two neck bones against the profile's three and one: Godot's retarget
+  leaves spine_02/spine_04 at rest and loses 10-20 degrees of torso turn, so the
+  script also imports each FBX raw and folds the unmapped bones' turn into the
+  mapped ones. In the game: the sword's light combo `sword_swing_a/b/c` (Terra,
+  `body_weight` 0.5; `TWIST` keeps 45% of swings A and C's hips and spine
+  turn) and heavy `sword_overhead` (Yin); a lone dagger plays the same
+  swings and heavy. With the wooden shield on the arm the heavy is
+  `sword_shield_heavy` (Terra, shield tucked in; `ShieldData.heavy_attack`
+  replaces a weapon's heavy, CombatAnimator), the guard `shield_guard`
+  (Murdock, looped) and the blocked-hit flinch `shield_impact` (Murdock);
+  `LEFT_HAND_TURN` turns the left hand in both so the wooden shield's face is
+  level (Murdock's forearm-mounted shield tipped it 11 degrees down).
+  Fists: `fist_hook` / `fist_hook_left` (Crunch, mirrored, twist 30%, root
+  motion forward only) and heavy `fist_bash` (Steel's shield bash). The stun
+  is `stun_wobble` (Kallari, CombatAnimator.stun_clip). Dual wielding:
+  `OffHandComponent.equip_weapon` puts a one-handed weapon in the off hand
+  (it and a shield take turns). A second `WeaponVisualComponent`
+  (`OffHandWeaponVisualComponent`, `is_off_hand`) shows it with
+  `WeaponData.off_hand_*`: left-hand grip (the right-hand grip mirrored),
+  scabbard on the right hip, and the draw clips' `_left` copies
+  (`sword_draw_left`, `sword_sheathe_left`, built by
+  `tools/godot/build_off_hand_clips.gd`: mirrored, right arm held in the armed
+  idle). The main visual draws first and then has the off hand draw; it
+  sheathes the off hand first. While both hands are armed CombatAnimator
+  plays the off-hand weapon's `dual_wield_light_attacks` /
+  `dual_wield_heavy_attack` (the dagger's `dual_slash`, `dual_rising`,
+  `dual_cross`, Countess, two blades). Not done yet: the equipment UI has no
+  off-hand weapon slot, and the off-hand weapon deals no hits of its own (the
+  main weapon's hitbox and damage cover both). A main-hand dagger hangs on
+  the left hip and draws like the sword. Hit reactions, heavy flinches and the parry guard
+  keep their Mixamo / UAL2 clips; the candidates that were tried and left
+  out are listed in the script.
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.
+- Root motion: attack and hit clips whose hips travel are baked
+  (`RootMotion` track, see RootMotionComponent); mocap from Cascadeur, CMU
+  or Bandai Namco comes in through the steps in
+  [combat_animation.md](combat_animation.md).
 - Body weights come from Blender's automatic (bone heat) weights
   (`build_void_mh.py`; the old model's `rig_void_creature.py` did the same
   and copied them onto its shorts).
@@ -1332,7 +1375,13 @@ live-pixelated characters.
   released, at any point, after as long a hold as the wielder likes.
   `charge` (0..1) grows over the weapon's `heavy_charge_time` (the max
   charge) and then stays at 1; `is_charging_heavy()`. One press, one
-  attack; holding through recovery does not repeat. No combos.
+  attack; holding through recovery does not repeat.
+- Commitment and combos: `is_committed()` (light wind-up, strike, and the
+  recovery up to the weapon's `cancel_window`, 0.55) holds the body still
+  (`lock_movement_while_committed`). Presses mid-swing are buffered
+  (`buffer_time` 0.35 s) and, once the window opens, cut the recovery and
+  start the next attack (`recovery_canceled`, `chained`). `try_cancel_recovery()`
+  for a dodge. `impact(hit, targets)` when a strike connects unparried.
 - Facing is locked from the start of the wind-up to the end of recovery
   (move but not turn), and the strike uses the locked `aim_vector`.
 - At the strike: `WeaponComponent.perform_attack(kind, charge)` (pays
@@ -1452,15 +1501,58 @@ live-pixelated characters.
   stands in its idle); StunIndicator spins a placeholder ring of stars over
   the head; the player gets a faint red StunVignette.
 
-### HitPause
+### CombatHitStop
 
-`components/combat/hit_pause.gd` · static helper
+`components/combat/combat_hit_stop.gd` · `Node` (one per body, optional on a
+Creature)
 
-- `HitPause.trigger(tree, seconds)` slows `Engine.time_scale` to 0.05 for
-  that many real seconds (a timer that ignores the time scale). VoidCreature
-  triggers it on parries the player takes part in: 0.06 s, perfect 0.1 s.
-  It never stomps on a time scale something else set, and `enabled = false`
-  turns it off (tests that step real frames).
+- `freeze(duration, scale)`: this body's clock runs at `scale` (0.02-0.05)
+  for `duration` real seconds (at most `max_duration`, 0.15); a second freeze
+  only lengthens. `get_time_scale()`, `is_active()`, `clear()`,
+  `freeze_started` / `freeze_ended`. The Creature ticks it with the real
+  step at the end of each physics step and runs the whole body on it
+  (PixelModel `local_time_scale`, MovementComponent `time_scale`, attack
+  timing, CombatAnimator, WeaponVisualComponent). Never touches
+  `Engine.time_scale` or `SceneTree.paused`.
+- Blows: the attacker on `MeleeAttackComponent.impact`, the victim through
+  CombatReceiver, both for the HitData's `hit_stop_duration` /
+  `hit_stop_scale` (WeaponData `light_hit_stop` 0.07, `heavy_hit_stop` 0.1,
+  `hit_stop_scale` 0.03). Parries freeze both duelists (`PARRY` 0.08,
+  `PERFECT_PARRY` 0.12). Replaces the old global `HitPause`.
+- Details and the pipeline: [combat_animation.md](combat_animation.md).
+
+### CombatReceiver
+
+`components/combat/combat_receiver.gd` · `Node`
+
+- On the hurtbox's `hit_received`: freezes its body's CombatHitStop, then
+  (not blocked, swinging, stunned or dead) plays a flinch picked by the side
+  the blow came from (`direction_of`) and its weight:
+  `hit_<front|back|left|right>_<light|heavy>` when the library has it, else
+  `hit_light` / `hit_heavy`, at `reaction_speed` (1.6). `flinched` signal.
+  Took over the hit reaction CombatAnimator used to play.
+
+### RootMotionComponent and RootMotionBaker
+
+`components/animation/root_motion_component.gd` · `Node`;
+`components/animation/root_motion_baker.gd` · static helper
+
+- PixelModel extracts the playing action's root motion with a small
+  AnimationTree on the game-world copy (`RootMotionTree`,
+  `root_motion_track = ^"RootMotion"`, the clips cut down to that track) and
+  `get_root_motion_position()`, in world metres (skeleton `motion_scale` and
+  global basis). `get_root_motion_weight()`: full for a full-body action
+  standing, 0 jogging or upper-body only, times the attack's body_weight.
+- `RootMotionComponent.apply(delta)` (top of every Creature physics step)
+  hands it to MovementComponent (`root_motion_velocity`, `root_motion_weight`);
+  `move_and_slide` stops it at walls; `stop_at_ledges` drops steps off a
+  ledge. `is_driving()`, `driving_changed`. NpcController lets go of its
+  move input while it drives and repaths when it stops.
+- `RootMotionBaker.bake(clip, mode)` moves a clip's ground travel into the
+  `RootMotion` track: from a mocap Root bone (`ROOT_BONE`) or from the hips
+  (`HIPS`, the hips keep their first ground spot). `tools/godot/bake_root_motion.gd`
+  bakes files on disk. Baked: `hook_punch(_left)`, `sword_heavy`,
+  `hit_light`, `hit_heavy`.
 
 ### Relaxed hands
 

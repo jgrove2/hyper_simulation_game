@@ -4,13 +4,17 @@ extends Node
 ##
 ## Each attack takes the next AttackAnimation from the active weapon (light
 ## attacks in order, the heavy on its own) and plays it from its start_time.
-## Playback speed is set every frame from MeleeAttackComponent's phase so the
+## Every frame AttackTimingWarper says where in the clip the swing should be
+## for MeleeAttackComponent's phase, and the clip is played there, so the
 ## clip's contact_time lands on the strike:
-##   light wind-up  start..contact over light_strike_time
-##   heavy charge   start..hold over heavy_charge_time, then holds
-##   recovery       (heavy: hold..contact fast), contact..end over the recovery
-## Exhaustion slows all of it the way it slows the attack. Taking a hit while
-## not attacking plays a hit reaction.
+##   light wind-up  anticipation (with a short hold) then the strike crushed
+##                  into 1-3 frames, over light_strike_time
+##   heavy charge   start..hold over heavy_charge_time, then holds; on release
+##                  hold..contact in the strike's 1-3 frames
+##   recovery       contact..end over the recovery, quick then settling
+## Exhaustion slows all of it the way it slows the attack, and a hit-stop
+## freezes it with the body (the model's local_time_scale). Hit reactions
+## are CombatReceiver's.
 ## A parry press without a shield plays [member parry_clip]: the guard pose
 ## is reached by the end of the perfect window, held through the window and
 ## blended out in the recovery (a parry plays the rest of the clip). A stun
@@ -21,10 +25,13 @@ extends Node
 ## The attack clip that plays now; null when it ends.
 signal animation_changed(animation: AttackAnimation)
 
+## Seconds an attack clip blends in and out over the locomotion.
+const ACTION_FADE_IN := 0.08
+const ACTION_FADE_OUT := 0.2
+
 @export var model: PixelModel
 @export var weapon: WeaponComponent
 @export var attack: MeleeAttackComponent
-@export var hurtbox: HurtboxComponent
 ## Optional: hits it blocks get no hit reaction.
 @export var off_hand: OffHandComponent
 ## Optional: parry presses raise the guard.
@@ -33,9 +40,9 @@ signal animation_changed(animation: AttackAnimation)
 @export var stun: StunComponent
 ## Seconds without attacking after which light attacks start from the first.
 @export var combo_reset_time: float = 1.0
-@export var hit_light_clip: StringName = &"hit_light"
+## Flinch played when the guard breaks, before the stagger.
 @export var hit_heavy_clip: StringName = &"hit_heavy"
-## Playback speed of hit reactions (the clips are slow for game use).
+## Playback speed of that flinch (the clip is slow for game use).
 @export var hit_reaction_speed: float = 1.6
 ## Guard raised by a parry press without a shield.
 @export var parry_clip: StringName = &"sword_block"
@@ -44,9 +51,11 @@ signal animation_changed(animation: AttackAnimation)
 ## Playback speed of the rest of parry_clip after a parry.
 @export var parry_follow_speed: float = 2.0
 ## Knocked off balance by a stun; its stagger pose is held while it lasts.
-@export var stun_clip: StringName = &"hit_knockback"
-## Seconds into stun_clip where the stagger pose is held.
-@export var stagger_time: float = 0.75
+@export var stun_clip: StringName = &"stun_wobble"
+## Seconds into stun_clip where the stagger pose is held (stun_wobble
+## sways for 3.6 s, longer than any stun, so it is only held when a guard
+## break jumps to it).
+@export var stagger_time: float = 3.5
 ## Seconds the model's spine weight takes to reach an attack's
 ## AttackAnimation.spine_weight, and to go back after it.
 @export var spine_blend_time: float = 0.15
@@ -59,7 +68,16 @@ var light_index: int = 0
 var _kind: WeaponComponent.AttackKind = WeaponComponent.AttackKind.LIGHT
 var _serial: int = 0
 var _idle_time: float = INF
-var _recovery_time: float = 0.0
+## The attack's phase_time when the clip reached its contact frame in the
+## recovery (-1 = not yet).
+var _contact_phase_time: float = -1.0
+## Playback speed of the strike into contact after the attack has struck
+## (-1 = not set yet).
+var _strike_speed: float = -1.0
+## The swing ending now is cut short by the next one (a buffered press).
+var _chaining: bool = false
+## Length of the last frame (seconds of the body's own time).
+var _frame_delta: float = 1.0 / 60.0
 ## The hands were closed for a punch and must open when it ends.
 var _bare_fists: bool = false
 ## The model's own action_spine_weight while an attack overrides it (NAN = none).
@@ -84,8 +102,7 @@ func _ready() -> void:
 		attack.attack_started.connect(_on_attack_started)
 		attack.struck.connect(_on_struck)
 		attack.attack_finished.connect(_on_attack_finished)
-	if hurtbox != null:
-		hurtbox.hit_received.connect(_on_hit_received)
+		attack.chained.connect(func() -> void: _chaining = true)
 	if parry != null:
 		parry.parry_started.connect(_on_parry_started)
 		parry.recovery_started.connect(_on_parry_recovery)
@@ -98,6 +115,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# The body's own clock (a hit-stop slows it).
+	if model != null:
+		delta *= model.local_time_scale
+	if delta > 0.0:
+		_frame_delta = delta
 	if attack == null or not attack.is_busy():
 		_idle_time += delta
 	_update_spine_weight(delta)
@@ -107,8 +129,6 @@ func _process(delta: float) -> void:
 		return
 	var speed := get_clip_speed()
 	model.set_action_speed(speed)
-	if attack.phase == MeleeAttackComponent.Phase.RECOVERY:
-		_recovery_time += delta
 	if model.get_action_time() >= current.end_time:
 		_stop()
 
@@ -117,7 +137,8 @@ func is_playing() -> bool:
 	return current != null and model != null and model.get_action_serial() == _serial
 
 
-## Playback speed the current attack clip should run at now.
+## Playback speed the current attack clip should run at now: the speed
+## that takes it to where AttackTimingWarper puts the swing.
 func get_clip_speed() -> float:
 	if current == null or attack == null:
 		return 1.0
@@ -132,18 +153,34 @@ func get_clip_speed() -> float:
 				if time >= hold:
 					return 0.0
 				return pace * (hold - current.start_time) / maxf(data.heavy_charge_time, 0.001)
-			return (
-				pace
-				* (current.contact_time - current.start_time)
-				/ maxf(data.light_strike_time, 0.001)
+			var target := AttackTimingWarper.windup_time(
+				current, attack.phase_time, attack.phase_length
 			)
+			return AttackTimingWarper.speed_to(time, target, _frame_delta)
 		MeleeAttackComponent.Phase.RECOVERY:
-			if time < current.contact_time:
-				return current.release_speed
-			var recovery := data.heavy_recovery if heavy else data.light_recovery
-			# Whatever recovery time is left carries the follow-through.
-			var left := maxf(recovery - _recovery_time / maxf(pace, 0.001), 0.05)
-			return pace * maxf(current.end_time - time, 0.0) / left
+			if time < current.contact_time - 0.001 and _contact_phase_time < 0.0:
+				# Still short of contact (a released heavy): there in the strike
+				# frames, at one pace set when the strike began.
+				if _strike_speed < 0.0:
+					_strike_speed = (
+						(current.contact_time - time) / AttackTimingWarper.strike_seconds(current)
+					)
+					if heavy:
+						_strike_speed = maxf(current.release_speed, _strike_speed)
+				# Land on contact, not past it.
+				return minf(_strike_speed, (current.contact_time - time) / _frame_delta)
+			if _contact_phase_time < 0.0:
+				_contact_phase_time = attack.phase_time
+			var left := attack.phase_length - _contact_phase_time
+			var target := AttackTimingWarper.recovery_time(
+				current, attack.phase_time - _contact_phase_time, left
+			)
+			var speed := AttackTimingWarper.speed_to(time, target, _frame_delta)
+			# The action layer fades itself out once the clip's end is less
+			# than its fade-out away at this speed: never let the quick
+			# follow-through run that close, the swing ends at end_time.
+			var to_end := model.get_action_length(current.clip) - time
+			return minf(speed, to_end / (ACTION_FADE_OUT * 1.1))
 	return 1.0
 
 
@@ -173,16 +210,33 @@ func _update_spine_weight(delta: float) -> void:
 func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	_kind = kind
 	_set_bare_fists(true)
-	_recovery_time = 0.0
+	_contact_phase_time = -1.0
+	_strike_speed = -1.0
 	current = null
 	var data := weapon.get_active_weapon() if weapon != null else null
+	# Dual wielding: a weapon in the off hand brings its two-handed set.
+	var off_weapon := off_hand.weapon if off_hand != null else null
+	var lights: Array[AttackAnimation] = []
+	var heavy_attack: AttackAnimation = null
+	if data != null:
+		lights = data.light_attacks
+		heavy_attack = data.heavy_attack
+	if data != null and off_weapon != null and not off_weapon.dual_wield_light_attacks.is_empty():
+		lights = off_weapon.dual_wield_light_attacks
+		if off_weapon.dual_wield_heavy_attack != null:
+			heavy_attack = off_weapon.dual_wield_heavy_attack
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
-			current = data.heavy_attack
-		elif not data.light_attacks.is_empty():
+			current = heavy_attack
+			# A shield on the arm can bring its own heavy (one that keeps the
+			# shield tucked in).
+			var shield := off_hand.shield if off_hand != null else null
+			if shield != null and shield.heavy_attack != null and data.model_scene != null:
+				current = shield.heavy_attack
+		elif not lights.is_empty():
 			if _idle_time > combo_reset_time:
 				light_index = 0
-			current = data.light_attacks[light_index % data.light_attacks.size()]
+			current = lights[light_index % lights.size()]
 			light_index += 1
 	_idle_time = 0.0
 	if current == null or model == null or not model.has_action(current.clip):
@@ -191,7 +245,9 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 		return
 	if current.spine_weight >= 0.0 and is_nan(_model_spine_weight):
 		_model_spine_weight = model.action_spine_weight
-	_serial = model.play_action(current.clip, current.start_time, 0.0, false, 0.08, 0.2)
+	_serial = model.play_action(
+		current.clip, current.start_time, 0.0, false, ACTION_FADE_IN, ACTION_FADE_OUT
+	)
 	if current.body_weight >= 0.0:
 		model.set_action_body_weight(current.body_weight)
 	model.set_action_speed(get_clip_speed())
@@ -199,10 +255,18 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 
 
 func _on_struck(_kind: WeaponComponent.AttackKind, _targets: Array[HurtboxComponent]) -> void:
-	_recovery_time = 0.0
+	_contact_phase_time = -1.0
+	_strike_speed = -1.0
 
 
 func _on_attack_finished() -> void:
+	if _chaining:
+		# The next swing is on its way: leave this clip playing for it to
+		# cover (a crossfade from blow to blow, never back through idle).
+		_chaining = false
+		current = null
+		animation_changed.emit(null)
+		return
 	_set_bare_fists(false)
 	_stop()
 
@@ -212,19 +276,6 @@ func _stop() -> void:
 		model.stop_action()
 	current = null
 	animation_changed.emit(null)
-
-
-func _on_hit_received(hit: HitData, _damage: float) -> void:
-	if model == null or (attack != null and attack.is_busy()):
-		return
-	if hit != null and hit.blocked:
-		return
-	# The stagger already shows it.
-	if stun != null and stun.is_stunned():
-		return
-	var clip := hit_heavy_clip if hit != null and hit.is_heavy else hit_light_clip
-	if model.has_action(clip):
-		model.play_action(clip, 0.0, hit_reaction_speed, false, 0.05, 0.2)
 
 
 ## Punching with no weapon model: both hands close for the attack.

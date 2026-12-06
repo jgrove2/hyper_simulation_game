@@ -77,6 +77,8 @@ func build_hit(kind: AttackKind, charge: float = 1.0) -> HitData:
 	hit.stun_duration = data.heavy_stun_duration * power if heavy else data.stun_duration
 	hit.knockback = lerpf(data.knockback, data.heavy_knockback, power) if heavy else data.knockback
 	hit.source = wielder
+	hit.hit_stop_duration = data.heavy_hit_stop if heavy else data.light_hit_stop
+	hit.hit_stop_scale = data.hit_stop_scale
 	for ability in data.abilities:
 		if ability != null:
 			ability.modify_hit(hit)
