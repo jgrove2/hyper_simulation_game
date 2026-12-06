@@ -1102,8 +1102,12 @@ past-tense signals.
   drawn: each garment's `hides_body` bits (EquipmentData) go into the void
   skin's `clothing_mask`, and void_skin.gdshader discards body vertices
   carrying those bits (baked into the void bodies' vertex colours by
-  `tools/blender/bake_clothing_mask.py`). Linen clothes (tunic, shirt,
-  trousers, breeches, shorts, a layered hooded cape) are built by
+  `tools/blender/bake_clothing_mask.py`). A cloak (`hides_clothes_under`)
+  also hides the parts of other clothes baked as lying under it
+  (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
+  the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
+  Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
+  hooded poncho cloak) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
   zoo.
 - `PickupComponent`: logic only, no UI. Each physics step lists the

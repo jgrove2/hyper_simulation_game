@@ -134,6 +134,18 @@ func _apply_body_mask() -> void:
 	var mask := get_body_mask()
 	for material in model.get_void_materials():
 		material.set_shader_parameter(&"clothing_mask", mask)
+	var cloak := false
+	for item in _worn.values():
+		cloak = cloak or (item as EquipmentData).hides_clothes_under
+	for slot in _nodes.keys():
+		var item := _worn.get(slot) as EquipmentData
+		var hide := cloak and item != null and not item.hides_clothes_under
+		for node in get_slot_nodes(slot):
+			var mesh := node as MeshInstance3D
+			for surface in mesh.get_surface_override_material_count():
+				var material := mesh.get_surface_override_material(surface) as ShaderMaterial
+				if material != null:
+					material.set_shader_parameter(&"hide_under_cloak", hide)
 
 
 func _clear_slot(slot: int) -> void:

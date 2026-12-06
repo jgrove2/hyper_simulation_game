@@ -23,6 +23,9 @@ extends ItemData
 ## bodies by tools/blender/bake_clothing_mask.py; keep the names in step.
 @export_flags("Linen tunic", "Linen shirt", "Linen trousers", "Linen breeches", "Linen shorts", "Linen cape")
 var hides_body: int = 0
+## A cloak: the parts of other clothes baked as lying under it are hidden
+## while it is worn (see toon_model.gdshader hide_under_cloak).
+@export var hides_clothes_under: bool = false
 @export_group("Hood")
 ## Hood-up look of a hooded garment ([member mesh_scene] is the hood down).
 ## Null = no hood.

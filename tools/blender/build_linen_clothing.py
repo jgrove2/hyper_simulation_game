@@ -8,10 +8,11 @@ Writes <out_dir>/linen_<sex>.blend (body + rig + every garment, real size);
 export_clothing_glb writes one game-scale glb per garment (garment + Armature)
 for assets/characters/void_creature/clothing/<sex>/. Garments: tunic, shirt,
 trousers, breeches, shorts (cut from the body so they
-inherit its weights, see clothing_kit.py) and cape_up / cape_down (a pointed
-hood over three ragged poncho layers, draped on the arms-down pose and
-un-posed, see linen_cape.py). Then bake_clothing_mask.py marks the skin each
-garment covers on the body and re-exports the body glb.
+inherit its weights, see clothing_kit.py) and cape_up / cape_down (a hooded
+poncho cloak cloth-simulated on the arms-down pose and un-posed, see
+linen_poncho.py). Then bake_cloak_cover.py marks the clothes under the cloak,
+export_clothing_glb.py writes the glbs, and bake_clothing_mask.py marks the
+skin each garment covers on the body and re-exports the body glb.
 Run it on assets/characters/void_creature/source/void_{male,female}_rigged.blend.
 The hood leaves about 5 cm round the scalp for hair.
 """
@@ -28,6 +29,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clothing_kit as K  # noqa: E402
 import linen_cape  # noqa: E402
+import linen_poncho  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 SRC, OUT = argv[0], argv[1]
@@ -363,8 +365,8 @@ BUILD = {
     "trousers": lambda: build_trousers("linen_trousers", "full", "flax", "flax_trim"),
     "breeches": lambda: build_trousers("linen_breeches", "calf", "oat", "oat_trim"),
     "shorts": lambda: build_trousers("linen_shorts", "shorts", "cream", "cream_trim"),
-    "cape_up": lambda: linen_cape.build_cape(B, True, CAPE_OVER),
-    "cape_down": lambda: linen_cape.build_cape(B, False, CAPE_OVER),
+    "cape_up": lambda: linen_poncho.build_cape(B, True, CAPE_OVER),
+    "cape_down": lambda: linen_poncho.build_cape(B, False, CAPE_OVER),
 }
 
 if __name__ == "__main__":

@@ -28,5 +28,6 @@ for g in garments:
     path = os.path.join(OUT, f"{g.name}.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
                               export_skins=True, export_animations=False, export_apply=False,
-                              export_yup=True)
+                              export_yup=True, export_vertex_color="ACTIVE",
+                              export_active_vertex_color_when_no_material=True)
     print("wrote", path, round(os.path.getsize(path) / 1024), "KB")

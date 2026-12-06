@@ -31,8 +31,15 @@ uniform float emission_depth_bias = 0.0;
 uniform float glow_boost = 1.0;
 // Hit flash: rgb mixed in by alpha.
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+// Clothing worn under a cloak: vertices whose colour alpha is below 0.5 sit
+// under the cloak (tools/blender/bake_clothing_mask.py) and are not drawn
+// while one is worn, so they can't poke through it.
+uniform bool hide_under_cloak = false;
+
+varying flat int under_cloak;
 
 void vertex() {
+	under_cloak = COLOR.a < 0.5 ? 1 : 0;
 	// POSITION must be written on every path once the shader uses it.
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	if (max(emission.r, max(emission.g, emission.b)) > 0.0) {
@@ -42,6 +49,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (hide_under_cloak && under_cloak == 1) {
+		discard;
+	}
 	vec3 to_light = normalize((VIEW_MATRIX * vec4(-light_direction, 0.0)).xyz);
 	float lambert = clamp(dot(NORMAL, to_light) * 0.5 + 0.5, 0.0, 1.0);
 	float steps = float(bands - 1);

@@ -181,3 +181,26 @@ func test_void_bodies_carry_the_garment_bits() -> void:
 		for item: EquipmentData in [TUNIC, TROUSERS, CAPE]:
 			assert_int(seen & item.hides_body).override_failure_message(body).is_equal(item.hides_body)
 		model.free()
+
+
+func test_a_cloak_hides_the_clothes_under_it() -> void:
+	var creature := _spawn()
+	creature.clothing.set_worn(BODY, TUNIC)
+	creature.clothing.set_worn(CLOAK, CAPE)
+	for node: MeshInstance3D in creature.clothing.get_slot_nodes(BODY):
+		var material := node.get_surface_override_material(0) as ShaderMaterial
+		if material == null:
+			continue  # the shadow-only copy keeps its imported material
+		assert_bool(material.get_shader_parameter(&"hide_under_cloak")).is_true()
+	for node: MeshInstance3D in creature.clothing.get_slot_nodes(CLOAK):
+		var material := node.get_surface_override_material(0) as ShaderMaterial
+		if material == null:
+			continue  # the shadow-only copy keeps its imported material
+		assert_bool(material.get_shader_parameter(&"hide_under_cloak") == true).is_false()
+	creature.clothing.set_worn(CLOAK, null)
+	for node: MeshInstance3D in creature.clothing.get_slot_nodes(BODY):
+		var material := node.get_surface_override_material(0) as ShaderMaterial
+		if material == null:
+			continue  # the shadow-only copy keeps its imported material
+		assert_bool(material.get_shader_parameter(&"hide_under_cloak")).is_false()
+	creature.free()
