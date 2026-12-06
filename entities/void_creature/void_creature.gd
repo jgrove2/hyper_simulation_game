@@ -44,6 +44,7 @@ var _attack_blocked: bool = false
 @onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
 @onready var appearance_component: VoidAppearanceComponent = $VoidAppearanceComponent
 @onready var receiver: CombatReceiver = $CombatReceiver
+@onready var clothing: ClothingVisualComponent = $ClothingVisualComponent
 
 
 func _ready() -> void:

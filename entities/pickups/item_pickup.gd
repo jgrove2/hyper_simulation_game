@@ -12,9 +12,8 @@ extends RigidBody3D
 ## back, so items never block movement.
 ##
 ## Look: [member ItemData.model] (weapons: [member WeaponData.model_scene]),
-## drawn as pixel art by the viewport's shared ItemCapture; the mesh in the
-## world only casts the shadow.
-## Items without one get a placeholder of boxes. The collision box is fitted
+## drawn straight into the 3D scene at full resolution with its own imported
+## materials (no pixel art). Items without one get a placeholder of boxes. The collision box is fitted
 ## to the look. [method set_highlighted] outlines it.
 ##
 ## Items on the ground are never stacked: every pickup holds exactly one item.
@@ -76,8 +75,6 @@ var highlighted: bool = false
 var _model: Node3D
 var _shape: CollisionShape3D
 var _outline: ItemOutline
-var _display: MeshInstance3D
-var _capture: ItemCapture
 var _settled: bool = false
 var _still_time: float = 0.0
 var _moving_time: float = 0.0
@@ -135,12 +132,6 @@ static func find_clear_spot(from: Vector3, wanted: Vector3, taken: Array[Vector2
 	return wanted
 
 
-func _enter_tree() -> void:
-	# Also when moved to another place in the tree.
-	if _model != null:
-		_show_in_capture()
-
-
 func _ready() -> void:
 	add_to_group(&"item_pickup")
 	# Flattens the grass it lies in, so small items aren't buried.
@@ -159,12 +150,6 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	update_settling(delta)
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(_capture):
-		_capture.remove(self)
-	_capture = null
 
 
 ## One step towards rest: freezes the body once it has been still a while.
@@ -272,14 +257,9 @@ func set_highlighted(on: bool) -> void:
 	highlighted = on
 	if on and _outline == null:
 		_outline = ItemOutline.new()
-		_outline.build(_display)
+		_outline.build(_model)
 	if _outline != null:
 		_outline.visible = on
-
-
-## The quad in the world that shows the item's pixel picture.
-func get_display() -> MeshInstance3D:
-	return _display
 
 
 ## The ring around the item, or null until it was first highlighted.
@@ -483,17 +463,3 @@ func _build_look() -> void:
 	_shape.name = "Shape"
 	_shape.shape = shape
 	add_child(_shape)
-	_show_in_capture()
-
-
-## Hands the look to the viewport's ItemCapture and takes the quad it shows.
-func _show_in_capture() -> void:
-	if _display != null:
-		_display.free()
-		_outline = null
-	_capture = ItemCapture.of(get_viewport())
-	_display = _capture.add(self, _model, PickupModel.mesh_bounds(_model).size.length() * 0.5)
-	add_child(_display, false, Node.INTERNAL_MODE_BACK)
-	if highlighted:
-		highlighted = false
-		set_highlighted(true)

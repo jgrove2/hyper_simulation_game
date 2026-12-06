@@ -24,9 +24,10 @@ const OFF_SCREEN := Vector2(-100000, -100000)
 		for label: Label in [name_label, position_label]:
 			if label != null:
 				label.add_theme_font_size_override(&"font_size", font_size)
-## Room for the icon, pixels. Icons show at a whole multiple of their own
-## size that fits (at least 1), so every texel stays square and crisp.
-@export var icon_size: int = ItemIcons.RENDER_SIZE
+## Room for the icon, pixels. Model renders are scaled to fit it; pixel-art
+## files show at a whole multiple of their own size that fits (at least 1),
+## so every texel stays square and crisp.
+@export var icon_size: int = 22
 
 ## The pickup shown now. Null = free (in the pool).
 var pickup: ItemPickup
@@ -134,7 +135,11 @@ func _update_text() -> void:
 		_style.border_color = color
 	icon_rect.texture = ItemIcons.get_icon(pickup.item)
 	icon_rect.visible = icon_rect.texture != null
-	if icon_rect.texture != null:
+	if ItemIcons.is_render(icon_rect.texture):
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		icon_rect.custom_minimum_size = Vector2(icon_size, icon_size)
+	elif icon_rect.texture != null:
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var art := Vector2i(icon_rect.texture.get_size())
 		var longest := maxi(maxi(art.x, art.y), 1)
 		icon_rect.custom_minimum_size = art * maxi(icon_size / longest, 1)

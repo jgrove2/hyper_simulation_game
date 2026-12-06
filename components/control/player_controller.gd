@@ -16,6 +16,14 @@ func _ready() -> void:
 		body = get_parent()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_hood"):
+		var fighter := body as VoidCreature
+		if fighter != null and fighter.is_node_ready() and fighter.clothing.has_hood():
+			fighter.clothing.toggle_hood()
+			get_viewport().set_input_as_handled()
+
+
 func get_view_yaw() -> float:
 	if camera_rig != null:
 		return camera_rig.yaw

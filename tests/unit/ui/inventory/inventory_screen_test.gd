@@ -106,6 +106,10 @@ func test_items_with_models_get_rendered_icons() -> void:
 	assert_object(SWORD.get_world_model()).is_not_null()
 	assert_bool(ItemIcons.is_render(ItemIcons.get_icon(SWORD))).is_true()
 	assert_object(ItemIcons.get_icon(SWORD)).is_same(ItemIcons.get_icon(SWORD))
+	# Full resolution, not pixel art: bigger than a cell and drawn smooth.
+	assert_int(ItemIcons.get_icon(SWORD).get_width()).is_greater_equal(int(InventoryCell.SIZE.x))
+	_inventory.add_item(SWORD)
+	assert_int(_screen.cells[0].get_icon_texture().get_width()).is_equal(ItemIcons.RENDER_SIZE)
 	# No model yet: the placeholder pixel icon by id.
 	assert_object(CAP.get_world_model()).is_null()
 	assert_str(ItemIcons.get_icon(CAP).resource_path).is_equal("res://assets/items/icons/leather_cap.png")

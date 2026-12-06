@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/male/linen_cape_hood_down.glb" id="2_male"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/female/linen_cape_hood_down.glb" id="3_female"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/male/linen_cape_hood_up.glb" id="4_male_up"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/female/linen_cape_hood_up.glb" id="5_female_up"]
+
+[resource]
+script = ExtResource("1_equipment")
+slot = 7
+armor = 1.0
+hides_body = 32
+hides_clothes_under = true
+mesh_scene = ExtResource("2_male")
+female_mesh_scene = ExtResource("3_female")
+hood_up_mesh_scene = ExtResource("4_male_up")
+female_hood_up_mesh_scene = ExtResource("5_female_up")
+id = &"linen_hooded_cape"
+display_name = "Linen Hooded Cloak"
+description = "Olive linen cloak, open down the front and clasped at the throat, with a close hood. Press H to raise or lower the hood."
+weight = 1.5

@@ -621,8 +621,10 @@ func _find_sun() -> DirectionalLight3D:
 		return null
 	var root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	var lights := root.find_children("*", "DirectionalLight3D", true, false)
-	for light in lights:
-		if light.visible and not _capture.is_ancestor_of(light):
+	for light: DirectionalLight3D in lights:
+		# Only this model's own world: not the capture's, nor the private
+		# worlds of icon renders and UI previews.
+		if light.visible and not _capture.is_ancestor_of(light) and light.get_world_3d() == get_world_3d():
 			return light
 	return null
 

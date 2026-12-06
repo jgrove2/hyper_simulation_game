@@ -392,8 +392,8 @@ and `pixel_display.gdshader`
   halo would hang past the face. Changing the mode rebuilds both
   copies. Pixel art stays so it can be switched back on (VoidData
   `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
-  inventory icons are still pixel art: ItemCapture and ItemIcons dress
-  their copies with a FULL PixelModel. Soft eye glows find their spots from
+  inventory icons are drawn at full resolution too, with their models' own
+  materials (no PixelModel). Soft eye glows find their spots from
   the mesh's imported materials, so they work on the drawn game-world copy.
 - Rim tuning (when turned on): `void_rim_width` 0.5 and a
   `void_rim_strength` around 1.6 make the outline read at
@@ -762,6 +762,15 @@ stateDiagram-v2
 - Camera yaw 0 looks north. Input (x right, y down the screen) rotated by the
   camera yaw gives the world direction, so W is always up the screen.
 - Turning the camera alone doesn't turn a character standing at ease.
+- Rocks: `worlds/shared/props/rocks/<kind>_v<n>.tscn`, one StaticBody3D per
+  Everything Library rock (CC BY 4.0, credit David OReilly; see
+  `assets/props/geology/README.md`), scaled to game size with its base on
+  y = 0, a convex hull collider and the `grass_blocker` group (small rocks are
+  drawn only). Built by `tools/godot/build_rock_props.gd`. A world puts them
+  under a node in `navigation_source`; rebake its navigation mesh after moving
+  any (`tools/godot/bake_zoo_navigation.gd` for the zoo).
+- Pebbles and other clutter: `PropScatter` (`worlds/shared/props/prop_scatter.gd`)
+  spreads models over a rectangle as MultiMeshes, seeded, with spots kept clear.
 
 ### MovementComponent
 
@@ -995,9 +1004,11 @@ res://
   worlds/              world.gd (World, the root of every world)
   worlds/maps/         map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
   worlds/zoo/          zoo.tscn (a World), zoo_navigation_mesh.tres
-  worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd)
+  worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd),
+                       props/ (prop_scatter.gd, rocks/)
   assets/characters/   shared/ (bone maps, ragdoll profile), void_creature/ (rigged .glb,
                        animations/, body_shapes/, source/), wolf/
+  assets/props/        geology/ (rocks/, pebbles/, LICENSE.txt, credits README)
   assets/items/        weapons/ (sword/, dagger/), shields/ (shield/), consumables/, icons/
   tests/unit/          mirrors the source folders (see Tests)
   tests/integration/  tests/e2e/
@@ -1110,7 +1121,7 @@ past-tense signals.
   writes `StaminaComponent.load_regen_multiplier`, separate from
   `regen_multiplier` (food, skills).
 - `EquipmentComponent`: slots `MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS,
-  FEET`. MAIN_HAND is the WeaponComponent's `weapon` (no copy kept; empty =
+  FEET, CLOAK` (CLOAK last so saved slot numbers stay valid). MAIN_HAND is the WeaponComponent's `weapon` (no copy kept; empty =
   fists); a WeaponData always goes there. Other slots hold EquipmentData.
   `equip(item)` takes it from the bag if it is there and returns the old
   item to the bag (a weapon swap goes straight to the new weapon, not via
@@ -1127,6 +1138,32 @@ past-tense signals.
   sheathed (so on the back), and a shield set directly on the
   OffHandComponent is reported. Without an OffHandComponent, OFF_HAND holds
   EquipmentData. The inventory preview copies the shield too.
+- `ClothingVisualComponent` (`components/visuals/`, on `void_creature.tscn`):
+  draws worn clothing. An EquipmentData with a `mesh_scene` is a garment glb
+  (`assets/characters/void_creature/clothing/<male|female>/`): the garment
+  skinned to the shared Mixamo skeleton, imported with the same bone map and
+  rest fixer as the body. Its MeshInstance3Ds are moved under the body's
+  Skeleton3D in both model copies, their skins rebound by bone name, and
+  dressed by `PixelModel.dress` (toon, outline, shadow); rebuilt on
+  `models_rebuilt`. `female_mesh_scene` is the void_female fit (picked when the
+  model glb's file name contains "female"). Hooded garments add
+  `hood_up_mesh_scene` / `female_hood_up_mesh_scene`; `hood_up`
+  (`toggle_hood()`, the `toggle_hood` action, H, via PlayerController) swaps
+  them and sends `hood_changed`. While a hood is up `covers_hair()` is true
+  and VoidAppearanceComponent hides TOP body shapes unless the shape has
+  `fits_under_hood` set. The inventory preview copies worn clothes and the
+  hood (`PlayerPreview.sync_clothing`). Skin under what is worn is not
+  drawn: each garment's `hides_body` bits (EquipmentData) go into the void
+  skin's `clothing_mask`, and void_skin.gdshader discards body vertices
+  carrying those bits (baked into the void bodies' vertex colours by
+  `tools/blender/bake_clothing_mask.py`). A cloak (`hides_clothes_under`)
+  also hides the parts of other clothes baked as lying under it
+  (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
+  the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
+  Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
+  open-front hooded cloak clasped at the throat) are built by
+  `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
+  zoo.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the
@@ -1184,11 +1221,14 @@ layer 4 `items`, mask world + items)
 - Look: `ItemData.get_world_model()` (`model`; weapons and shields fall back
   to their `model_scene`), else placeholder boxes, built by `PickupModel`; centred on the body with a collision box fitted to it (at
   least 0.05 m thick for models, 0.08 m for boxes).
-- Drawn as pixel art by `ItemCapture`, one shared low-res capture per
-  viewport that uses PixelModel's toon look, texel size and outline. It
-  redraws only on a change; the mesh in the world only casts the shadow.
-- `set_highlighted(on)`: an `ItemOutline`, a ring of whole texels around the
-  item's picture, ignoring depth (grass and ground don't eat the line).
+- Drawn straight into the 3D scene at full resolution with the model's own
+  imported materials (no pixel capture); it casts its own shadow.
+- `set_highlighted(on)`: an `ItemOutline`, an inverted hull
+  (`Mesh.create_outline`) around each of the item's meshes in a flat glow
+  colour; the item's own materials are left untouched.
+- Inventory and loot-tag icons (`ItemIcons`) are 96 px renders of the model
+  with its own materials, drawn with linear filtering. Items without a model
+  still use their hand-drawn pixel-art PNG, drawn with nearest filtering.
 
 ### Looting and containers
 

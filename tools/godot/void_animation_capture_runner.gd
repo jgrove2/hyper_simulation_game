@@ -1,6 +1,8 @@
 extends Node
 ## Plays scripted scenarios on a lone void and saves every 4th frame.
 ## Started by capture_void_animations.gd (see there for the command line).
+## Extra arguments dress the void: wear=<item id>[,<item id>...] (EquipmentData
+## in items/equipment/), female (the female body), hood_up.
 
 const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
@@ -14,6 +16,10 @@ const LOOK_HEIGHT := 0.9
 
 var out_dir: String = "user://anim_capture"
 var only: Array = []
+## Clothing worn in every scenario (item ids), the female body, hood up.
+var wear: PackedStringArray = []
+var female: bool = false
+var hood_up: bool = false
 
 var _camera_offset: Vector3 = CAMERA_OFFSET
 var _world: Node3D
@@ -31,6 +37,17 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var rest: Array = []
+	for arg: String in only:
+		if arg.begins_with("wear="):
+			wear = arg.trim_prefix("wear=").split(",", false)
+		elif arg == "female":
+			female = true
+		elif arg == "hood_up":
+			hood_up = true
+		else:
+			rest.append(arg)
+	only = rest
 	var scenarios := {
 		"idle": _idle,
 		"jog_start_stop": _jog_start_stop,
@@ -137,7 +154,16 @@ func _setup() -> void:
 	_controller.name = "Controller"
 	_void.add_child(_controller)
 	_void.set(&"controller", _controller)
+	if female:
+		_void.set(&"data", load("res://entities/void_creature/generic_void_female.tres"))
 	_world.add_child(_void)
+	if female:
+		_void.call(&"apply_data")
+	var clothing: Node = _void.get(&"clothing")
+	clothing.hood_up = hood_up
+	for id in wear:
+		var item := load("res://items/equipment/%s.tres" % id) as EquipmentData
+		clothing.set_worn(item.slot, item)
 	# "front" among the scenario names: the void faces the camera.
 	_controller.aim_override = (
 		Vector3(CAMERA_OFFSET.x, 0, CAMERA_OFFSET.z).normalized() if "front" in only else Vector3.RIGHT

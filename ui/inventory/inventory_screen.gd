@@ -306,7 +306,8 @@ func _get_slot_parent(slot: EquipmentComponent.Slot) -> Control:
 	match slot:
 		EquipmentComponent.Slot.MAIN_HAND, \
 		EquipmentComponent.Slot.OFF_HAND, \
-		EquipmentComponent.Slot.HANDS:
+		EquipmentComponent.Slot.HANDS, \
+		EquipmentComponent.Slot.CLOAK:
 			return %RightSlots
 		_:
 			return %LeftSlots
@@ -326,3 +327,5 @@ func _on_equipment_changed(slot: EquipmentComponent.Slot, _item: ItemData) -> vo
 	refresh()
 	if slot == EquipmentComponent.Slot.MAIN_HAND and is_open():
 		preview.sync_weapon()
+	elif is_open():
+		preview.sync_clothing()
