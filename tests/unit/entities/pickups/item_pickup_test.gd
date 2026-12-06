@@ -185,89 +185,37 @@ func test_weapons_show_their_model_scene_and_others_a_placeholder() -> void:
 
 func test_highlight_outlines_without_touching_shared_materials() -> void:
 	var potion := _spawn(POTION, 1, Vector3(10, 0, 0))
+	var meshes := potion.get_model().find_children("*", "MeshInstance3D", true, false)
+	var before: Array[Material] = []
+	for mesh: MeshInstance3D in meshes:
+		before.append(mesh.get_active_material(0))
 	potion.set_highlighted(true)
 	var outline := potion.get_outline()
 	assert_bool(outline.visible).is_true()
-	# Rings the item's own picture.
-	assert_object(outline.mesh).is_same(potion.get_display().mesh)
+	# One hull per mesh of the item, moving with the model.
+	assert_int(outline.get_hulls().size()).is_equal(meshes.size())
+	assert_object(outline.get_parent()).is_same(potion.get_model())
+	for i in meshes.size():
+		assert_object((meshes[i] as MeshInstance3D).get_active_material(0)).is_same(before[i])
 	potion.set_highlighted(false)
 	assert_bool(outline.visible).is_false()
 
 
-# --- pixel look ----------------------------------------------------------
+# --- full resolution look ------------------------------------------------
 
 
-func _get_capture() -> ItemCapture:
-	return ItemCapture.of(get_viewport())
-
-
-func test_items_share_one_capture_at_the_players_texel_size() -> void:
-	var items: Array[ItemPickup] = []
-	for item: ItemData in [POTION, BREAD, SWORD, SPEAR, CAP]:
-		items.append(_spawn(item, 1, Vector3(10 + items.size(), 0, 0)))
-	await get_tree().process_frame
-	_get_capture().update()
-	assert_int(_get_capture().get_item_count()).is_equal(5)
-	assert_float(ItemCapture.PIXEL_SIZE).is_equal_approx(_player.visual.pixel_size, 0.0001)
-	var regions: Array[Rect2] = []
-	for pickup in items:
+func test_items_are_drawn_in_the_world_at_full_resolution() -> void:
+	for item: ItemData in [POTION, BREAD, SWORD, CAP]:
+		var pickup := _spawn(item, 1, Vector3(10, 0, 0))
+		# No pixel capture or display quad.
 		assert_array(pickup.find_children("*", "SubViewport", true, false)).is_empty()
-		var uvs: PackedVector2Array = pickup.get_display().mesh.surface_get_arrays(0)[
-			Mesh.ARRAY_TEX_UV
-		]
-		var region := Rect2(uvs[0], uvs[5] - uvs[0])
-		assert_bool(Rect2(0, 0, 1, 1).encloses(region)).is_true()
-		# Each has a part of the picture to itself, at the same texel size.
-		for other in regions:
-			assert_bool(region.intersects(other)).is_false()
-		regions.append(region)
-		var box := pickup.get_display().mesh.get_aabb().size
-		assert_float(region.size.x * _get_capture().get_capture_viewport().size.x).is_equal_approx(
-			box.x / ItemCapture.PIXEL_SIZE, 0.01
-		)
-		assert_float(box.x).is_greater(pickup.get_box_size().length())
-	items[1].free()
-	assert_int(_get_capture().get_item_count()).is_equal(4)
-
-
-func test_still_items_are_not_drawn_again() -> void:
-	var pickup := _spawn(BREAD, 1, Vector3(10, 0, 0))
-	pickup.set_physics_process(false)
-	await get_tree().process_frame
-	_get_capture().update()
-	var before := _get_capture().get_redraw_count()
-	for i in 5:
-		_get_capture().update()
-	assert_int(_get_capture().get_redraw_count()).is_equal(before)
-	pickup.global_position.x += 0.5
-	_get_capture().update()
-	assert_int(_get_capture().get_redraw_count()).is_equal(before + 1)
-	# The quad follows, on the texel grid.
-	assert_float(pickup.get_display().global_position.distance_to(pickup.global_position)).is_less(
-		ItemCapture.PIXEL_SIZE
-	)
-
-
-func test_the_mesh_in_the_world_only_casts_the_shadow() -> void:
-	for item: ItemData in [POTION, SWORD, CAP]:
-		var pickup := _spawn(item, 1, Vector3(10, 0, 0))
-		for node in pickup.get_model().find_children("*", "MeshInstance3D", true, false):
-			assert_int((node as MeshInstance3D).cast_shadow).is_equal(
-				GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			)
-
-
-func test_captured_models_are_toon_shaded() -> void:
-	for item: ItemData in [POTION, SWORD, CAP]:
-		var pickup := _spawn(item, 1, Vector3(10, 0, 0))
-		var meshes := _get_capture().get_capture_viewport().find_children(
-			"*", "MeshInstance3D", true, false
-		)
+		var meshes := pickup.get_model().find_children("*", "MeshInstance3D", true, false)
 		assert_array(meshes).is_not_empty()
 		for mesh: MeshInstance3D in meshes:
-			var material := mesh.get_active_material(0) as ShaderMaterial
-			assert_object(material).is_not_null()
-			assert_str(material.shader.resource_path).ends_with("toon_model.gdshader")
+			assert_bool(mesh.visible).is_true()
+			assert_int(mesh.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+			# Its own (imported) materials, not the toon shader.
+			assert_object(mesh.get_active_material(0)).is_instanceof(BaseMaterial3D)
 		pickup.free()
 
 
@@ -278,7 +226,7 @@ func test_outline_survives_moving_to_another_parent() -> void:
 	add_child(parent)
 	pickup.reparent(parent)
 	assert_bool(pickup.get_outline().visible).is_true()
-	assert_object(pickup.get_outline().mesh).is_same(pickup.get_display().mesh)
+	assert_object(pickup.get_outline().get_parent()).is_same(pickup.get_model())
 	parent.free()
 
 
