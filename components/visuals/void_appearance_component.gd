@@ -8,7 +8,9 @@ extends Node
 ## shading, the outline and the shadow. They use the void_skin material, so
 ## recolouring the skin recolours them too. Everything is applied again when
 ## the model is rebuilt. With an EquipmentComponent, anything worn in the
-## HEAD slot hides the TOP shape.
+## HEAD slot hides the TOP shape, and so does a hood that is up
+## (ClothingVisualComponent.covers_hair) unless the shape says it fits under
+## a hood (a `fits_under_hood` property set true).
 
 const SKIN_MATERIAL := &"void_skin"
 const EYE_MATERIAL := &"void_eye"
@@ -17,6 +19,8 @@ const EYE_MATERIAL := &"void_eye"
 ## Optional. Left empty, a sibling named EquipmentComponent is used if the
 ## void has one (the player does; NPCs may later).
 @export var equipment: EquipmentComponent
+## Optional. Left empty, a sibling named ClothingVisualComponent is used.
+@export var clothing: ClothingVisualComponent
 
 ## The look to show. Null = the model's own look, no shapes.
 var appearance: VoidAppearance:
@@ -35,6 +39,10 @@ func _ready() -> void:
 		equipment = get_parent().get_node_or_null(^"EquipmentComponent") as EquipmentComponent
 	if equipment != null:
 		equipment.equipment_changed.connect(_on_equipment_changed)
+	if clothing == null and get_parent() != null:
+		clothing = get_parent().get_node_or_null(^"ClothingVisualComponent") as ClothingVisualComponent
+	if clothing != null:
+		clothing.hood_changed.connect(_on_hood_changed)
 	apply()
 
 
@@ -124,16 +132,27 @@ func _clear_shapes() -> void:
 	_shapes.clear()
 
 
+## True when a hood is up and [param shape] does not fit under it.
+func is_hidden_by_hood(shape: VoidBodyShape) -> bool:
+	if clothing == null or not clothing.covers_hair():
+		return false
+	return not bool(shape.get(&"fits_under_hood")) if shape != null else true
+
+
 func _update_visibility() -> void:
 	var hide_top := is_top_hidden()
 	for entry in _shapes:
 		if is_instance_valid(entry.node) and entry.region == VoidBodyShape.Region.TOP:
-			entry.node.visible = not hide_top
+			entry.node.visible = not hide_top and not is_hidden_by_hood(entry.shape)
 
 
 func _on_equipment_changed(slot: EquipmentComponent.Slot, _item: ItemData) -> void:
-	if slot == EquipmentComponent.Slot.HEAD:
+	if slot == EquipmentComponent.Slot.HEAD or slot == EquipmentComponent.Slot.CLOAK:
 		_update_visibility()
+
+
+func _on_hood_changed(_up: bool) -> void:
+	_update_visibility()
 
 
 ## [param node]'s transform relative to [param root] (an ancestor).

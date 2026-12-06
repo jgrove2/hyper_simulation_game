@@ -39,6 +39,7 @@ var _attack_blocked: bool = false
 @onready var parry: ParryComponent = $ParryComponent
 @onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
 @onready var appearance_component: VoidAppearanceComponent = $VoidAppearanceComponent
+@onready var clothing: ClothingVisualComponent = $ClothingVisualComponent
 
 
 func _ready() -> void:
