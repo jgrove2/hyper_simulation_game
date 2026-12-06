@@ -9,7 +9,7 @@ export_clothing_glb writes one game-scale glb per garment (garment + Armature)
 for assets/characters/void_creature/clothing/<sex>/. Garments: tunic, shirt,
 trousers, breeches, shorts (cut from the body so they
 inherit its weights, see clothing_kit.py) and cape_up / cape_down (a hooded
-poncho cloak cloth-simulated on the arms-down pose and un-posed, see
+open-front hooded cloak cloth-simulated on the arms-down pose and un-posed, see
 linen_poncho.py). Then bake_cloak_cover.py marks the clothes under the cloak,
 export_clothing_glb.py writes the glbs, and bake_clothing_mask.py marks the
 skin each garment covers on the body and re-exports the body glb.

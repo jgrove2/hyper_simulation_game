@@ -18,5 +18,5 @@ hood_up_mesh_scene = ExtResource("4_male_up")
 female_hood_up_mesh_scene = ExtResource("5_female_up")
 id = &"linen_hooded_cape"
 display_name = "Linen Hooded Cloak"
-description = "Heavy olive linen poncho with a cowl hood and a fringed hem. Press H to raise or lower the hood."
+description = "Olive linen cloak, open down the front and clasped at the throat, with a close hood. Press H to raise or lower the hood."
 weight = 1.5

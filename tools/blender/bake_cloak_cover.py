@@ -40,7 +40,9 @@ def bvh_of(ob):
     there lifts away when the arm does, so nothing under it may be hidden)."""
     m = ob.evaluated_get(dg).to_mesh()
     names = {vg.index: vg.name for vg in ob.vertex_groups}
-    armw = [sum(x.weight for x in v.groups if any(k in names.get(x.group, "") for k in ARM_KEYS))
+    # the shoulder bone barely moves: only cloth on the arm itself lifts away
+    swing = [k for k in ARM_KEYS if k != "Shoulder"]
+    armw = [sum(x.weight for x in v.groups if any(k in names.get(x.group, "") for k in swing))
             for v in ob.data.vertices]
     bm = bmesh.new()
     bm.from_mesh(m)

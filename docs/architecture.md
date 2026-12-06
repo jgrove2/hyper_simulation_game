@@ -1107,7 +1107,7 @@ past-tense signals.
   (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
   the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
   Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
-  hooded poncho cloak) are built by
+  open-front hooded cloak clasped at the throat) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
   zoo.
 - `PickupComponent`: logic only, no UI. Each physics step lists the

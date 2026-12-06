@@ -4,7 +4,7 @@ python render_outfits.py -- <linen_x.blend> <out_prefix> <outfit>[,<outfit>...] 
 outfit = garment names joined by '+', e.g. linen_tunic+linen_trousers
 Writes <out_prefix>_<i>_<view>.png
 """
-import math
+import math, os
 import sys
 
 import bpy
@@ -33,6 +33,8 @@ if not TPOSE:
     for side, sg in (("Left", 1), ("Right", -1)):
         rot(side + "Arm", (0, 1, 0), 68 * sg)
         rot(side + "ForeArm", (0, 1, 0), 6 * sg)
+        # elbows a little forward, as the cloak was cut round
+        rot(side + "ForeArm", (1, 0, 0), float(os.environ.get("ELBOW", "25")))
         rot(side + "UpLeg", (0, 1, 0), 3.5 * sg)
         rot(side + "Leg", (0, 1, 0), -1 * sg)
     bpy.context.view_layer.update()

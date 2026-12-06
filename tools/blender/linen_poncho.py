@@ -1,17 +1,22 @@
-"""Hooded poncho, cloth-simulated: three ragged handkerchief layers under a cowl hood.
+"""Open-front hooded cloak, cloth-simulated: one olive linen circle cut, open
+down the front and clasped at the throat, falling to the calves, with a
+close-fitting hood.
 
-Each layer starts as a flat cut pattern (a polar grid round the neck, its outer
-edge shaped and torn into points), laid just above the shoulders of the posed
-(arms-down) body and dropped with Blender's cloth solver, pinned round the
-neck, onto the body, the clothes it must fit over, and the layers below it.
-Inside out: teal (longest, corners over the arms), purple (corners over the
-arms), red (a diamond pointing down front and back). The hood comes from
-linen_cape's hood builder with a cowl that runs over the top of the layers.
+The cut is a polar grid round the neck (open between the front edges). It
+starts hung straight down round the posed body (arms down, elbows a little
+forward) and is dropped with Blender's cloth solver, pinned round the neck
+and along the top of the front edges. The cloth lies on a smooth "bell"
+collider (each slice's convex hull of body, arms and clothes, widened below
+so it never narrows going down) so it falls over the arms and hands in one
+sweep instead of snagging on them; the head and shoulders collide with the
+body itself. Soft vertical folds are added after the sim. The hood comes
+from _hood (or a rolled collar when down).
 
 All parts share one weight function of position (spine chain, the arms for
-the cloth lying on them, the legs near the hem) so the layers move together
-without crossing, then the mesh is moved back to the T-pose rest by inverting
-the skinning (linen_cape.unpose).
+the cloth lying on them, the forearms near the hands, the legs near the
+hem), then the mesh is moved back to the T-pose rest by inverting the
+skinning (linen_cape.unpose). Tuning knobs are read from the environment
+(ARM, ELBOW, FULL, FOLD, RIPPLE, BEND, ...); the defaults are the shipped cut.
 
 Used by build_linen_clothing.py (build_cape(B, hood_up, garments)).
 """
@@ -30,10 +35,15 @@ import linen_cape as LC
 # name, colour top -> hem (sRGB), hem length per direction (front, side, back) in m
 # below the neck ring, tooth depth, layer lift
 LAYERS = (
-    ("cloak", ("#737c4c", "#4b5233"), (0.95, 0.60, 1.05), 0.04),
+    ("cloak", ("#737c4c", "#4b5233"), (1.26, 1.26, 1.3), 0.012),
 )
 SIM_FRAMES = 80
-FULLNESS = float(__import__("os").environ.get("FULL", "0.8"))   # 0 = no folds, 1 = as full as the flat circle cut
+# Half the gap at the throat (the cloak is open down the front).
+OPEN = math.radians(13)
+PIN_ROWS, PIN_COLS = 7, 6
+DRIFT = float(__import__("os").environ.get("DRIFT", "0.2"))
+FOLD = float(__import__("os").environ.get("FOLD", "0.25"))
+FULLNESS = float(__import__("os").environ.get("FULL", "0.5"))   # 0 = no folds, 1 = as full as the flat circle cut
 
 
 def _length(lengths, th, key):
@@ -43,6 +53,9 @@ def _length(lengths, th, key):
         # a diamond: long points front and back, short over the shoulders
         base = (f if c > 0 else b) * abs(c) ** 0.9 + s * (1 - abs(c) ** 0.9)
         return base
+    if key == "cloak":
+        # a round hem, a little longer at the back
+        return s + (f - s) * max(0.0, c) ** 2 + (b - s) * max(0.0, -c) ** 2
     # corners over the arms
     fb = f if c > 0 else b
     return fb + (s - fb) * si ** 3
@@ -83,7 +96,7 @@ def _collider(o, outer, inner=0.02):
     o.modifiers.new("Collision", "COLLISION")
     o.collision.thickness_outer = outer
     o.collision.thickness_inner = inner
-    o.collision.cloth_friction = float(__import__("os").environ.get("FRIC", "8"))
+    o.collision.cloth_friction = float(__import__("os").environ.get("FRIC", "0.5"))
     o.collision.damping = 0.6
     return o
 
@@ -91,14 +104,14 @@ def _collider(o, outer, inner=0.02):
 def _simulate(ob, pin_group):
     mod = ob.modifiers.new("Cloth", "CLOTH")
     st = mod.settings
-    st.quality = 10
+    st.quality = int(os.environ.get("QUAL", "15"))
     st.mass = 0.4
-    st.air_damping = 1.0
+    st.air_damping = float(os.environ.get("AIR", "5"))
     st.tension_stiffness = 15
     st.compression_stiffness = 0.5
     st.shear_stiffness = 0.5
-    st.bending_stiffness = float(os.environ.get("BEND", "0.3"))
-    st.tension_damping = 5
+    st.bending_stiffness = float(os.environ.get("BEND", "0.1"))
+    st.tension_damping = float(os.environ.get("TDAMP", "5"))
     st.compression_damping = 1
     st.bending_damping = 0.5
     st.vertex_group_mass = pin_group
@@ -110,7 +123,7 @@ def _simulate(ob, pin_group):
     cs.use_collision = True
     cs.distance_min = 0.005
     cs.collision_quality = 5
-    cs.use_self_collision = not os.environ.get("NO_SELF")
+    cs.use_self_collision = bool(os.environ.get("SELF"))
     cs.self_distance_min = 0.004
     pc = mod.point_cache
     pc.frame_start = 1
@@ -147,7 +160,27 @@ def _arm_part(B, g, name):
     return o
 
 
-def _torso_proxy(B, posed, garments, axis_y, z0, z1, S):
+def _ripple(me, N, ring_c, amp):
+    """Soft vertical folds: the cloth swings in and out round the body, more
+    toward the hem, as heavy linen does when it hangs from a gathered neck."""
+    rows = len(me.vertices) // N
+    rng = np.random.default_rng(3)
+    ph = rng.uniform(0, 2 * math.pi, 3)
+    for k in range(rows):
+        t = k / max(1, rows - 1)
+        for j in range(N):
+            v = me.vertices[k * N + j]
+            d = Vector((v.co.x - ring_c.x, v.co.y - ring_c.y, 0))
+            if d.length < 1e-6:
+                continue
+            u = j / (N - 1)
+            w = (math.sin(2 * math.pi * 11 * u + ph[0]) * 0.7 + math.sin(2 * math.pi * 17 * u + ph[1]) * 0.3)
+            edge = min(1.0, min(j, N - 1 - j) / 4)
+            v.co += d.normalized() * amp * w * t ** 1.3 * edge
+    me.update()
+
+
+def _torso_proxy(B, posed, garments, axis_y, z0, z1, S, bell=False):
     """A smooth closed loft round the torso, legs and the clothes on them (the
     arms left out), so the cloth drapes over skirts, belts and laces in one
     sweep instead of snagging on them."""
@@ -160,7 +193,7 @@ def _torso_proxy(B, posed, garments, axis_y, z0, z1, S):
         names = {g.index: g.name for g in ob.vertex_groups}
         for v, ev in zip(ob.data.vertices, mesh.vertices):
             arm_w = sum(g.weight for g in v.groups if names.get(g.group) in arm_bones)
-            if arm_w < 0.3:
+            if bell or arm_w < 0.3:
                 pts.append(ev.co[:])
     m = B.obj.evaluated_get(dg).to_mesh()
     add(B.obj, m)
@@ -196,6 +229,16 @@ def _torso_proxy(B, posed, garments, axis_y, z0, z1, S):
                 ring.append((ux * best, axis_y + uy * best, z))
             rings.append(ring)
         z += step
+    if bell:
+        # a bell: below its widest point the cloth falls straight, so each
+        # direction keeps the largest reach of the slices above it
+        reach = [0.0] * K_
+        for r in reversed(rings):
+            for k in range(K_):
+                d = math.hypot(r[k][0], r[k][1] - axis_y)
+                reach[k] = max(reach[k], d)
+                ux, uy = math.sin(2 * math.pi * k / K_), -math.cos(2 * math.pi * k / K_)
+                r[k] = (ux * reach[k], axis_y + uy * reach[k], r[k][2])
     verts = [p for r in rings for p in r]
     faces = []
     for i in range(len(rings) - 1):
@@ -211,37 +254,39 @@ def _torso_proxy(B, posed, garments, axis_y, z0, z1, S):
 
 
 def _layer_pattern(key, lengths, depth, ring_c, r0, ring_z, N, M, seed, ko, clr):
-    """Polar grid: row 0 hugs the neck, the last row is the torn hem. The mesh
+    """Polar grid, open at the front: row 0 hugs the neck, the last row is the torn hem. The mesh
     starts hung round the body (each column draped down from the neck ring)
     and carries the flat cut as the "flat" shape key, which the cloth solver
     uses for its rest lengths, so the extra width falls into folds."""
     tear = _tears(N, depth, seed)
     flat, hung = [], []
     cols = []
+    thetas = [OPEN + (2 * math.pi - 2 * OPEN) * j / (N - 1) for j in range(N)]
     for j in range(N):
-        th = 2 * math.pi * j / N
+        th = thetas[j]
         L = _length(lengths, th, key) - tear[j]
         out = Vector((math.sin(th), -math.cos(th), 0))
         start = Vector((ring_c.x, ring_c.y, ring_z)) + out * r0
         free = LC._drape_free(ko, start, out, ring_z - L - 0.15, clr, 0.01,
-                              lambda t: 0.05 + 0.1 * t)
+                              lambda t: DRIFT * (0.05 + 0.1 * t))
         cols.append((L, LC._resample(free, L, M)))
     for k in range(M + 1):
         t = k / M
         ring = [cols[j][1][k] for j in range(N)]
-        circ = sum((ring[(j + 1) % N] - ring[j]).length for j in range(N))
-        want = sum(2 * math.pi * (r0 + cols[j][0] * t) / N for j in range(N))
+        circ = sum((ring[j + 1] - ring[j]).length for j in range(N - 1))
+        dth = (2 * math.pi - 2 * OPEN) / (N - 1)
+        want = sum(dth * (r0 + (cols[j][0] + cols[j + 1][0]) / 2 * t) for j in range(N - 1))
         # rest shape: the hung cloth widened toward the flat cut's width, so it
         # falls into folds but does not want to lie flat
-        f = (max(1.0, want / max(circ, 1e-6))) ** (FULLNESS * t ** 0.7)
+        f = (max(1.0, want / max(circ, 1e-6))) ** (FULLNESS * t ** 0.7) * (1 + FOLD * t ** 0.8)
         for j in range(N):
             p = ring[j]
             hung.append(p[:])
             flat.append((ring_c.x + (p.x - ring_c.x) * f, ring_c.y + (p.y - ring_c.y) * f, p.z))
     faces = []
     for k in range(M):
-        for j in range(N):
-            a, b = k * N + j, k * N + (j + 1) % N
+        for j in range(N - 1):
+            a, b = k * N + j, k * N + j + 1
             faces.append((a, a + N, b + N, b))
     me = bpy.data.meshes.new(f"pattern_{key}")
     me.from_pydata(hung, [], faces)
@@ -255,19 +300,33 @@ def _layer_pattern(key, lengths, depth, ring_c, r0, ring_z, N, M, seed, ko, clr)
     sk.value = 0.0
     vg = ob.vertex_groups.new(name="pin")
     vg.add(list(range(N)), 1.0, "REPLACE")
+    # the front edges hang from the clasp: hold their upper part in place so
+    # they fall straight down the chest instead of sliding off to the sides
+    for k in range(1, PIN_ROWS + 1):
+        for j in list(range(PIN_COLS)) + list(range(N - PIN_COLS, N)):
+            edge = min(j, N - 1 - j)
+            w = (1 - k / (PIN_ROWS + 1)) * (1 - edge / PIN_COLS)
+            vg.add([k * N + j], w, "REPLACE")
     return ob
 
 
 def build_cape(B, hood_up=True, garments=(), name=None):
     S = B.height / 1.80
     sm = K.smoothstep
-    LC.relaxed_pose(B.arm, True)
+    LC.relaxed_pose(B.arm, True, float(os.environ.get("ARM", "68")), float(os.environ.get("ELBOW", "25")))
     posed = LC.Posed(B)
 
     # colliders: the posed body and the clothes the poncho has to go over
     # the body, thickened to clear the clothes under the cloak (thin garment
     # shells with laces and belts make the cloth snag and ride up)
-    cols = [_collider(_static_copy(B.obj, "col_body", 0.35), 0.036 * S)]
+    BELL = not os.environ.get("NO_BELL")
+    body_col = _static_copy(B.obj, "col_body", 0.35)
+    if BELL:
+        # only the head, neck and shoulders: the bell below carries the rest
+        bmc = bmesh.new(); bmc.from_mesh(body_col.data)
+        bmesh.ops.delete(bmc, geom=[v for v in bmc.verts if v.co.z < B.chest], context="VERTS")
+        bmc.to_mesh(body_col.data); bmc.free()
+    cols = [_collider(body_col, 0.036 * S)]
 
     co = posed.co
     neck_base = B.neck - 0.03 * S
@@ -279,7 +338,7 @@ def build_cape(B, hood_up=True, garments=(), name=None):
     ring_c = Vector((0, axis_y, 0))
 
     cols.append(_collider(_torso_proxy(B, posed, garments, axis_y, B.knee - 0.3 * S,
-                                       B.shoulder_z - 0.04 * S, S), 0.012 * S, 0.05))
+                                       B.shoulder_z - (0.02 if BELL else 0.04) * S, S, BELL), float(os.environ.get("POUT", "0.03")) * S, 0.05))
     pp = [posed.co]
     dg = bpy.context.evaluated_depsgraph_get()
     for g in garments:
@@ -297,21 +356,13 @@ def build_cape(B, hood_up=True, garments=(), name=None):
         L = tuple(x * S for x in lengths)
         r0 = r_neck + (0.025 + 0.008 * li) * S
         pat = _layer_pattern(key, L, depth * S, ring_c, r0, neck_base + 0.01 * S, N, M,
-                             7 + 13 * li, ko, 0.025 * S)
+                             7 + 13 * li, ko, float(os.environ.get("CLR", "0.025")) * S)
 
-        zs = [v.co.z for v in pat.data.vertices]
-        print("pattern", key, "z range", round(min(zs), 3), round(max(zs), 3), "L", [round(x, 2) for x in L])
         if not os.environ.get("NO_SIM"):
             _simulate(pat, "pin")
-        dgz = bpy.context.evaluated_depsgraph_get()
-        mz = pat.evaluated_get(dgz).to_mesh()
-        print("after sim z range", round(min(v.co.z for v in mz.vertices), 3))
-        hem = [v.co for v in mz.vertices][-N:]
-        for j in range(0, N, 16):
-            print("  col", j, "hem", tuple(round(x, 2) for x in hem[j]), "start", tuple(round(x, 2) for x in pat.data.vertices[M * N + j].co))
-        pat.evaluated_get(dgz).to_mesh_clear()
         me = bpy.data.meshes.new_from_object(pat.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         bpy.data.objects.remove(pat)
+        _ripple(me, N, ring_c, float(os.environ.get("RIPPLE", "0.026")) * S)
         done = bpy.data.objects.new(f"sim_{key}", me)
         bpy.context.scene.collection.objects.link(done)
         _collider(done, 0.006 * S)
@@ -341,7 +392,6 @@ def build_cape(B, hood_up=True, garments=(), name=None):
                 if t > 0.97:
                     c = c * 0.85
                 lp[col] = (c.x, c.y, c.z, 1.0)
-    _fringe(bm, col, layer_meshes, N, S)
     for o in [o for o in bpy.data.objects if o.name.startswith(("col_", "sim_"))]:
         bpy.data.objects.remove(o)
 
@@ -362,6 +412,8 @@ def build_cape(B, hood_up=True, garments=(), name=None):
                 lp[col] = (c.x, c.y, c.z, 1.0)
     else:
         _collar(bm, col, B, posed, axis_y, neck_base, S, layer_meshes)
+
+    _clasp(bm, col, layer_meshes[-1][2], N, M, S)
 
     weights = _weight_fn(B, axis_y, neck_base, S, hood_up)
     for v in bm.verts:
@@ -423,6 +475,41 @@ def _fringe(bm, col, layer_meshes, N, S):
                 f.smooth = True
                 for lp in f.loops:
                     lp[col] = (dark.x, dark.y, dark.z, 1.0)
+
+
+def _clasp(bm, col, me, N, M, S):
+    """A leather tab across the throat joining the two front edges, with a
+    round bronze button on it."""
+    # the top two rows of each front edge
+    a = (me.vertices[N].co + me.vertices[0].co) / 2
+    b = (me.vertices[2 * N - 1].co + me.vertices[N - 1].co) / 2
+    c = (a + b) / 2
+    fwd = Vector((0, -1, 0))
+    leather = Vector(K.srgb("#5a3a22"))
+    bronze = Vector(K.srgb("#a5793a"))
+    w = (b - a)
+    half = w.length / 2 + 0.012 * S
+    x = w.normalized()
+    z = Vector((0, 0, 1))
+    hh = 0.011 * S
+    pts = [c - x * half - z * hh, c + x * half - z * hh, c + x * half + z * hh, c - x * half + z * hh]
+    vs = [bm.verts.new(p + fwd * 0.006 * S) for p in pts]
+    f = bm.faces.new(vs)
+    f.material_index = len(LAYERS) - 1
+    for lp in f.loops:
+        lp[col] = (leather.x, leather.y, leather.z, 1.0)
+    # button: a shallow cone
+    n = 10
+    r = 0.011 * S
+    centre = bm.verts.new(c + fwd * 0.014 * S)
+    rim = [bm.verts.new(c + fwd * 0.008 * S + (x * math.cos(2 * math.pi * i / n) + z * math.sin(2 * math.pi * i / n)) * r)
+           for i in range(n)]
+    for i in range(n):
+        f = bm.faces.new((centre, rim[i], rim[(i + 1) % n]))
+        f.material_index = len(LAYERS) - 1
+        f.smooth = True
+        for lp in f.loops:
+            lp[col] = (bronze.x, bronze.y, bronze.z, 1.0)
 
 
 def _parts(bm):
@@ -534,14 +621,16 @@ def _weight_fn(B, axis_y, neck_base, S, hood_up):
                     w[g0], w[g1] = 1 - t, t
                     break
         r = math.hypot(p.x, p.y - axis_y)
-        side = sm(0.45, 0.92, abs(p.x) / max(r, 1e-6))
+        side = sm(0.12, 0.7, abs(p.x) / max(r, 1e-6))
         s = 1 if p.x > 0 else -1
         shoulder, upper, fore = arms[s]
         # the cloth lying on an arm goes with it: more the further out and down
         out = sm(B.shoulder_x * 0.6, B.shoulder_x + 0.12 * S, abs(p.x))
         a = side * out * sm(B.shoulder_z + 0.02 * S, B.shoulder_z - 0.05 * S, z)
-        a_up = 0.92 * a
-        a_fore = 0.08 * a * sm(B.shoulder_z - 0.12 * S, elbow_z - 0.05 * S, z)
+        # below the elbow the cloth rides on the forearm and hand
+        lo = sm(elbow_z, elbow_z - 0.22 * S, z)
+        a_fore = a * (0.08 * sm(B.shoulder_z - 0.12 * S, elbow_z - 0.05 * S, z) + 0.6 * lo)
+        a_up = 0.92 * a - 0.6 * a * lo
         a_sh = 0.25 * side * sm(B.chest + 0.05 * S, B.shoulder_z + 0.03 * S, z) * (1 - a)
         leg = 0.5 * sm(B.hips, B.knee + 0.05 * S, z) * (1 - side * 0.6)
         rest = max(0.0, 1 - a_up - a_fore - a_sh - leg)
@@ -571,19 +660,19 @@ def _hood(B, posed, axis_y, neck_base, S, layer_meshes):
     head = co[co[:, 2] > B.neck + 0.09 * S]
     hx = float(np.abs(head[:, 0]).max())
     hy0, hy1 = float(head[:, 1].min()), float(head[:, 1].max())
-    Hc = Vector((0.0, (hy0 + hy1) / 2 + 0.035 * S, B.top - 0.10 * S))
-    clr = 0.055 * S
+    Hc = Vector((0.0, (hy0 + hy1) / 2 + 0.02 * S, B.top - 0.105 * S))
+    clr = 0.03 * S
     rx = hx + clr
     rzt = (B.top - Hc.z) + clr
     ryb = (hy1 - Hc.y) + clr + 0.01
-    ryf = (Hc.y - hy0) * 1.05
+    ryf = (Hc.y - hy0) * 0.92
     blobs = [(Hc + Vector((0, 0.005, 0)), Vector((rx - 0.008, ryb - 0.01, rzt - 0.008))),
              (Vector((0, hy1 + 0.005, B.neck - 0.03 * S)), Vector((0.09 * S, 0.07 * S, 0.17 * S)))]
     lay_bvh = [BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
                for _, _, me in layer_meshes]
     base = LC.KeepOut(posed, blobs)
-    base.clr_fn = lambda p: 0.024 * S
-    ko = LC._Layers(base, lay_bvh, axis_y, 0.012 * S)
+    base.clr_fn = lambda p: 0.014 * S
+    ko = LC._Layers(base, lay_bvh, axis_y, 0.008 * S)
     N = 48
     thetas = [2 * math.pi * j / N for j in range(N)]
     dir_ = lambda t: Vector((math.sin(t), -math.cos(t), 0))
@@ -598,7 +687,7 @@ def _hood(B, posed, axis_y, neck_base, S, layer_meshes):
             ry = ryf if math.cos(t) > 0 else ryb
             p = Hc + Vector((rx * math.cos(f) * math.sin(t), -ry * math.cos(f) * math.cos(t), rzt * math.sin(f)))
             k = math.exp(-((p - P0).length / (0.08 * S)) ** 2)
-            p += Vector((0, 0.04 * S, 0.02 * S)) * k
+            p += Vector((0, 0.025 * S, 0.012 * S)) * k
             # soft vertical folds
             p += Vector((math.sin(t), -math.cos(t), 0)) * 0.006 * S * math.sin(7 * t) * math.cos(f)
             r.append(p)
@@ -607,7 +696,7 @@ def _hood(B, posed, axis_y, neck_base, S, layer_meshes):
     # cowl: from the hood's base down over the shoulders, the front gathered under the chin
     steps = 9
     start = rows[-1]
-    cowl_hem = neck_base - 0.075 * S
+    cowl_hem = neck_base - 0.05 * S
     cols = []
     for j, th in enumerate(thetas):
         s0 = start[j]

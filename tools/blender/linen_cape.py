@@ -26,7 +26,7 @@ import clothing_kit as K
 PFX = K.PFX
 
 
-def relaxed_pose(arm, on=True):
+def relaxed_pose(arm, on=True, arm_deg=68, elbow_fwd=0.0):
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
     if on:
@@ -36,8 +36,10 @@ def relaxed_pose(arm, on=True):
             q = Quaternion(m @ Vector(axis), math.radians(deg))
             pb.rotation_quaternion = q @ pb.rotation_quaternion
         for side, sg in (("Left", 1), ("Right", -1)):
-            rot(side + "Arm", (0, 1, 0), 68 * sg)
+            rot(side + "Arm", (0, 1, 0), arm_deg * sg)
             rot(side + "ForeArm", (0, 1, 0), 6 * sg)
+            if elbow_fwd:
+                rot(side + "ForeArm", (1, 0, 0), elbow_fwd)
             rot(side + "UpLeg", (0, 1, 0), 3.5 * sg)
             rot(side + "Leg", (0, 1, 0), -1 * sg)
     bpy.context.view_layer.update()
