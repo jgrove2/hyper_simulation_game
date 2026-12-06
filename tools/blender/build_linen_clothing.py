@@ -7,9 +7,11 @@
 Writes <out_dir>/linen_<sex>.blend (body + rig + every garment, real size);
 export_clothing_glb writes one game-scale glb per garment (garment + Armature)
 for assets/characters/void_creature/clothing/<sex>/. Garments: tunic, shirt,
-vest (sleeveless shirt), trousers, breeches, shorts (cut from the body so they
-inherit its weights, see clothing_kit.py) and cape_up / cape_down (hood + mantle
-+ back cape, draped on the arms-down pose and un-posed, see linen_cape.py).
+trousers, breeches, shorts (cut from the body so they
+inherit its weights, see clothing_kit.py) and cape_up / cape_down (a pointed
+hood over three ragged poncho layers, draped on the arms-down pose and
+un-posed, see linen_cape.py). Then bake_clothing_mask.py marks the skin each
+garment covers on the body and re-exports the body glb.
 Run it on assets/characters/void_creature/source/void_{male,female}_rigged.blend.
 The hood leaves about 5 cm round the scalp for hair.
 """
@@ -293,40 +295,7 @@ def build_shirt():
     return finish(bm, "linen_shirt", "cream", "cream_trim")
 
 
-# ---------------------------------------------------------------- sleeveless
-def build_vest():
-    """Sleeveless scoop-neck linen shirt to the hips, open laced sides look via trim."""
-    hem_z = B.hips - 0.05 * S
-    bm = B.bmesh_copy()
-    K.cut(bm, (0, 0, B.neck + 0.04 * S), (0, 0, 1))
-    K.cut(bm, (0, 0, B.neck - 0.06 * S), (0, -0.5, 1), region=lambda c: abs(c.x) < B.shoulder_x * 0.85 and c.z > B.chest)
-    K.cut(bm, (0, 0, hem_z), (0, 0, -1))
-    ax = B.shoulder_x - 0.045 * S
-    K.cut(bm, (ax, 0, B.shoulder_z), (1, 0, 0.35))
-    K.cut(bm, (-ax, 0, B.shoulder_z), (-1, 0, 0.35))
-    K.keep_largest(bm)
-
-    def ease(p):
-        return 0.014 * S + 0.022 * S * sm(B.chest, B.hips, p.z)
-    K.fit(bm, B, ease, iters=30)
-    loops = K.boundary_loops(bm)
-    hem = find_loop(loops, lambda c: -c.z)
-    neck = find_loop(loops, lambda c: c.z - abs(c.x) * 4)
-    arms = [r for r in loops if r is not hem and r is not neck]
-    c = K.loop_center(hem)
-    h1, _ = K.extrude_ring(bm, hem, lambda v: v.co + Vector((0, 0, -0.05 * S)) + Vector((v.co.x - c.x, v.co.y - c.y, 0)) * 0.06)
-    h2, _ = K.extrude_ring(bm, h1, lambda v: v.co + Vector((0, 0, -0.022 * S)), TRIM)
-    K.fold_hem(bm, h2, Vector((0, 0, -1)), 0.02, 0.006, TRIM)
-    for ring in arms + [neck]:
-        c = K.loop_center(ring)
-        bm.normal_update()
-        ax_dir = Vector((c.x, 0, 0.3)).normalized() if ring is not neck else Vector((0, 0, 1))
-        r1, _ = K.extrude_ring(bm, ring, lambda v, d=ax_dir, c=c: v.co + d * 0.012 * S + (v.co - c).normalized() * 0.003, TRIM)
-        K.fold_hem(bm, r1, ax_dir, 0.015, 0.005, TRIM)
-    return finish(bm, "linen_vest", "russet", "russet_trim")
-
-
-# ======================================================================= bottoms
+# ---------------------------------------------------------------- bottoms
 def bottoms_shell(waist_z, leg_z):
     bm = B.bmesh_copy()
     K.cut(bm, (0, 0, waist_z), (0, 0.15, 1))       # waist, a touch higher at the back
@@ -391,7 +360,6 @@ def build_trousers(name="linen_trousers", length="full", base="flax", trim="flax
 BUILD = {
     "tunic": build_tunic,
     "shirt": build_shirt,
-    "vest": build_vest,
     "trousers": lambda: build_trousers("linen_trousers", "full", "flax", "flax_trim"),
     "breeches": lambda: build_trousers("linen_breeches", "calf", "oat", "oat_trim"),
     "shorts": lambda: build_trousers("linen_shorts", "shorts", "cream", "cream_trim"),
@@ -407,7 +375,7 @@ if __name__ == "__main__":
         if ONLY and key not in ONLY:
             continue
         ob = fn()
-        if key in ("tunic", "shirt", "vest"):
+        if not key.startswith("cape"):
             CAPE_OVER.append(ob)
         print(f"{SEX} {ob.name}: {K.tri_count(ob)} tris")
         built.append(ob)

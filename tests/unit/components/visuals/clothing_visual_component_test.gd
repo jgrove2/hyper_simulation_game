@@ -149,3 +149,35 @@ func test_equipping_through_the_equipment_component_dresses_the_character() -> v
 	equipment.unequip(CLOAK)
 	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(0)
 	character.free()
+
+
+func test_worn_clothes_hide_the_skin_under_them() -> void:
+	var creature := _spawn()
+	var materials := creature.clothing.model.get_void_materials()
+	assert_bool(materials.is_empty()).is_false()
+	creature.clothing.set_worn(BODY, TUNIC)
+	creature.clothing.set_worn(CLOAK, CAPE)
+	var mask := TUNIC.hides_body | CAPE.hides_body
+	assert_int(creature.clothing.get_body_mask()).is_equal(mask)
+	for material in materials:
+		assert_int(material.get_shader_parameter(&"clothing_mask")).is_equal(mask)
+	creature.clothing.set_worn(BODY, null)
+	creature.clothing.set_worn(CLOAK, null)
+	for material in creature.clothing.model.get_void_materials():
+		assert_int(material.get_shader_parameter(&"clothing_mask")).is_equal(0)
+	creature.free()
+
+
+func test_void_bodies_carry_the_garment_bits() -> void:
+	# bake_clothing_mask.py stores each garment's bit (inverted) in the body's
+	# vertex colours; every linen garment must hide some skin on both bodies.
+	for body: String in BODIES:
+		var model := (load(BODIES[body]) as PackedScene).instantiate()
+		var mesh := (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var seen := 0
+		for c in colors:
+			seen |= int(round((1.0 - c.r) * 255.0))
+		for item: EquipmentData in [TUNIC, TROUSERS, CAPE]:
+			assert_int(seen & item.hides_body).override_failure_message(body).is_equal(item.hides_body)
+		model.free()

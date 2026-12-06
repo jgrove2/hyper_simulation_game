@@ -8,6 +8,7 @@
 script = ExtResource("1_equipment")
 slot = 3
 armor = 1.0
+hides_body = 1
 mesh_scene = ExtResource("2_male")
 female_mesh_scene = ExtResource("3_female")
 id = &"linen_tunic"

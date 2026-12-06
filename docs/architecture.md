@@ -1098,8 +1098,12 @@ past-tense signals.
   them and sends `hood_changed`. While a hood is up `covers_hair()` is true
   and VoidAppearanceComponent hides TOP body shapes unless the shape has
   `fits_under_hood` set. The inventory preview copies worn clothes and the
-  hood (`PlayerPreview.sync_clothing`). Linen clothes (tunic, shirt,
-  sleeveless shirt, trousers, breeches, shorts, hooded cape) are built by
+  hood (`PlayerPreview.sync_clothing`). Skin under what is worn is not
+  drawn: each garment's `hides_body` bits (EquipmentData) go into the void
+  skin's `clothing_mask`, and void_skin.gdshader discards body vertices
+  carrying those bits (baked into the void bodies' vertex colours by
+  `tools/blender/bake_clothing_mask.py`). Linen clothes (tunic, shirt,
+  trousers, breeches, shorts, a layered hooded cape) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
   zoo.
 - `PickupComponent`: logic only, no UI. Each physics step lists the

@@ -12,6 +12,9 @@ extends Node
 ## like a held weapon (toon shading, outline, shadow). The fit follows the
 ## body: void_female gets EquipmentData.female_mesh_scene.
 ##
+## Skin under what is worn is hidden (EquipmentData.hides_body sets the void
+## skin's clothing_mask), so the body never shows through as it moves.
+##
 ## A hooded garment shows its hood down until [member hood_up] is set
 ## ([method toggle_hood]; the player's PlayerController binds "toggle_hood").
 ## While a hood is up, VoidAppearanceComponent hides hair that does not fit
@@ -102,17 +105,35 @@ func is_female_body() -> bool:
 	)
 
 
+## Bits of body skin hidden by what is worn (EquipmentData.hides_body).
+func get_body_mask() -> int:
+	var mask := 0
+	for item in _worn.values():
+		mask |= (item as EquipmentData).hides_body
+	return mask
+
+
 func _rebuild_all() -> void:
 	for slot in _nodes.keys():
 		_clear_slot(slot)
 	for slot in _worn.keys():
 		_attach(slot, _worn[slot])
+	_apply_body_mask()
 
 
 func _rebuild_slot(slot: int) -> void:
 	_clear_slot(slot)
 	if _worn.has(slot):
 		_attach(slot, _worn[slot])
+	_apply_body_mask()
+
+
+func _apply_body_mask() -> void:
+	if model == null:
+		return
+	var mask := get_body_mask()
+	for material in model.get_void_materials():
+		material.set_shader_parameter(&"clothing_mask", mask)
 
 
 func _clear_slot(slot: int) -> void:

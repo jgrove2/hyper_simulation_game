@@ -18,6 +18,11 @@ extends ItemData
 @export var mesh_scene: PackedScene
 ## The same garment fitted to void_female. Null = [member mesh_scene].
 @export var female_mesh_scene: PackedScene
+## Body skin this garment hides while worn (void_skin.gdshader drops it), so
+## the body can't poke through. One bit per garment baked into the void
+## bodies by tools/blender/bake_clothing_mask.py; keep the names in step.
+@export_flags("Linen tunic", "Linen shirt", "Linen trousers", "Linen breeches", "Linen shorts", "Linen cape")
+var hides_body: int = 0
 @export_group("Hood")
 ## Hood-up look of a hooded garment ([member mesh_scene] is the hood down).
 ## Null = no hood.

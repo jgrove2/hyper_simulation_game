@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="6_spawner"]
@@ -14,7 +14,6 @@
 [ext_resource type="Resource" path="res://items/equipment/leather_vest.tres" id="16_vest"]
 [ext_resource type="Resource" path="res://items/equipment/linen_tunic.tres" id="50_linen_tunic"]
 [ext_resource type="Resource" path="res://items/equipment/linen_shirt.tres" id="51_linen_shirt"]
-[ext_resource type="Resource" path="res://items/equipment/linen_sleeveless_shirt.tres" id="52_linen_sleeveless_shirt"]
 [ext_resource type="Resource" path="res://items/equipment/linen_trousers.tres" id="53_linen_trousers"]
 [ext_resource type="Resource" path="res://items/equipment/linen_breeches.tres" id="54_linen_breeches"]
 [ext_resource type="Resource" path="res://items/equipment/linen_shorts.tres" id="55_linen_shorts"]
@@ -114,10 +113,6 @@ item = ExtResource("50_linen_tunic")
 [node name="LinenShirtPickup" parent="." instance=ExtResource("8_pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0.6, 2.5)
 item = ExtResource("51_linen_shirt")
-
-[node name="LinenSleevelessShirtPickup" parent="." instance=ExtResource("8_pickup")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0, 0.6, 2.5)
-item = ExtResource("52_linen_sleeveless_shirt")
 
 [node name="LinenTrousersPickup" parent="." instance=ExtResource("8_pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0, 0.6, 2.5)

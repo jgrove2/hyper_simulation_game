@@ -10,11 +10,12 @@
 script = ExtResource("1_equipment")
 slot = 7
 armor = 1.0
+hides_body = 32
 mesh_scene = ExtResource("2_male")
 female_mesh_scene = ExtResource("3_female")
 hood_up_mesh_scene = ExtResource("4_male_up")
 female_hood_up_mesh_scene = ExtResource("5_female_up")
 id = &"linen_hooded_cape"
 display_name = "Linen Hooded Cape"
-description = "Moss-green linen cape with a shoulder mantle and a hood. Press H to raise or lower the hood."
+description = "Three ragged layers of dyed linen, red over purple over teal, under a pointed hood. Press H to raise or lower the hood."
 weight = 1.5

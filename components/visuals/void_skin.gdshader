@@ -2,6 +2,11 @@
 // toon bands, no highlights, no shadows on it), not even tinted by fog.
 // rim_strength above 0 adds a violet rim glow on the silhouette that pulses
 // slowly; the game leaves it at 0 (pure black).
+//
+// Skin under worn clothes is not drawn, so it can't poke through them as the
+// body moves: the body's vertex colours hold one bit per garment
+// (tools/blender/bake_clothing_mask.py, stored inverted so white = none) and
+// ClothingVisualComponent sets clothing_mask to the bits of what is worn.
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled, fog_disabled;
 
@@ -21,6 +26,10 @@ uniform float rim_width : hint_range(0.01, 1.0) = 0.3;
 // Brightest the rim may get, below the bloom threshold so only the eyes
 // bloom (PixelModel sets it per copy).
 uniform float rim_cap = 0.95;
+// Garment bits (EquipmentData.hides_body) of the clothes worn; 0 = all skin.
+uniform int clothing_mask = 0;
+
+varying flat int hidden;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -36,7 +45,15 @@ float value_noise(vec2 p) {
 		u.y);
 }
 
+void vertex() {
+	ivec3 bytes = ivec3(round((vec3(1.0) - COLOR.rgb) * 255.0));
+	hidden = (bytes.r | (bytes.g << 8) | (bytes.b << 16)) & clothing_mask;
+}
+
 void fragment() {
+	if (hidden != 0) {
+		discard;
+	}
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float rim = smoothstep(1.0 - rim_width, 1.0, 1.0 - facing);
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
