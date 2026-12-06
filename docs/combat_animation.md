@@ -132,6 +132,22 @@ the next section, which need a desktop.
   asked for.
 - **Cascadeur**: check the current plan's export terms before shipping.
 
+### CMU clips without Cascadeur (already done)
+
+`tools/mocap/bvh_to_glb.py` turns cgspeed BVH takes straight into a .glb
+that Godot imports and retargets with `assets/characters/shared/cmu_bone_map.tres`.
+It folds the hip links and `Neck1` into their children and drops the
+fingers. Six attacks are in `assets/characters/void_creature/animations/cmu/`:
+`cross`, `jab`, `power_cross`, `lunge_punch`, `front_kick` and `roundhouse`
+(sources and time spans are in `license.txt` there). They are raw takes: the
+hips still travel and each faces where the performer faced. They are not in
+the combat library yet. Wiring one in means a `build_ual2_clips.gd`-style
+pass: drop the travel into root motion (`RootMotionBaker` HIPS), turn the
+clip to face forward, and set `strike_start_time` on its `AttackAnimation`.
+
+    python3 tools/mocap/bvh_to_glb.py --report 135_07.bvh   # find strikes
+    python3 tools/mocap/bvh_to_glb.py out.glb kick=135_07.bvh@5.4-7.4
+
 ### Steps (desktop)
 
 1. Get the BVH files: Bandai Namco dataset 1 (fighting), CMU subjects
