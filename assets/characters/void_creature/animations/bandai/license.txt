@@ -1,0 +1,14 @@
+Motion data from Bandai-Namco-Research-Motiondataset-1
+(https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset),
+(c) 2022 Bandai Namco Research Inc., licensed CC BY-NC 4.0: NON-COMMERCIAL USE
+ONLY, with attribution. Do not ship these clips in a commercial build.
+
+Clips in bandai_attacks.glb (tools/mocap/bvh_to_glb.py --source=bandai):
+  slash_a  dataset-1_slash_normal_001   1.40-3.30 s
+  slash_b  dataset-1_slash_normal_001   5.90-7.90 s
+  slash_c  dataset-1_slash_normal_001  10.60-12.50 s
+  slash_d  dataset-1_slash_normal_002   1.00-2.90 s
+  slash_e  dataset-1_slash_normal_002   5.90-7.90 s
+  slash_f  dataset-1_slash_normal_002  12.40-14.30 s
+  kick     dataset-1_kick_normal_001    1.20-2.90 s
+The slashes are two-handed sword swings.

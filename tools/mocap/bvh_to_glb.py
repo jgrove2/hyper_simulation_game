@@ -2,7 +2,7 @@
 that Godot imports and retargets onto the humanoid profile like any other
 animation pack (see assets/characters/void_creature/animations/cmu/).
 
-    python3 tools/mocap/bvh_to_glb.py <out.glb> <name>=<file.bvh>[@<from>-<to>] ...
+    python3 tools/mocap/bvh_to_glb.py [--source=cmu|bandai] <out.glb> <name>=<file.bvh>[@<from>-<to>] ...
 
 <from>-<to> cuts the clip to that span, in seconds of the source take.
 Each clip is resampled to 30 fps.
@@ -28,12 +28,60 @@ from pathlib import Path
 import numpy as np
 
 FPS = 30.0
-## cgspeed units to metres (their release notes: 1 unit = 1/0.45 inches).
-SCALE = 0.0254 / 0.45
-## Joints folded into their children.
-FOLD = {"LHipJoint", "RHipJoint", "Neck1"}
-## Joints dropped with everything under them.
-DROP = {"LeftFingerBase", "LThumb", "RightFingerBase", "RThumb"}
+
+
+@dataclass
+class Source:
+    ## File units to metres.
+    scale: float
+    ## Joints folded into their children.
+    fold: set[str]
+    ## Joints dropped with everything under them.
+    drop: set[str]
+    ## Hands then feet, for --report.
+    ends: tuple[str, str, str, str]
+    ## None: the file's rest pose is already a T-pose. Otherwise joint ->
+    ## [child its bone points at, that bone's T-pose direction, and for joints
+    ## with several children a second child and the direction from the first
+    ## to it]. Joints left out (forearms, shins, hands, the head) keep their
+    ## parent's axes, so the twist between them comes through untouched. The
+    ## rest is rebuilt as that T-pose (see to_tpose).
+    tpose: dict | None = None
+
+
+UP, DOWN, LEFT, RIGHT, FORWARD = (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1)
+SOURCES = {
+    # cgspeed's CMU conversion: 1 unit = 1/0.45 inches; the rest is a T-pose.
+    "cmu": Source(
+        scale=0.0254 / 0.45,
+        fold={"LHipJoint", "RHipJoint", "Neck1"},
+        drop={"LeftFingerBase", "LThumb", "RightFingerBase", "RThumb"},
+        ends=("LeftHand", "RightHand", "LeftFoot", "RightFoot"),
+    ),
+    # Bandai Namco Research Motiondataset: centimetres, and a rest pose whose
+    # bones lie along their own X axes (the T-pose is only in the motion).
+    "bandai": Source(
+        scale=0.01,
+        fold={"joint_Root"},
+        drop=set(),
+        ends=("Hand_L", "Hand_R", "Foot_L", "Foot_R"),
+        tpose={
+            "Hips": ["Spine", UP, "UpperLeg_R", "UpperLeg_L", LEFT],
+            "Spine": ["Chest", UP],
+            "Chest": ["Neck", UP, "Shoulder_R", "Shoulder_L", LEFT],
+            "Neck": ["Head", UP],
+            "Shoulder_L": ["UpperArm_L", LEFT],
+            "UpperArm_L": ["LowerArm_L", LEFT],
+            "Shoulder_R": ["UpperArm_R", RIGHT],
+            "UpperArm_R": ["LowerArm_R", RIGHT],
+            "UpperLeg_L": ["LowerLeg_L", DOWN],
+            "Foot_L": ["Toes_L", FORWARD],
+            "UpperLeg_R": ["LowerLeg_R", DOWN],
+            "Foot_R": ["Toes_R", FORWARD],
+        },
+    ),
+}
+SOURCE = SOURCES["cmu"]
 
 
 @dataclass
@@ -113,7 +161,9 @@ def local_transforms(joints: list[Joint], data: np.ndarray) -> np.ndarray:
             if channel.endswith("rotation"):
                 rotation = rotation @ axis_matrix(channel[0], values)
             else:
-                translation[:, "XYZ".index(channel[0])] += values
+                # Position channels hold the whole local offset (Bandai
+                # writes them on every joint; CMU's root offset is zero).
+                translation[:, "XYZ".index(channel[0])] = values
         out[:, j, :3, :3] = rotation
         out[:, j, :3, 3] = translation
     return out
@@ -130,16 +180,16 @@ def simplify(joints: list[Joint], local: np.ndarray) -> tuple[list[Joint], np.nd
     """Folds FOLD joints into their children and removes DROP subtrees."""
     dropped: set[int] = set()
     for j, joint in enumerate(joints):
-        if joint.name in DROP or joint.parent in dropped:
+        if joint.name in SOURCE.drop or joint.parent in dropped:
             dropped.add(j)
     local = local.copy()
     keep: list[int] = []
     parent_of = [joint.parent for joint in joints]
     for j, joint in enumerate(joints):
-        if j in dropped or joint.name in FOLD:
+        if j in dropped or joint.name in SOURCE.fold:
             continue
         p = parent_of[j]
-        while p >= 0 and joints[p].name in FOLD:
+        while p >= 0 and joints[p].name in SOURCE.fold:
             local[:, j] = local[:, p] @ local[:, j]
             p = parent_of[p]
         parent_of[j] = p
@@ -151,6 +201,72 @@ def simplify(joints: list[Joint], local: np.ndarray) -> tuple[list[Joint], np.nd
         p = parent_of[old]
         out.append(Joint(joint.name, index[p] if p >= 0 else -1, joint.offset))
     return out, local[:, keep]
+
+
+def _frame(primary: np.ndarray, secondary: np.ndarray) -> np.ndarray:
+    """A rotation matrix whose Y axis is [param primary] and whose X axis is
+    as close to [param secondary] as can be."""
+    y = primary / np.linalg.norm(primary)
+    z = np.cross(secondary, y)
+    z /= np.linalg.norm(z)
+    return np.column_stack([np.cross(y, z), y, z])
+
+
+def _swing(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The smallest rotation that turns direction [param a] onto [param b]."""
+    a = a / np.linalg.norm(a)
+    b = b / np.linalg.norm(b)
+    v = np.cross(a, b)
+    c = float(np.dot(a, b))
+    if c < -0.9999:
+        axis = np.cross(a, [1, 0, 0] if abs(a[0]) < 0.9 else [0, 1, 0])
+        axis /= np.linalg.norm(axis)
+        return 2 * np.outer(axis, axis) - np.eye(3)
+    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + c)
+
+
+def to_tpose(joints: list[Joint], local: np.ndarray, frame: int = 0) -> tuple[list[Joint], np.ndarray]:
+    """Rebuilds the rest as a T-pose facing +Z, every rest rotation zero, the
+    way Godot's retargeter expects to find it. Each bone gets a fixed turn A
+    that takes its T-pose direction to where it points on [param frame] (the
+    smallest such turn, or for a bone with several children the one that also
+    lines up the second child; bones without an entry share their parent's). The new global rotation is then
+    old(t) * old(frame)^-1 * A, which puts every joint exactly where it was."""
+    tpose = SOURCE.tpose
+    assert tpose is not None
+    world = globals_of(joints, local)
+    names = [j.name for j in joints]
+    at = world[frame, :, :3, 3]
+    turn = [np.eye(3)] * len(joints)
+    for j, joint in enumerate(joints):
+        spec = tpose.get(joint.name)
+        if spec is None:
+            # Same old-to-new axes as the parent: A = old_j(frame) * old_p(frame)^-1 * A_p.
+            p = joint.parent
+            turn[j] = world[frame, j, :3, :3] @ world[frame, p, :3, :3].T @ turn[p] if p >= 0 else np.eye(3)
+            continue
+        actual = at[names.index(spec[0])] - at[j]
+        if len(spec) == 5:
+            side = at[names.index(spec[3])] - at[names.index(spec[2])]
+            turn[j] = _frame(actual, side) @ _frame(np.array(spec[1], float), np.array(spec[4], float)).T
+        else:
+            turn[j] = _swing(np.array(spec[1], float), actual)
+    rotation = np.einsum("tjab,jcb,jcd->tjad", world[:, :, :3, :3], world[frame, :, :3, :3], np.array(turn))
+    out_joints = []
+    new_local = np.tile(np.eye(4), (len(local), len(joints), 1, 1))
+    for j, joint in enumerate(joints):
+        if joint.parent < 0:
+            offset = np.zeros(3)
+            new_local[:, j, :3, :3] = rotation[:, j]
+            new_local[:, j, :3, 3] = world[:, j, :3, 3]
+        else:
+            p = joint.parent
+            offset = turn[p].T @ (at[j] - at[p])
+            new_local[:, j, :3, :3] = np.transpose(rotation[:, p], (0, 2, 1)) @ rotation[:, j]
+            new_local[:, j, :3, 3] = offset
+        out_joints.append(Joint(joint.name, joint.parent, offset))
+    return out_joints, new_local
 
 
 def resample(local: np.ndarray, frame_time: float, start: float, end: float) -> np.ndarray:
@@ -231,6 +347,8 @@ def build(out_path: Path, clips: list[tuple[str, Path, float | None, float | Non
         joints, data, frame_time = parse(path)
         local = local_transforms(joints, data)
         joints, local = simplify(joints, local)
+        if SOURCE.tpose is not None:
+            joints, local = to_tpose(joints, local)
         if skeleton is None:
             skeleton = joints
         elif [j.name for j in joints] != [j.name for j in skeleton]:
@@ -246,7 +364,7 @@ def build(out_path: Path, clips: list[tuple[str, Path, float | None, float | Non
             samplers.append({"input": time_accessor, "output": rotation, "interpolation": "LINEAR"})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": "rotation"}})
             if j == 0:
-                translation = writer.accessor(local[:, 0, :3, 3] * SCALE, "VEC3")
+                translation = writer.accessor(local[:, 0, :3, 3] * SOURCE.scale, "VEC3")
                 samplers.append({"input": time_accessor, "output": translation, "interpolation": "LINEAR"})
                 channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": "translation"}})
         animations.append({"name": name, "channels": channels, "samplers": samplers})
@@ -258,14 +376,14 @@ def build(out_path: Path, clips: list[tuple[str, Path, float | None, float | Non
     nodes = [{"name": "Armature", "children": []}]
     rest_global = []
     for j, joint in enumerate(skeleton):
-        node = {"name": joint.name, "translation": (joint.offset * SCALE).tolist()}
+        node = {"name": joint.name, "translation": (joint.offset * SOURCE.scale).tolist()}
         nodes.append(node)
         if joint.parent < 0:
             nodes[0]["children"].append(1 + j)
-            rest_global.append(joint.offset * SCALE)
+            rest_global.append(joint.offset * SOURCE.scale)
         else:
             nodes[1 + joint.parent].setdefault("children", []).append(1 + j)
-            rest_global.append(rest_global[joint.parent] + joint.offset * SCALE)
+            rest_global.append(rest_global[joint.parent] + joint.offset * SOURCE.scale)
     inverse_bind = np.tile(np.eye(4), (len(skeleton), 1, 1))
     for j, position in enumerate(rest_global):
         inverse_bind[j, :3, 3] = -position
@@ -301,20 +419,23 @@ def report(path: Path) -> None:
     names = [j.name for j in joints]
     hips = world[:, names.index("Hips"), :3, 3]
     print(f"{path.name}: {len(data) * frame_time:.1f} s")
-    for end in ("LeftHand", "RightHand", "LeftFoot", "RightFoot"):
+    for end in SOURCE.ends:
         p = world[:, names.index(end), :3, 3] - hips
-        speed = np.linalg.norm(np.diff(p, axis=0), axis=1) / frame_time * SCALE
+        speed = np.linalg.norm(np.diff(p, axis=0), axis=1) / frame_time * SOURCE.scale
         smooth = np.convolve(speed, np.ones(9) / 9, mode="same")
         peaks = [
             i
             for i in range(1, len(smooth) - 1)
-            if smooth[i] > 3.0 and smooth[i] == smooth[max(0, i - 30) : i + 30].max()
+            if smooth[i] > 2.0 and smooth[i] == smooth[max(0, i - 30) : i + 30].max()
         ]
         line = ", ".join(f"{i * frame_time:.2f}s ({smooth[i]:.1f} m/s)" for i in peaks)
         print(f"  {end:9s} {line or '-'}")
 
 
 def main(argv: list[str]) -> None:
+    global SOURCE
+    if argv and argv[0].startswith("--source="):
+        SOURCE = SOURCES[argv.pop(0).split("=", 1)[1]]
     if len(argv) == 2 and argv[0] == "--report":
         report(Path(argv[1]))
         return

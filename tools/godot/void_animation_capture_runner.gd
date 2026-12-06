@@ -268,6 +268,9 @@ func _parry() -> void:
 
 ## Plays one action clip straight on the model, no tree (checks the clip).
 func _raw(clip: String) -> void:
+	# Sword blows are shown with the sword in hand.
+	if "slash" in clip or "sword" in clip:
+		await _equip_sword(true)
 	var m: PixelModel = _void.get(&"visual")
 	for tree in m.get_locomotion_trees():
 		tree.active = false

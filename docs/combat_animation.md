@@ -148,6 +148,18 @@ clip to face forward, and set `strike_start_time` on its `AttackAnimation`.
     python3 tools/mocap/bvh_to_glb.py --report 135_07.bvh   # find strikes
     python3 tools/mocap/bvh_to_glb.py out.glb kick=135_07.bvh@5.4-7.4
 
+### Bandai Namco clips (non-commercial)
+
+`bvh_to_glb.py --source=bandai` reads dataset 1. Its BVH rest pose is not a
+T-pose (every bone lies along its own X axis), so the script rebuilds the rest
+as a T-pose from the first frame of each take (`to_tpose`). Forearms, shins,
+hands and the head keep their parent's axes, so twist carries through. Six
+two-handed sword slashes and a kick are in
+`assets/characters/void_creature/animations/bandai/`, retargeted with
+`assets/characters/shared/bandai_bone_map.tres`. They are raw takes, like the
+CMU ones, and are not in the combat library yet. CC BY-NC 4.0: keep them out
+of any commercial build.
+
 ### Steps (desktop)
 
 1. Get the BVH files: Bandai Namco dataset 1 (fighting), CMU subjects
