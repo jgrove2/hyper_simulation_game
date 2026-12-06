@@ -117,6 +117,10 @@ enum ParryMode {
 ## hand alongside a main-hand weapon (both hands strike). Data only for now:
 ## nothing equips an off-hand weapon or picks these yet.
 @export var dual_wield_light_attacks: Array[AttackAnimation] = []
+## Grip in the off hand (LeftHand, same hand space as hand_position): the
+## right-hand grip mirrored across the body.
+@export var off_hand_position: Vector3 = Vector3(0.077, 0.0, 0.031)
+@export var off_hand_rotation_degrees: Vector3 = Vector3(10.0, 180.0, 25.0)
 @export var dual_wield_heavy_attack: AttackAnimation
 
 @export_group("Parry")

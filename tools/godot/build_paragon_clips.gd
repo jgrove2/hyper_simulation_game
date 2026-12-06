@@ -108,6 +108,15 @@ const FORWARD_ONLY: Array[String] = ["fist_hook"]
 ## Terra's first and last swings turn the shoulders past side-on, Crunch's hook
 ## winds the chest through 250 degrees (Steel's bash through 130).
 const TWIST := {"sword_swing_a": 0.45, "sword_swing_c": 0.45, "fist_hook": 0.3, "fist_bash": 0.5}
+## Clip -> turn (Euler degrees, skeleton space) given to the left hand, so
+## the shield on it faces straight ahead: Murdock carries his shield on the
+## forearm, and on the void's hand grip it tipped 11 degrees down and rolled
+## 9. Measured in game with the wooden shield in the guard (its face axis
+## brought level, keeping its outward turn).
+const LEFT_HAND_TURN := {
+	"shield_guard": Vector3(-7.6, -1.7, 11.9),
+	"shield_impact": Vector3(-7.6, -1.7, 11.9),
+}
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 
@@ -122,6 +131,8 @@ func _initialize() -> void:
 	var failed := false
 	for clip_name: String in CLIPS:
 		var clip := _build(CLIPS[clip_name])
+		if clip != null and LEFT_HAND_TURN.has(clip_name):
+			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
 		if clip != null and TWIST.has(clip_name):
 			_scale_twist(clip, TWIST[clip_name])
 		if clip != null and clip_name in LOOP:
@@ -148,6 +159,30 @@ func _initialize() -> void:
 			continue
 		print("%s  mirrored from %s" % [path, MIRROR[clip_name]])
 	quit(1 if failed else 0)
+
+
+## Turns the left hand by [param degrees] in skeleton space at every key
+## (its parents' turn is undone and redone around it).
+func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
+	var turn := Basis.from_euler(degrees * (PI / 180.0)).get_rotation_quaternion()
+	var chain: Array[String] = [
+		"Hips", "Spine", "Chest", "UpperChest", "LeftShoulder", "LeftUpperArm", "LeftLowerArm"
+	]
+	var hand := clip.find_track(NodePath("%GeneralSkeleton:LeftHand"), Animation.TYPE_ROTATION_3D)
+	for key in clip.track_get_key_count(hand):
+		var time := clip.track_get_key_time(hand, key)
+		var parent := Quaternion.IDENTITY
+		for bone in chain:
+			var track := clip.find_track(
+				NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D
+			)
+			parent *= (
+				clip.rotation_track_interpolate(track, time)
+				if track >= 0
+				else _profile.get_reference_pose(_profile.find_bone(bone)).basis.get_rotation_quaternion()
+			)
+		var local: Quaternion = clip.track_get_key_value(hand, key)
+		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
 
 
 ## Keeps [param amount] of the turn about each bone's own up axis (its Y,

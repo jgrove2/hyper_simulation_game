@@ -541,13 +541,16 @@ uses).
   swings and heavy. With the wooden shield on the arm the heavy is
   `sword_shield_heavy` (Terra, shield tucked in; `ShieldData.heavy_attack`
   replaces a weapon's heavy, CombatAnimator), the guard `shield_guard`
-  (Murdock, looped) and the blocked-hit flinch `shield_impact` (Murdock).
+  (Murdock, looped) and the blocked-hit flinch `shield_impact` (Murdock);
+  `LEFT_HAND_TURN` turns the left hand in both so the wooden shield's face is
+  level (Murdock's forearm-mounted shield tipped it 11 degrees down).
   Fists: `fist_hook` / `fist_hook_left` (Crunch, mirrored, twist 30%, root
   motion forward only) and heavy `fist_bash` (Steel's shield bash). The stun
   is `stun_wobble` (Kallari, CombatAnimator.stun_clip). Dual wielding:
   `WeaponData.dual_wield_light_attacks` / `dual_wield_heavy_attack` on the
   dagger hold `dual_slash`, `dual_rising` and `dual_cross` (Countess, two
-  blades), for when an off-hand weapon can be equipped (nothing equips one
+  blades), and `off_hand_position` / `off_hand_rotation_degrees` (the
+  right-hand grip mirrored), for when an off-hand weapon can be equipped (nothing equips one
   or reads these yet). Hit reactions, heavy flinches and the parry guard
   keep their Mixamo / UAL2 clips; the candidates that were tried and left
   out are listed in the script.

@@ -15,6 +15,7 @@ const LOOK_HEIGHT := 0.9
 var out_dir: String = "user://anim_capture"
 var only: Array = []
 
+var _camera_offset: Vector3 = CAMERA_OFFSET
 var _world: Node3D
 var _camera: Camera3D
 var _void: CharacterBody3D
@@ -48,6 +49,7 @@ func _run() -> void:
 		"dual_combo": _dual_combo,
 		"shield_blocked_hits": _shield_blocked_hits,
 		"dual_heavy": _dual_heavy,
+		"dual_closeup": _dual_closeup,
 		"sword_shield_heavy": _sword_shield_heavy,
 		"dagger_heavy": _dagger_heavy,
 		"stun": _stun,
@@ -142,7 +144,7 @@ func _setup() -> void:
 func _process(_delta: float) -> void:
 	if _camera != null and _void != null and is_instance_valid(_void):
 		var at := _void.global_position + Vector3.UP * LOOK_HEIGHT
-		_camera.global_position = at + CAMERA_OFFSET - Vector3.UP * LOOK_HEIGHT
+		_camera.global_position = at + _camera_offset - Vector3.UP * LOOK_HEIGHT
 		_camera.look_at(at)
 
 
@@ -327,7 +329,7 @@ func _equip_dual() -> void:
 		var bone := skeleton.find_bone(&"LeftHand")
 		var hand := BoneFrames.attach(skeleton, &"LeftHand", "OffHandDagger")
 		var target := BoneFrames.hand_target(
-			root, skeleton, bone, dagger.hand_position, dagger.hand_rotation_degrees
+			root, skeleton, bone, dagger.off_hand_position, dagger.off_hand_rotation_degrees
 		)
 		var knife := dagger.model_scene.instantiate() as Node3D
 		hand.add_child(knife)
@@ -335,6 +337,17 @@ func _equip_dual() -> void:
 		m.dress(knife, copy[1])
 	m.set_fist(&"Left", true, true)
 	await _wait(0.4)
+
+
+## Close on the hands: the off-hand dagger's grip, idle then one swing.
+func _dual_closeup() -> void:
+	_camera_offset = Vector3(0.0, -0.25, 1.1)
+	_controller.aim_override = Vector3.BACK
+	await _equip_dual()
+	await _wait(0.6)
+	await _tap_attack()
+	await _wait(0.8)
+	_camera_offset = CAMERA_OFFSET
 
 
 func _dual_combo() -> void:
