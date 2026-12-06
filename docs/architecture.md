@@ -528,6 +528,10 @@ uses).
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
   offered), drop it here, copy one of the `.fbx.import` files' settings
   (bone map, save path, loop) and add it to a library.
+- Root motion: attack and hit clips whose hips travel are baked
+  (`RootMotion` track, see RootMotionComponent); mocap from Cascadeur, CMU
+  or Bandai Namco comes in through the steps in
+  [combat_animation.md](combat_animation.md).
 - Body weights come from Blender's automatic (bone heat) weights
   (`build_void_mh.py`; the old model's `rig_void_creature.py` did the same
   and copied them onto its shorts).
@@ -1292,7 +1296,13 @@ live-pixelated characters.
   released, at any point, after as long a hold as the wielder likes.
   `charge` (0..1) grows over the weapon's `heavy_charge_time` (the max
   charge) and then stays at 1; `is_charging_heavy()`. One press, one
-  attack; holding through recovery does not repeat. No combos.
+  attack; holding through recovery does not repeat.
+- Commitment and combos: `is_committed()` (light wind-up, strike, and the
+  recovery up to the weapon's `cancel_window`, 0.55) holds the body still
+  (`lock_movement_while_committed`). Presses mid-swing are buffered
+  (`buffer_time` 0.35 s) and, once the window opens, cut the recovery and
+  start the next attack (`recovery_canceled`, `chained`). `try_cancel_recovery()`
+  for a dodge. `impact(hit, targets)` when a strike connects unparried.
 - Facing is locked from the start of the wind-up to the end of recovery
   (move but not turn), and the strike uses the locked `aim_vector`.
 - At the strike: `WeaponComponent.perform_attack(kind, charge)` (pays
@@ -1412,15 +1422,58 @@ live-pixelated characters.
   stands in its idle); StunIndicator spins a placeholder ring of stars over
   the head; the player gets a faint red StunVignette.
 
-### HitPause
+### CombatHitStop
 
-`components/combat/hit_pause.gd` · static helper
+`components/combat/combat_hit_stop.gd` · `Node` (one per body, optional on a
+Creature)
 
-- `HitPause.trigger(tree, seconds)` slows `Engine.time_scale` to 0.05 for
-  that many real seconds (a timer that ignores the time scale). VoidCreature
-  triggers it on parries the player takes part in: 0.06 s, perfect 0.1 s.
-  It never stomps on a time scale something else set, and `enabled = false`
-  turns it off (tests that step real frames).
+- `freeze(duration, scale)`: this body's clock runs at `scale` (0.02-0.05)
+  for `duration` real seconds (at most `max_duration`, 0.15); a second freeze
+  only lengthens. `get_time_scale()`, `is_active()`, `clear()`,
+  `freeze_started` / `freeze_ended`. The Creature ticks it with the real
+  step at the end of each physics step and runs the whole body on it
+  (PixelModel `local_time_scale`, MovementComponent `time_scale`, attack
+  timing, CombatAnimator, WeaponVisualComponent). Never touches
+  `Engine.time_scale` or `SceneTree.paused`.
+- Blows: the attacker on `MeleeAttackComponent.impact`, the victim through
+  CombatReceiver, both for the HitData's `hit_stop_duration` /
+  `hit_stop_scale` (WeaponData `light_hit_stop` 0.07, `heavy_hit_stop` 0.1,
+  `hit_stop_scale` 0.03). Parries freeze both duelists (`PARRY` 0.08,
+  `PERFECT_PARRY` 0.12). Replaces the old global `HitPause`.
+- Details and the pipeline: [combat_animation.md](combat_animation.md).
+
+### CombatReceiver
+
+`components/combat/combat_receiver.gd` · `Node`
+
+- On the hurtbox's `hit_received`: freezes its body's CombatHitStop, then
+  (not blocked, swinging, stunned or dead) plays a flinch picked by the side
+  the blow came from (`direction_of`) and its weight:
+  `hit_<front|back|left|right>_<light|heavy>` when the library has it, else
+  `hit_light` / `hit_heavy`, at `reaction_speed` (1.6). `flinched` signal.
+  Took over the hit reaction CombatAnimator used to play.
+
+### RootMotionComponent and RootMotionBaker
+
+`components/animation/root_motion_component.gd` · `Node`;
+`components/animation/root_motion_baker.gd` · static helper
+
+- PixelModel extracts the playing action's root motion with a small
+  AnimationTree on the game-world copy (`RootMotionTree`,
+  `root_motion_track = ^"RootMotion"`, the clips cut down to that track) and
+  `get_root_motion_position()`, in world metres (skeleton `motion_scale` and
+  global basis). `get_root_motion_weight()`: full for a full-body action
+  standing, 0 jogging or upper-body only, times the attack's body_weight.
+- `RootMotionComponent.apply(delta)` (top of every Creature physics step)
+  hands it to MovementComponent (`root_motion_velocity`, `root_motion_weight`);
+  `move_and_slide` stops it at walls; `stop_at_ledges` drops steps off a
+  ledge. `is_driving()`, `driving_changed`. NpcController lets go of its
+  move input while it drives and repaths when it stops.
+- `RootMotionBaker.bake(clip, mode)` moves a clip's ground travel into the
+  `RootMotion` track: from a mocap Root bone (`ROOT_BONE`) or from the hips
+  (`HIPS`, the hips keep their first ground spot). `tools/godot/bake_root_motion.gd`
+  bakes files on disk. Baked: `hook_punch(_left)`, `sword_heavy`,
+  `hit_light`, `hit_heavy`.
 
 ### Relaxed hands
 

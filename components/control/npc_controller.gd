@@ -20,6 +20,11 @@ extends EntityController
 ## The target is noticed by distance alone: no vision cone, line of sight or
 ## hearing yet. Walking follows [member agent]'s path, or a straight line on
 ## maps without navigation. Moves are in world space (view yaw 0).
+## Root motion: while an attack or flinch moves the body by its animation
+## (RootMotionComponent), the brain lets go of the move input and tells the
+## agent the body's real velocity (so others avoid it), and the path is
+## asked for again from wherever the step left it the moment it ends, so
+## walking picks up from there instead of snapping back to the old path.
 
 signal state_changed(previous: State, current: State)
 
@@ -38,6 +43,8 @@ enum State { IDLE, ALERT, CHASE, ATTACK, RETURN }
 @export var parry: ParryComponent
 @export var off_hand: OffHandComponent
 @export var stun: StunComponent
+## Optional: animation moves the body during attacks and flinches.
+@export var root_motion: RootMotionComponent
 
 @export_group("Target")
 ## Only members of this group are attacked.
@@ -115,6 +122,8 @@ var _guard_decided: bool = false
 var _guard_up: bool = false
 ## The target's attack component it listens to.
 var _watched: MeleeAttackComponent
+## Root motion moved the body on the last tick.
+var _root_driven: bool = false
 
 
 ## Ground direction between two points, unit length (zero when they meet).
@@ -161,6 +170,12 @@ func tick(delta: float) -> void:
 	if is_stunned():
 		_release_buttons()
 		return
+	var root_driven := is_root_motion_driving()
+	if _root_driven and not root_driven:
+		# The step put the body somewhere new: path from here, now.
+		_repath_left = 0.0
+		_has_safe_move = false
+	_root_driven = root_driven
 	if agent != null and agent.avoidance_enabled != _uses_avoidance:
 		agent.avoidance_enabled = _uses_avoidance
 	target = _find_target()
@@ -193,8 +208,13 @@ func tick(delta: float) -> void:
 			_holster_weapon()
 	_update_guard(guard_wanted)
 	_block_held = _guard_up or _parry_tap_left > 0.0
+	if root_driven:
+		# The animation has the body: no walking against it.
+		_move = Vector3.ZERO
 	if _move == Vector3.ZERO and _uses_avoidance:
-		agent.velocity = Vector3.ZERO
+		# Moved by root motion, others still see where it is going.
+		var real := Vector3(body.velocity.x, 0.0, body.velocity.z) if root_driven else Vector3.ZERO
+		agent.velocity = real
 		_has_safe_move = false
 
 
@@ -235,6 +255,11 @@ func get_tap_time() -> float:
 
 func is_stunned() -> bool:
 	return stun != null and stun.is_stunned()
+
+
+## Whether an animation's root motion is moving the body now.
+func is_root_motion_driving() -> bool:
+	return root_motion != null and root_motion.is_driving()
 
 
 ## A parry press is planned or under way.

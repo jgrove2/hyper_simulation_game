@@ -14,12 +14,11 @@ var _bodies: Array[Creature] = []
 
 func before_test() -> void:
 	_bodies.clear()
-	HitPause.enabled = false
 
 
 func after_test() -> void:
-	HitPause.enabled = true
-	Engine.time_scale = 1.0
+	# Hit-stops are per body: the game's clock is never touched.
+	assert_float(Engine.time_scale).is_equal(1.0)
 
 
 ## A sword void at [param at], driven by a bare EntityController, aiming at

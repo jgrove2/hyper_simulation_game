@@ -26,6 +26,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not off_hand.blocking:
 		return
+	delta *= model.local_time_scale
 	if _flinch_left > 0.0:
 		_flinch_left -= delta
 		if _flinch_left <= 0.0:

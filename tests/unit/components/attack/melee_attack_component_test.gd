@@ -124,13 +124,67 @@ func test_facing_locked_from_start_to_recovery() -> void:
 	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.READY)
 
 
-func test_holding_through_recovery_does_not_attack_again() -> void:
+func test_holding_through_a_swing_does_not_attack_again() -> void:
+	# One press held from the start: a heavy, struck on release...
 	_run(true, 1.0)
 	_attack.update(false, STEP)
-	# Pressed again during recovery and kept held: no second attack.
-	_run(true, 3.0)
-	assert_int(_started.size()).is_equal(1)
 	assert_int(_struck.size()).is_equal(1)
+	# ...and nothing more while nothing new is pressed.
+	_run(false, 3.0)
+	assert_int(_started.size()).is_equal(1)
+
+
+func test_press_in_early_recovery_waits_for_the_cancel_window() -> void:
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_strike_time)
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
+	# Early recovery: committed, the press is only remembered.
+	assert_bool(_attack.is_committed()).is_true()
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	assert_bool(_attack.has_buffered_press()).is_true()
+	assert_int(_started.size()).is_equal(1)
+	# The window opens: the rest of the recovery is cut and the next swing starts.
+	_run(false, SWORD.light_recovery * SWORD.cancel_window)
+	assert_int(_started.size()).is_equal(2)
+	assert_int(_finished).is_equal(1)
+	assert_bool(_attack.is_attacking()).is_true()
+
+
+func test_buffered_press_held_into_the_window_charges_a_heavy() -> void:
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_strike_time + SWORD.light_recovery * 0.3)
+	_run(true, SWORD.light_recovery * 0.3 + _attack.hold_threshold + 0.05)
+	assert_int(_started.size()).is_equal(2)
+	assert_int(_started[1]).is_equal(WeaponComponent.AttackKind.HEAVY)
+
+
+func test_press_too_long_before_the_window_is_forgotten() -> void:
+	_attack.buffer_time = 0.05
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_strike_time)
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_recovery + 0.1)
+	assert_int(_started.size()).is_equal(1)
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.READY)
+
+
+func test_dodge_cancels_only_late_recovery() -> void:
+	_attack.update(true, STEP)
+	_attack.update(false, STEP)
+	_run(false, SWORD.light_strike_time + SWORD.light_recovery * 0.2)
+	assert_bool(_attack.try_cancel_recovery()).is_false()
+	assert_bool(_facing.locked).is_true()
+	_run(false, SWORD.light_recovery * 0.5)
+	assert_bool(_attack.is_in_cancel_window()).is_true()
+	assert_bool(_attack.is_committed()).is_false()
+	assert_bool(_attack.try_cancel_recovery()).is_true()
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.READY)
+	assert_bool(_facing.locked).is_false()
 
 
 func test_strike_uses_locked_aim() -> void:

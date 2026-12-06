@@ -17,6 +17,10 @@ extends Creature
 ## the hand; CombatAnimator plays attack and hit clips over the locomotion.
 ## VoidAppearanceComponent shows the void's own skin shade, eye colour and
 ## body shapes ([member appearance], else the data's).
+## Feel: a blow that connects freezes attacker and victim alone for a moment
+## (CombatHitStop; CombatReceiver on the victim's side, plus its directional
+## flinch), and so does a parry. Clips with root motion move the body
+## (RootMotionComponent), and a committed blow holds it still meanwhile.
 
 ## This void's own look. Wins over VoidData.appearance, so one NPC can look
 ## different from the rest of its kind (a spawner sets this). Null = use
@@ -39,12 +43,15 @@ var _attack_blocked: bool = false
 @onready var parry: ParryComponent = $ParryComponent
 @onready var weapon_visual: WeaponVisualComponent = $WeaponVisualComponent
 @onready var appearance_component: VoidAppearanceComponent = $VoidAppearanceComponent
+@onready var receiver: CombatReceiver = $CombatReceiver
 
 
 func _ready() -> void:
 	super()
 	weapon.weapon_changed.connect(_on_weapon_changed)
 	attack.struck.connect(_on_struck)
+	attack.impact.connect(_on_impact)
+	attack.parried.connect(_on_swing_parried)
 	parry.parried.connect(_on_parried)
 	if stun != null:
 		attack.stunned.connect(stun.stun)
@@ -178,7 +185,25 @@ func _on_weapon_changed(_new_weapon: WeaponData) -> void:
 	parry.cancel()
 
 
-## A short hit pause marks parries the player takes part in.
-func _on_parried(hit: HitData, perfect: bool) -> void:
-	if is_in_group(&"player") or (hit.source != null and hit.source.is_in_group(&"player")):
-		HitPause.trigger(get_tree(), HitPause.PERFECT_PARRY if perfect else HitPause.PARRY)
+## A committed blow holds the body still: no walking out of a strike.
+func _filter_move_input(input: Vector2) -> Vector2:
+	return Vector2.ZERO if attack.holds_movement() else input
+
+
+## Our blow connected: freeze with the victim (it freezes itself through its
+## CombatReceiver, for the same length).
+func _on_impact(hit: HitData, _targets: Array[HurtboxComponent]) -> void:
+	if hit_stop != null:
+		hit_stop.freeze(hit.hit_stop_duration, hit.hit_stop_scale)
+
+
+## Parries freeze both sides: the defender here...
+func _on_parried(_hit: HitData, perfect: bool) -> void:
+	if hit_stop != null:
+		hit_stop.freeze(CombatHitStop.PERFECT_PARRY if perfect else CombatHitStop.PARRY)
+
+
+## ...and the attacker whose swing was turned aside here.
+func _on_swing_parried(hit: HitData) -> void:
+	if hit_stop != null:
+		hit_stop.freeze(CombatHitStop.PERFECT_PARRY if hit.perfect_parry else CombatHitStop.PARRY)

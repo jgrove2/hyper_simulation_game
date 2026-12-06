@@ -88,6 +88,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# The body's own clock: in a hit-stop the grip and draw freeze with the
+	# hand, so the weapon never turns or lags in a frozen fist.
+	if model != null:
+		delta *= model.local_time_scale
 	if _sheathe_left > 0.0:
 		_sheathe_left -= delta
 		if _sheathe_left <= 0.0:

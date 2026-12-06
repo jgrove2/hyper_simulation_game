@@ -31,6 +31,9 @@ const STRAIGHTEN := {"hook_punch": [0.6, "Right"]}
 const MIRROR := {"hook_punch_left": "hook_punch"}
 ## Bones that only move the whole body about (these clips play in place).
 const DROP: Array[String] = ["Root"]
+## Clips whose hips carry real travel (a lunge into the blow): baked into
+## root motion (RootMotionBaker, HIPS) so the body steps with the feet.
+const ROOT_MOTION: Array[String] = ["hook_punch", "sword_heavy"]
 
 
 func _initialize() -> void:
@@ -42,6 +45,8 @@ func _initialize() -> void:
 			_lean(clip, LEAN[clip_name])
 		if clip != null and STRAIGHTEN.has(clip_name):
 			_straighten(clip, STRAIGHTEN[clip_name][0], STRAIGHTEN[clip_name][1])
+		if clip != null and clip_name in ROOT_MOTION:
+			clip = RootMotionBaker.bake(clip, RootMotionBaker.Mode.HIPS)
 		var path := DIR + clip_name + ".res"
 		if clip == null or ResourceSaver.save(clip, path) != OK:
 			push_error("build_ual2_clips: could not build " + path)

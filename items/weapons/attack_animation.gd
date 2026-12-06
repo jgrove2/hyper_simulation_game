@@ -17,6 +17,18 @@ extends Resource
 @export var contact_time: float = 0.5
 ## Where the follow-through ends; the clip fades out from here.
 @export var end_time: float = 1.0
+## Where the active frames begin: from here to contact_time is crushed into
+## strike_frames frames (AttackTimingWarper). -1 = two thirds of the way from
+## start_time to contact_time.
+@export var strike_start_time: float = -1.0
+## Frames (at 60 fps) the strike from strike_start_time to contact takes.
+@export_range(1, 3) var strike_frames: int = 2
+## Share of the anticipation spent holding the cocked pose just before the
+## strike (a beat of stillness sells the release).
+@export_range(0.0, 0.9, 0.05) var anticipation_hold: float = 0.15
+## How the follow-through settles: 1 = even pace, 2 = quick then slow and
+## weighted, 3 = heavier still.
+@export_range(1.0, 4.0, 0.1) var recovery_weight: float = 2.0
 ## Heavy only: playback speed from the held pose to contact after release
 ## (the hit itself lands on release).
 @export var release_speed: float = 3.0
