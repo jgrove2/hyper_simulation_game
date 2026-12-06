@@ -5,15 +5,42 @@ extends ItemData
 ## hand; this class is for every other slot.
 ##
 ## [member mesh_scene] is for modular clothing: a mesh skinned to the shared
-## Mixamo skeleton. Nothing draws it yet; a clothing visual will listen to
-## EquipmentComponent.equipment_changed and attach it.
+## Mixamo skeleton, drawn on the wearer by ClothingVisualComponent. Each body
+## has its own fitted mesh ([member female_mesh_scene] for void_female). A
+## hooded garment also has hood-up meshes; the wearer chooses which shows
+## (ClothingVisualComponent.hood_up).
 
 @export var slot: EquipmentComponent.Slot = EquipmentComponent.Slot.BODY
 ## Flat armor added to the wearer's hurtbox while worn.
 @export var armor: float = 0.0
-## Clothing mesh on the shared skeleton. Optional; unused until clothing
-## visuals exist.
+## Clothing mesh on the shared skeleton, fitted to void_male (and the default
+## for any other body). Optional: armour without one shows nothing.
 @export var mesh_scene: PackedScene
+## The same garment fitted to void_female. Null = [member mesh_scene].
+@export var female_mesh_scene: PackedScene
+@export_group("Hood")
+## Hood-up look of a hooded garment ([member mesh_scene] is the hood down).
+## Null = no hood.
+@export var hood_up_mesh_scene: PackedScene
+## Hood-up look on void_female. Null = [member hood_up_mesh_scene].
+@export var female_hood_up_mesh_scene: PackedScene
+
+
+## Whether this garment has a hood that can be put up.
+func has_hood() -> bool:
+	return hood_up_mesh_scene != null
+
+
+## The mesh to draw on a body: [param female] picks the void_female fit,
+## [param hood_up] the hood-up look when there is one. Null = nothing to draw.
+func get_mesh_scene(female: bool = false, hood_up: bool = false) -> PackedScene:
+	if hood_up and has_hood():
+		if female and female_hood_up_mesh_scene != null:
+			return female_hood_up_mesh_scene
+		return hood_up_mesh_scene
+	if female and female_mesh_scene != null:
+		return female_mesh_scene
+	return mesh_scene
 
 
 func _get_summary() -> String:

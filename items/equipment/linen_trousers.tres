@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/male/linen_trousers.glb" id="2_male"]
+[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/female/linen_trousers.glb" id="3_female"]
+
+[resource]
+script = ExtResource("1_equipment")
+slot = 5
+armor = 1.0
+mesh_scene = ExtResource("2_male")
+female_mesh_scene = ExtResource("3_female")
+id = &"linen_trousers"
+display_name = "Linen Trousers"
+description = "Loose flax trousers gathered at the ankle."
+weight = 1.0
