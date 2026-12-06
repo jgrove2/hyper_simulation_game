@@ -57,17 +57,26 @@ func _step() -> void:
 	_labels.update()
 
 
-func test_icons_are_crisp_and_at_a_whole_scale() -> void:
-	for item: ItemData in [POTION, CAP, SWORD]:
-		var pickup := _spawn(item, Vector3(5.5, 0, 0))
-		_step()
-		var icon := _labels.get_tag(pickup).icon_rect
-		assert_int(icon.texture_filter).is_equal(CanvasItem.TEXTURE_FILTER_NEAREST)
-		var times := icon.custom_minimum_size / icon.texture.get_size()
-		assert_vector(times).is_equal(times.round())
-		assert_float(times.x).is_equal(times.y)
-		assert_vector(icon.size).is_equal(icon.custom_minimum_size)
-		pickup.free()
+func test_pixel_art_icons_are_crisp_and_at_a_whole_scale() -> void:
+	var pickup := _spawn(CAP, Vector3(5.5, 0, 0))
+	_step()
+	var icon := _labels.get_tag(pickup).icon_rect
+	assert_bool(ItemIcons.is_render(icon.texture)).is_false()
+	assert_int(icon.texture_filter).is_equal(CanvasItem.TEXTURE_FILTER_NEAREST)
+	var times := icon.custom_minimum_size / icon.texture.get_size()
+	assert_vector(times).is_equal(times.round())
+	assert_float(times.x).is_equal(times.y)
+	assert_vector(icon.size).is_equal(icon.custom_minimum_size)
+
+
+func test_model_icons_are_smooth_and_fit_the_tag() -> void:
+	var pickup := _spawn(SWORD, Vector3(5.5, 0, 0))
+	_step()
+	var tag := _labels.get_tag(pickup)
+	var icon := tag.icon_rect
+	assert_bool(ItemIcons.is_render(icon.texture)).is_true()
+	assert_int(icon.texture_filter).is_equal(CanvasItem.TEXTURE_FILTER_LINEAR)
+	assert_vector(icon.custom_minimum_size).is_equal(Vector2.ONE * tag.icon_size)
 
 
 func test_shows_items_near_the_player() -> void:

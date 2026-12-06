@@ -2,23 +2,21 @@ class_name ItemIcons
 extends RefCounted
 ## Finds the icon for an item, in this order:
 ## 1. [member ItemData.icon] when set (hand-made art wins).
-## 2. A render of the item's 3D model ([method ItemData.get_world_model]).
-##    Rendered once per item id as pixel art, the way
-##    PixelModel draws characters and held weapons: toon-shaded into a low-res
-##    capture, then given a 1-texel outline by pixel_display.gdshader. Cached,
-##    so the icon is always the real asset. Draw it with nearest filtering.
+## 2. A render of the item's 3D model ([method ItemData.get_world_model]),
+##    at full resolution with the model's own materials, lit by a sun and
+##    soft ambient light. Rendered once per item id and cached, so the icon is
+##    always the real asset. Draw it with linear filtering.
 ## 3. res://assets/items/icons/<id>.png (placeholder pixel art for items without a
 ##    model yet, e.g. armour).
 ## 4. res://assets/items/icons/unknown_item.png.
 
 const ICON_DIR := "res://assets/items/icons/"
 const UNKNOWN := "res://assets/items/icons/unknown_item.png"
-## Texels per side of rendered icons. A cell draws them 44 px wide: exactly
-## two screen pixels per texel, so every texel is the same size.
-const RENDER_SIZE := 22
-## How far the game camera looks down (CameraRig.pitch_degrees), radians.
-const GAME_PITCH := deg_to_rad(35.0)
-const DISPLAY_SHADER := preload("res://components/visuals/pixel_display.gdshader")
+## Pixels per side of rendered icons: twice a 48 px inventory cell, so they
+## stay sharp when the UI is scaled up.
+const RENDER_SIZE := 96
+## Free room around the model, as a share of the icon.
+const PADDING := 0.08
 
 static var _cache: Dictionary[String, Texture2D] = {}
 static var _host: Node
@@ -46,7 +44,8 @@ static func get_icon(item: ItemData) -> Texture2D:
 	return texture
 
 
-## Whether [param texture] is a live render (not a pixel-art file).
+## Whether [param texture] is a live render (not a pixel-art file). Renders
+## want linear filtering, pixel-art files nearest.
 static func is_render(texture: Texture2D) -> bool:
 	return texture is ViewportTexture
 
@@ -63,20 +62,16 @@ static func _render(key: String, scene: PackedScene) -> Texture2D:
 	var model := scene.instantiate() as Node3D
 	if model == null:
 		return null
-	var capture := _make_viewport("Capture")
+	var viewport := _make_viewport(key)
 	var pivot := Node3D.new()
-	capture.add_child(pivot)
+	viewport.add_child(pivot)
 	pivot.add_child(model)
-	_dress(model)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.environment = _make_environment()
-	capture.add_child(camera)
+	viewport.add_child(camera)
 	_frame(pivot, model, camera)
-	var viewport := _make_viewport(key)
-	# Nested, because inner viewports are drawn before the one around them.
-	viewport.add_child(capture)
-	_add_display(viewport, capture.get_texture())
+	_add_sun(viewport)
 	if _host.is_inside_tree():
 		_host.add_child(viewport)
 	else:
@@ -84,15 +79,14 @@ static func _render(key: String, scene: PackedScene) -> Texture2D:
 	return viewport.get_texture()
 
 
-## A viewport of one texel per icon pixel, with the settings of PixelModel's.
+## A small transparent viewport with a private world for one icon.
 static func _make_viewport(viewport_name: String) -> SubViewport:
 	var viewport := SubViewport.new()
 	viewport.name = viewport_name
 	viewport.size = Vector2i(RENDER_SIZE, RENDER_SIZE)
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
-	viewport.msaa_3d = Viewport.MSAA_DISABLED
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.positional_shadow_atlas_size = 0
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	return viewport
@@ -102,45 +96,18 @@ static func _make_environment() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.87, 0.95)
+	env.ambient_light_energy = 0.55
 	return env
 
 
-## Toon-shades [param model] with PixelModel's own code and default look. The
-## PixelModel never enters the tree, so it builds no capture of its own.
-static func _dress(model: Node3D) -> void:
-	var look := PixelModel.new()
-	# Items stay pixel art: dress the copies for a capture.
-	look.pixel_mode = PixelModel.PixelMode.FULL
-	look.dress(model, true)
-	# The icon camera looks straight ahead, the game's looks down: turn the sun
-	# with it, so a face shown to the player is lit like in the world.
-	var light := look.fallback_light_direction.normalized().rotated(Vector3.RIGHT, GAME_PITCH)
-	for material in look.get_toon_materials():
-		material.set_shader_parameter(&"light_direction", light)
-	look.free()
-
-
-## Fills [param viewport] with [param image], one texel to one texel, through
-## the shader that outlines PixelModel's captures.
-static func _add_display(viewport: SubViewport, image: Texture2D) -> void:
-	var look := PixelModel.new()
-	var material := ShaderMaterial.new()
-	material.shader = DISPLAY_SHADER
-	material.set_shader_parameter(&"outline", look.outline_enabled)
-	material.set_shader_parameter(&"outline_color", look.outline_color)
-	material.set_shader_parameter(&"image", image)
-	look.free()
-	var quad := MeshInstance3D.new()
-	quad.mesh = QuadMesh.new()
-	quad.material_override = material
-	viewport.add_child(quad)
-	var camera := Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 1.0
-	camera.position = Vector3(0.0, 0.0, 1.0)
-	camera.environment = _make_environment()
-	viewport.add_child(camera)
+## A sun from the upper left, in front of the model, like the game's.
+static func _add_sun(viewport: SubViewport) -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(-35.0), 0.0)
+	sun.light_energy = 1.1
+	viewport.add_child(sun)
 
 
 ## Points [param camera] at the model from a three-quarter view. Long thin
@@ -159,12 +126,7 @@ static func _frame(pivot: Node3D, model: Node3D, camera: Camera3D) -> void:
 		pivot.rotation = Vector3(deg_to_rad(20.0), deg_to_rad(-35.0), 0.0)
 	bounds = _bounds(model, pivot.transform)
 	var center := bounds.get_center()
-	# A free texel on every side for the outline.
-	camera.size = maxf(bounds.size.x, bounds.size.y) * RENDER_SIZE / (RENDER_SIZE - 2.0)
-	if is_blade:
-		# Off the diagonal row of texel centres, so crossguards a texel thin
-		# stay joined to the blade.
-		center += Vector3(0.25, 0.25, 0.0) * camera.size / RENDER_SIZE
+	camera.size = maxf(bounds.size.x, bounds.size.y) / (1.0 - 2.0 * PADDING)
 	camera.position = center + Vector3(0.0, 0.0, longest * 3.0 + 1.0)
 	camera.look_at_from_position(camera.position, center, Vector3.UP)
 	camera.far = longest * 6.0 + 10.0

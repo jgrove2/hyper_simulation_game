@@ -97,6 +97,12 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 func show_item(shown: ItemData, count: int = 1, caption: String = "") -> void:
 	item = shown
 	_icon.texture = ItemIcons.get_icon(item)
+	# Model renders are full resolution; only pixel-art files stay crisp.
+	_icon.texture_filter = (
+		CanvasItem.TEXTURE_FILTER_LINEAR
+		if ItemIcons.is_render(_icon.texture)
+		else CanvasItem.TEXTURE_FILTER_NEAREST
+	)
 	_count.text = str(count) if item != null and count > 1 else ""
 	_caption.text = caption if item == null else ""
 	tooltip_text = "" if item == null else item.display_name

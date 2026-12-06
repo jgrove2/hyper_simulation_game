@@ -392,8 +392,8 @@ and `pixel_display.gdshader`
   halo would hang past the face. Changing the mode rebuilds both
   copies. Pixel art stays so it can be switched back on (VoidData
   `pixel_mode`, or `pixel_mode` on the Model node). Items on the ground and
-  inventory icons are still pixel art: ItemCapture and ItemIcons dress
-  their copies with a FULL PixelModel. Soft eye glows find their spots from
+  inventory icons are drawn at full resolution too, with their models' own
+  materials (no PixelModel). Soft eye glows find their spots from
   the mesh's imported materials, so they work on the drawn game-world copy.
 - Rim tuning (when turned on): `void_rim_width` 0.5 and a
   `void_rim_strength` around 1.6 make the outline read at
@@ -1178,11 +1178,14 @@ layer 4 `items`, mask world + items)
 - Look: `ItemData.get_world_model()` (`model`; weapons and shields fall back
   to their `model_scene`), else placeholder boxes, built by `PickupModel`; centred on the body with a collision box fitted to it (at
   least 0.05 m thick for models, 0.08 m for boxes).
-- Drawn as pixel art by `ItemCapture`, one shared low-res capture per
-  viewport that uses PixelModel's toon look, texel size and outline. It
-  redraws only on a change; the mesh in the world only casts the shadow.
-- `set_highlighted(on)`: an `ItemOutline`, a ring of whole texels around the
-  item's picture, ignoring depth (grass and ground don't eat the line).
+- Drawn straight into the 3D scene at full resolution with the model's own
+  imported materials (no pixel capture); it casts its own shadow.
+- `set_highlighted(on)`: an `ItemOutline`, an inverted hull
+  (`Mesh.create_outline`) around each of the item's meshes in a flat glow
+  colour; the item's own materials are left untouched.
+- Inventory and loot-tag icons (`ItemIcons`) are 96 px renders of the model
+  with its own materials, drawn with linear filtering. Items without a model
+  still use their hand-drawn pixel-art PNG, drawn with nearest filtering.
 
 ### Looting and containers
 
