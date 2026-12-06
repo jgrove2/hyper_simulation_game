@@ -264,8 +264,8 @@ func _jog_attacks(loadout: String) -> void:
 	await _wait(0.6)
 
 
-## Draw, then sheathe, through the game's own flow. Dual: the sword draws;
-## the off-hand dagger has no holster or draw yet and stays in the hand.
+## Draw, then sheathe, through the game's own flow. Dual: the sword draws,
+## then the off-hand dagger; sheathing puts the dagger away first.
 func _draw_sheathe_with(loadout: String) -> void:
 	match loadout:
 		"dagger":
@@ -274,13 +274,12 @@ func _draw_sheathe_with(loadout: String) -> void:
 			_void.get(&"weapon").equip(load(SWORD))
 			_void.get(&"off_hand").equip(load(SHIELD))
 		"dual":
-			await _equip_dual()
-			_void.get(&"weapon_visual").sheathe(false)
+			await _equip_dual(false)
 	await _wait(0.5)
 	_void.get(&"weapon_visual").toggle()
-	await _wait(1.6)
+	await _wait(2.6 if loadout == "dual" else 1.6)
 	_void.get(&"weapon_visual").toggle()
-	await _wait(1.6)
+	await _wait(2.8 if loadout == "dual" else 1.6)
 
 
 func _sword_combo() -> void:
@@ -366,31 +365,14 @@ func _sword_shield_heavy() -> void:
 	await _wait(1.4)
 
 
-## Sword in the right hand and, for the look only, a dagger in the left: the
-## game has no off-hand weapon slot yet, so the sword plays the dagger's
-## dual-wield attacks and the dagger model is pinned to the left hand here.
-func _equip_dual() -> void:
-	var sword := (load(SWORD) as WeaponData).duplicate() as WeaponData
-	var dagger := load(DAGGER) as WeaponData
-	sword.light_attacks = dagger.dual_wield_light_attacks
-	sword.heavy_attack = dagger.dual_wield_heavy_attack
-	_void.get(&"weapon").equip(sword)
+## Sword in the right hand and the dagger in the off hand (dual wielding):
+## drawn, both in hand, unless [param drawn] is false.
+func _equip_dual(drawn: bool = true) -> void:
+	_void.get(&"weapon").equip(load(SWORD))
+	_void.get(&"off_hand").equip_weapon(load(DAGGER))
 	await _wait(0.1)
-	_void.get(&"weapon_visual").draw(false)
-	var m: PixelModel = _void.get(&"visual")
-	for copy in m.get_model_copies():
-		var root: Node3D = copy[0]
-		var skeleton := BoneFrames.find_skeleton(root)
-		var bone := skeleton.find_bone(&"LeftHand")
-		var hand := BoneFrames.attach(skeleton, &"LeftHand", "OffHandDagger")
-		var target := BoneFrames.hand_target(
-			root, skeleton, bone, dagger.off_hand_position, dagger.off_hand_rotation_degrees
-		)
-		var knife := dagger.model_scene.instantiate() as Node3D
-		hand.add_child(knife)
-		knife.transform = BoneFrames.bone_offset(root, skeleton, bone, target)
-		m.dress(knife, copy[1])
-	m.set_fist(&"Left", true, true)
+	if drawn:
+		_void.get(&"weapon_visual").draw(false)
 	await _wait(0.4)
 
 

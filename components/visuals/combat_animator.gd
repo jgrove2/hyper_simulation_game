@@ -214,18 +214,29 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	_strike_speed = -1.0
 	current = null
 	var data := weapon.get_active_weapon() if weapon != null else null
+	# Dual wielding: a weapon in the off hand brings its two-handed set.
+	var off_weapon := off_hand.weapon if off_hand != null else null
+	var lights: Array[AttackAnimation] = []
+	var heavy_attack: AttackAnimation = null
+	if data != null:
+		lights = data.light_attacks
+		heavy_attack = data.heavy_attack
+	if data != null and off_weapon != null and not off_weapon.dual_wield_light_attacks.is_empty():
+		lights = off_weapon.dual_wield_light_attacks
+		if off_weapon.dual_wield_heavy_attack != null:
+			heavy_attack = off_weapon.dual_wield_heavy_attack
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
-			current = data.heavy_attack
+			current = heavy_attack
 			# A shield on the arm can bring its own heavy (one that keeps the
 			# shield tucked in).
 			var shield := off_hand.shield if off_hand != null else null
 			if shield != null and shield.heavy_attack != null and data.model_scene != null:
 				current = shield.heavy_attack
-		elif not data.light_attacks.is_empty():
+		elif not lights.is_empty():
 			if _idle_time > combo_reset_time:
 				light_index = 0
-			current = data.light_attacks[light_index % data.light_attacks.size()]
+			current = lights[light_index % lights.size()]
 			light_index += 1
 	_idle_time = 0.0
 	if current == null or model == null or not model.has_action(current.clip):

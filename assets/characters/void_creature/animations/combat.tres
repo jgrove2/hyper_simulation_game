@@ -32,6 +32,8 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_bash.res" id="35_fist_bash"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_shield_heavy.res" id="40_sword_shield_heavy"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_impact.res" id="41_shield_impact"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_draw_left.res" id="50_sword_draw_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_sheathe_left.res" id="51_sword_sheathe_left"]
 
 [resource]
 _data = {
@@ -66,5 +68,7 @@ _data = {
 &"fist_hook_left": ExtResource("34_fist_hook_left"),
 &"fist_bash": ExtResource("35_fist_bash"),
 &"sword_shield_heavy": ExtResource("40_sword_shield_heavy"),
-&"shield_impact": ExtResource("41_shield_impact")
+&"shield_impact": ExtResource("41_shield_impact"),
+&"sword_draw_left": ExtResource("50_sword_draw_left"),
+&"sword_sheathe_left": ExtResource("51_sword_sheathe_left")
 }

@@ -547,11 +547,21 @@ uses).
   Fists: `fist_hook` / `fist_hook_left` (Crunch, mirrored, twist 30%, root
   motion forward only) and heavy `fist_bash` (Steel's shield bash). The stun
   is `stun_wobble` (Kallari, CombatAnimator.stun_clip). Dual wielding:
-  `WeaponData.dual_wield_light_attacks` / `dual_wield_heavy_attack` on the
-  dagger hold `dual_slash`, `dual_rising` and `dual_cross` (Countess, two
-  blades), and `off_hand_position` / `off_hand_rotation_degrees` (the
-  right-hand grip mirrored), for when an off-hand weapon can be equipped (nothing equips one
-  or reads these yet). Hit reactions, heavy flinches and the parry guard
+  `OffHandComponent.equip_weapon` puts a one-handed weapon in the off hand
+  (it and a shield take turns). A second `WeaponVisualComponent`
+  (`OffHandWeaponVisualComponent`, `is_off_hand`) shows it with
+  `WeaponData.off_hand_*`: left-hand grip (the right-hand grip mirrored),
+  scabbard on the right hip, and the draw clips' `_left` copies
+  (`sword_draw_left`, `sword_sheathe_left`, built by
+  `tools/godot/build_off_hand_clips.gd`: mirrored, right arm held in the armed
+  idle). The main visual draws first and then has the off hand draw; it
+  sheathes the off hand first. While both hands are armed CombatAnimator
+  plays the off-hand weapon's `dual_wield_light_attacks` /
+  `dual_wield_heavy_attack` (the dagger's `dual_slash`, `dual_rising`,
+  `dual_cross`, Countess, two blades). Not done yet: the equipment UI has no
+  off-hand weapon slot, and the off-hand weapon deals no hits of its own (the
+  main weapon's hitbox and damage cover both). A main-hand dagger hangs on
+  the left hip and draws like the sword. Hit reactions, heavy flinches and the parry guard
   keep their Mixamo / UAL2 clips; the candidates that were tried and left
   out are listed in the script.
 - To add a clip: download from Mixamo (FBX, without skin, In Place if
