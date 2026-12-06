@@ -719,6 +719,15 @@ stateDiagram-v2
 - Camera yaw 0 looks north. Input (x right, y down the screen) rotated by the
   camera yaw gives the world direction, so W is always up the screen.
 - Turning the camera alone doesn't turn a character standing at ease.
+- Rocks: `worlds/shared/props/rocks/<kind>_v<n>.tscn`, one StaticBody3D per
+  Everything Library rock (CC BY 4.0, credit David OReilly; see
+  `assets/props/geology/README.md`), scaled to game size with its base on
+  y = 0, a convex hull collider and the `grass_blocker` group (small rocks are
+  drawn only). Built by `tools/godot/build_rock_props.gd`. A world puts them
+  under a node in `navigation_source`; rebake its navigation mesh after moving
+  any (`tools/godot/bake_zoo_navigation.gd` for the zoo).
+- Pebbles and other clutter: `PropScatter` (`worlds/shared/props/prop_scatter.gd`)
+  spreads models over a rectangle as MultiMeshes, seeded, with spots kept clear.
 
 ### MovementComponent
 
@@ -952,9 +961,11 @@ res://
   worlds/              world.gd (World, the root of every world)
   worlds/maps/         map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
   worlds/zoo/          zoo.tscn (a World), zoo_navigation_mesh.tres
-  worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd)
+  worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd),
+                       props/ (prop_scatter.gd, rocks/)
   assets/characters/   shared/ (bone maps, ragdoll profile), void_creature/ (rigged .glb,
                        animations/, body_shapes/, source/), wolf/
+  assets/props/        geology/ (rocks/, pebbles/, LICENSE.txt, credits README)
   assets/items/        weapons/ (sword/, dagger/), shields/ (shield/), consumables/, icons/
   tests/unit/          mirrors the source folders (see Tests)
   tests/integration/  tests/e2e/
