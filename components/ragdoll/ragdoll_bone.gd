@@ -9,9 +9,13 @@ enum Joint { PIN, CONE, HINGE }
 
 @export var bone_name: StringName = &""
 @export var mass: float = 1.0
+## Bones outside this one's chain that move with it as they lay when it
+## died: the animal rigs' IK foot roots, which carry the paws.
+@export var carries: Array[StringName] = []
 
 @export_group("Shape")
 @export var shape: Shape = Shape.CAPSULE
+## Sizes and offset are in metres, even on a scaled skeleton.
 ## Capsule: radius and full length (along the bone's Y).
 @export var radius: float = 0.05
 @export var length: float = 0.2
@@ -26,8 +30,10 @@ enum Joint { PIN, CONE, HINGE }
 ## own length, in degrees.
 @export_range(0.0, 180.0) var swing_span: float = 45.0
 @export_range(0.0, 180.0) var twist_span: float = 30.0
-## Hinge: the axis it turns about, in the model's rest pose (x = the
-## character's left, y = up, z = front), and how far (degrees, 0 = rest).
+## Hinge: the axis it turns about, in the skeleton's rest space (humanoid:
+## x = the character's left, y = up, z = front; the Z-up animal rigs share
+## its x), and how far (degrees, 0 = rest; positive turns by the right-hand
+## rule about the axis).
 @export var hinge_axis: Vector3 = Vector3.RIGHT
 @export_range(-180.0, 180.0) var hinge_lower: float = 0.0
 @export_range(-180.0, 180.0) var hinge_upper: float = 130.0

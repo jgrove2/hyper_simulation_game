@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const CREATURE := preload("res://entities/creatures/creature.tscn")
 const WOLF := preload("res://entities/creatures/wolf/wolf.tscn")
+const DEER := preload("res://entities/creatures/deer/deer.tscn")
 
 var _profile: RagdollProfile = load("res://assets/characters/shared/humanoid_ragdoll.tres")
 var _ground: StaticBody3D
@@ -204,9 +205,10 @@ func test_stops_at_the_profiles_time_limit() -> void:
 	assert_bool(creature.ragdoll.is_settled()).is_true()
 
 
-func test_body_mode_tumbles_a_model_without_a_skeleton() -> void:
+func test_body_mode_tumbles_a_model_without_a_profile() -> void:
 	var creature := _spawn(WOLF)
 	var model := creature.visual as PixelModel
+	creature.ragdoll.profile = null
 	creature.ragdoll.activate(Vector3(120, 30, 0))
 	assert_int(creature.ragdoll.mode).is_equal(RagdollComponent.Mode.BODY)
 	assert_int(creature.ragdoll.get_bodies().size()).is_equal(1)
@@ -220,6 +222,80 @@ func test_body_mode_tumbles_a_model_without_a_skeleton() -> void:
 	# On its side, in the drawn copy as in the world.
 	for path in ["Capture/Pivot/Fall", "ShadowPivot/Fall"]:
 		assert_float(absf((model.get_node(path) as Node3D).global_basis.y.y)).is_less(0.3)
+
+
+func test_animals_have_their_own_jointed_profiles() -> void:
+	for scene: PackedScene in [WOLF, DEER]:
+		var creature := scene.instantiate() as Creature
+		add_child(creature)
+		var profile := creature.ragdoll.profile
+		assert_object(profile).is_not_null()
+		assert_object(profile).is_not_same(_profile)
+		var skeleton := (creature.visual as PixelModel).get_simulation_skeleton()
+		var mass := 0.0
+		for bone in profile.bones:
+			assert_int(skeleton.find_bone(bone.bone_name)).is_greater_equal(0)
+			mass += bone.mass
+		assert_float(mass).is_between(30.0, 120.0)
+		# The torso first: it takes the push.
+		assert_str(String(profile.bones[0].bone_name)).is_equal("Back")
+		creature.free()
+
+
+func test_animals_fall_limp_and_keep_their_size() -> void:
+	for scene: PackedScene in [WOLF, DEER]:
+		var creature := _spawn(scene)
+		var model := creature.visual as PixelModel
+		var skeleton := model.get_simulation_skeleton()
+		await _frames(5)
+		var source: Node3D = auto_free(Node3D.new())
+		add_child(source)
+		source.global_position = Vector3(-1, 0, 0)
+		creature.hurtbox.receive_hit(_hit(source, 2.0))
+		assert_int(creature.ragdoll.mode).is_equal(RagdollComponent.Mode.BONES)
+		assert_int(creature.ragdoll.get_bodies().size()).is_equal(
+			creature.ragdoll.profile.bones.size()
+		)
+		# Bodies start where their bones are (the armature is scaled 32x, the
+		# bodies are not).
+		for body in creature.ragdoll.get_bodies():
+			var bone := body as PhysicalBone3D
+			assert_vector(bone.global_basis.get_scale()).is_equal_approx(
+				Vector3.ONE, Vector3.ONE * 0.01
+			)
+		await _until_settled(creature.ragdoll)
+		var head := skeleton.find_bone("Head")
+		var head_pose := skeleton.global_transform * skeleton.get_bone_global_pose(head)
+		assert_float(head_pose.origin.y).is_less(0.35)
+		assert_float(model.get_ragdoll_focus().x).is_greater(0.1)
+		# The bones moved by physics keep the armature's scale, so the mesh
+		# is not shrunk onto its bones.
+		for bone in creature.ragdoll.profile.bones:
+			var pose := skeleton.global_transform * skeleton.get_bone_global_pose(
+				skeleton.find_bone(bone.bone_name)
+			)
+			var rest := skeleton.global_transform * skeleton.get_bone_global_rest(
+				skeleton.find_bone(bone.bone_name)
+			)
+			assert_float(pose.basis.get_scale().x).is_equal_approx(rest.basis.get_scale().x, 0.01)
+		# The paws hang off IK root bones, not the legs: they must come along.
+		for pair in [["FF.L", "FrontLowerLeg.L"], ["FFB.R", "BackLowerLeg.R"]]:
+			var paw := skeleton.find_bone(pair[0])
+			var leg := skeleton.find_bone(pair[1])
+			var reach := (
+				skeleton.get_bone_global_rest(paw).origin.distance_to(
+					skeleton.get_bone_global_rest(leg).origin
+				)
+			)
+			var now := (
+				skeleton.get_bone_global_pose(paw).origin.distance_to(
+					skeleton.get_bone_global_pose(leg).origin
+				)
+			)
+			assert_float(now).is_equal_approx(reach, reach * 0.35)
+		assert_array(creature.find_children("RagdollCarry", "", true, false)).is_empty()
+		_creature.free()
+		_creature = null
 
 
 func test_body_mode_uses_the_capsule_without_a_model() -> void:

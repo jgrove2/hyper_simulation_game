@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://bitebdpbpwcfy"]
 
 [ext_resource type="Script" uid="uid://dhd5dj1lq7qi5" path="res://entities/creatures/creature_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://assets/characters/wolf/wolf_ragdoll.tres" id="2_ragdoll"]
 
 [resource]
 script = ExtResource("1_data")
+ragdoll_profile = ExtResource("2_ragdoll")
 display_name = "Wolf"
 walk_speed = 5.0
 max_health = 90.0

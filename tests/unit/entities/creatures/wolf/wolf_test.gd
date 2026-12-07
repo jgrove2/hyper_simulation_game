@@ -67,7 +67,7 @@ func test_death_ragdolls_for_good() -> void:
 	var wolf := _spawn()
 	wolf.health.take_damage(10000.0)
 	assert_bool(wolf.ragdoll.is_active()).is_true()
-	assert_int(wolf.ragdoll.mode).is_equal(RagdollComponent.Mode.BODY)
+	assert_int(wolf.ragdoll.mode).is_equal(RagdollComponent.Mode.BONES)
 	await get_tree().process_frame
 	assert_bool(wolf.collision.disabled).is_true()
 	assert_bool(wolf.hurtbox_shape.disabled).is_true()
