@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="CreatureData" format=3]
 
 [ext_resource type="Script" path="res://entities/creatures/creature_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://assets/characters/deer/deer_ragdoll.tres" id="2_ragdoll"]
 
 [resource]
 script = ExtResource("1_data")
+ragdoll_profile = ExtResource("2_ragdoll")
 display_name = "Deer"
 walk_speed = 5.8
 acceleration_time = 0.22

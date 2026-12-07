@@ -230,7 +230,7 @@ func _start_bones(skeleton: Skeleton3D, impulse: Vector3) -> void:
 	for source in profile.bones:
 		if skeleton.find_bone(source.bone_name) >= 0:
 			sources.append(source)
-			_bones.append(_make_bone(source))
+			_bones.append(_make_bone(source, skeleton))
 	# Joint limits are measured from the pose the joint is made in, so make
 	# them in the rest pose. Starting the simulation moves the bones to
 	# the pose the skeleton is in.
@@ -247,7 +247,7 @@ func _start_bones(skeleton: Skeleton3D, impulse: Vector3) -> void:
 		_bones[i].apply_central_impulse(impulse / pushed)
 
 
-func _make_bone(source: RagdollBone) -> PhysicalBone3D:
+func _make_bone(source: RagdollBone, skeleton: Skeleton3D) -> PhysicalBone3D:
 	var bone := PhysicalBone3D.new()
 	bone.name = "Ragdoll" + String(source.bone_name)
 	bone.bone_name = source.bone_name
@@ -257,7 +257,13 @@ func _make_bone(source: RagdollBone) -> PhysicalBone3D:
 	bone.friction = 0.9
 	bone.collision_layer = profile.collision_layer
 	bone.collision_mask = RagdollProfile.RAGDOLL_MASK
-	bone.body_offset = Transform3D(Basis.IDENTITY, source.offset)
+	# Physics bodies are never scaled, but a bone may be (the animals'
+	# imported armatures are 32x). Unscaling the body offset keeps the body at
+	# scale 1 and gives the bone its scale back when the body moves it; the
+	# offset itself is in metres.
+	var rest := skeleton.get_bone_global_rest(skeleton.find_bone(source.bone_name))
+	var scale := maxf((skeleton.global_basis * rest.basis).get_scale().x, 0.0001)
+	bone.body_offset = Transform3D(Basis.from_scale(Vector3.ONE / scale), source.offset / scale)
 	var shape := CollisionShape3D.new()
 	shape.shape = source.make_shape()
 	bone.add_child(shape)

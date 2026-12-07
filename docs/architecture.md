@@ -200,7 +200,7 @@ drawn by a `PixelModel`
 
 - The wolf has 90 health, 80 stamina, a 5 m/s chase speed, an upright movement
   capsule and a horizontal hurtbox that turns with its facing. It recoils
-  when hit and tumbles in one piece (BODY ragdoll) when killed. It has
+  when hit and falls limp (BONES ragdoll, `wolf_ragdoll.tres`) when killed. It has
   an `EditorPreview` (`CharacterPreview`) like the void NPC: its PixelModel's
   model and its body's name, no warning (it takes no config). In the
   `animal` group. The zoo places it side-on (its FacingComponent's
@@ -223,7 +223,8 @@ drawn by a `PixelModel`
 
 `entities/creatures/deer/deer.tscn` inherits `Creature` and uses the rigged
 Quaternius deer (CC0). Its visual states use the model's graze, walk, gallop
-and hit reaction clips. It uses the shared hurtbox and body ragdoll.
+and hit reaction clips. It uses the shared hurtbox and falls limp when
+killed (BONES ragdoll, `deer_ragdoll.tres`).
 [Asset source](https://poly.pizza/m/T6Cs7tmMHJ)
 
 `SkittishAnimalController` chooses reachable wander destinations near the
@@ -461,7 +462,7 @@ and `pixel_display.gdshader`
   one PhysicalBone3D per RagdollBone on the shadow skeleton and starts them in
   the pose the creature died in. Joints are made in the rest pose, with limits
   widened to hold the death pose. Hips and chest take the push.
-- BODY mode (no profile or skeleton: the wolf): one RigidBody3D, a box round
+- BODY mode (no profile or no skeleton): one RigidBody3D, a box round
   the model (the creature's own shape without a model), tipped onto its side.
 - Settled = no body has moved more than 2 cm or turned 0.06 rad for 0.25 s,
   all are asleep, or `max_simulation_time` (4 s) passed. The pose is then
@@ -471,6 +472,15 @@ and `pixel_display.gdshader`
 - `humanoid_ragdoll.tres`: 11 bodies (hips, chest, head, upper and lower arms
   and legs, 59 kg). Hands and feet ride on the forearms and shins, so a held
   weapon stays in the hand. Elbows and knees are hinges, the rest cones.
+- `assets/characters/wolf/wolf_ragdoll.tres` (16 bodies, 50 kg) and
+  `assets/characters/deer/deer_ragdoll.tres` (15 bodies, 79 kg), for the
+  Quaternius quadruped rig: boxes on `Back` (hips) and `Torso2` (chest), then
+  neck, head, upper and lower legs and the tail. Elbows, stifles and hocks are
+  hinges about the rig's x (positive = the paw swings back), the rest cones.
+- Sizes and offsets in a profile are metres. The animal armatures are scaled
+  32x; bodies are never scaled, so each body offset carries the inverse of the
+  bone's scale and the bone gets its scale back when physics moves it.
+  Hinge axes are in the skeleton's rest space.
 
 ### Void creature model and rig
 
