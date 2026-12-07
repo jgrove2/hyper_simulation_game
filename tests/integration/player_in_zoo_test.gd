@@ -165,13 +165,18 @@ func test_player_sword_kills_the_npc_which_stays_dead() -> void:
 	var npc := _npc(zoo)
 	zoo.player.weapon.equip(load("res://items/weapons/generic_sword.tres"))
 	zoo.player.weapon_visual.draw(false)
-	zoo.player.global_position = npc.global_position + Vector3(0, 0, 1)
+	zoo.player.global_position = npc.global_position + Vector3(0, 0, 0.95)
 	var brain := zoo.player.controller
 	brain.aim_override = Vector3.FORWARD
-	brain.attack_override = true
-	await runner.simulate_frames(2)
-	brain.attack_override = false
-	await runner.simulate_frames(20, 20)
+	# The blade itself has to touch: the combo's swings cross different
+	# parts of the front, so give it the whole combo.
+	for swing in 3:
+		brain.attack_override = true
+		await runner.simulate_frames(2)
+		brain.attack_override = false
+		await runner.simulate_frames(30, 20)
+		if npc.health.current_health < npc.health.max_health:
+			break
 	assert_float(npc.health.current_health).is_less(npc.health.max_health)
 	npc.health.take_damage(10000.0)
 	assert_bool(npc.health.is_dead()).is_true()

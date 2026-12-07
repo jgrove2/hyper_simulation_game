@@ -29,6 +29,16 @@ var source: Node = null
 var hit_stop_duration: float = 0.0
 var hit_stop_scale: float = CombatHitStop.DEFAULT_SCALE
 
+## Where the weapon touched this target (set per target by HitboxComponent
+## when the swing is tracked; [member has_contact] false for an area strike).
+## World space.
+var has_contact: bool = false
+var contact_point: Vector3 = Vector3.ZERO
+## Unit direction the weapon was moving at the contact (zero when unknown).
+var contact_motion: Vector3 = Vector3.ZERO
+## The weapon met this target's raised shield, not its body.
+var struck_shield: bool = false
+
 ## Set by the target's HurtboxComponent while the hit is received:
 ## Turned aside by a parry (no damage, stun or knockback).
 var parried: bool = false

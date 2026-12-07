@@ -320,3 +320,96 @@ func test_normal_parry_only_plays_the_recovery() -> void:
 	var stun := _parried_swing(false)
 	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
 	assert_bool(stun.is_stunned()).is_false()
+
+
+# --- Weapon contact ------------------------------------------------------------------
+
+
+## A hitbox tracking a blade that stays where [member _blade] says.
+var _blade: Array[PackedVector3Array] = []
+
+
+func _tracked_hitbox() -> HitboxComponent:
+	var hitbox := HitboxComponent.new()
+	hitbox.segment_source = func() -> Array[PackedVector3Array]: return _blade
+	hitbox.set_physics_process(false)
+	_root.add_child(hitbox)
+	_attack.hitbox = hitbox
+	_blade = [PackedVector3Array([Vector3(0.3, 1, 0), Vector3(1.2, 1, 0)])]
+	return hitbox
+
+
+func test_active_frames_make_the_weapon_live_once_and_spend_stamina_once() -> void:
+	var hitbox := _tracked_hitbox()
+	var before := _stamina.current_stamina
+	_run(true, STEP)
+	_run(false, STEP)
+	assert_bool(_attack.is_attacking()).is_true()
+	_attack.begin_active()
+	assert_bool(_attack.is_live()).is_true()
+	assert_object(hitbox.swing_hit).is_not_null()
+	var hit := hitbox.swing_hit
+	_attack.begin_active()
+	assert_object(hitbox.swing_hit).is_same(hit)
+	_run(false, SWORD.light_strike_time + STEP)
+	# The strike keeps the live hit: no second one, no second cost.
+	assert_object(hitbox.swing_hit).is_same(hit)
+	assert_float(_stamina.current_stamina).is_equal_approx(
+		before - _weapon.get_stamina_cost(WeaponComponent.AttackKind.LIGHT), 0.001
+	)
+	assert_array(_struck).has_size(1)
+	_attack.end_active()
+	assert_bool(_attack.is_live()).is_false()
+
+
+func test_no_active_frames_means_live_from_the_strike_to_the_end() -> void:
+	var hitbox := _tracked_hitbox()
+	_run(true, STEP)
+	_run(false, SWORD.light_strike_time + 2 * STEP)
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
+	assert_bool(_attack.is_live()).is_true()
+	_run(false, SWORD.light_recovery + STEP)
+	assert_bool(hitbox.is_swinging()).is_false()
+
+
+func test_a_charging_heavy_is_not_live() -> void:
+	_tracked_hitbox()
+	_run(true, _attack.hold_threshold + 2 * STEP)
+	assert_bool(_attack.is_charging_heavy()).is_true()
+	_attack.begin_active()
+	assert_bool(_attack.is_live()).is_false()
+
+
+func test_a_contact_freezes_on_impact_and_a_perfect_parry_ends_the_swing() -> void:
+	var hitbox := _tracked_hitbox()
+	var impacts: Array = []
+	_attack.impact.connect(func(hit: HitData, _t: Array[HurtboxComponent]) -> void: impacts.append(hit))
+	var stuns: Array = []
+	_attack.stunned.connect(func(seconds: float) -> void: stuns.append(seconds))
+	_run(true, STEP)
+	_run(false, STEP)
+	_attack.begin_active()
+	var target := HurtboxComponent.new()
+	_root.add_child(target)
+	var hit := hitbox.swing_hit
+	hitbox.contact_made.emit(target, hit, 5.0)
+	assert_array(impacts).has_size(1)
+	hit.parried = true
+	hit.perfect_parry = true
+	hit.parry_stun_duration = 1.5
+	hitbox.contact_made.emit(target, hit, 0.0)
+	assert_array(stuns).contains_exactly([1.5])
+	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.READY)
+	assert_bool(hitbox.is_swinging()).is_false()
+
+
+func test_untracked_weapon_strikes_the_area_at_once() -> void:
+	var hitbox := _tracked_hitbox()
+	hitbox.track_weapon = false
+	_run(true, STEP)
+	_run(false, STEP)
+	_attack.begin_active()
+	assert_bool(_attack.is_live()).is_false()
+	_run(false, SWORD.light_strike_time + STEP)
+	assert_array(_struck).has_size(1)
+	assert_bool(hitbox.is_swinging()).is_false()

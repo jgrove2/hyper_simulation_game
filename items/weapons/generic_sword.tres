@@ -55,7 +55,7 @@ body_weight = 0.8
 [resource]
 script = ExtResource("4_hm21d")
 base_damage = 14.0
-hit_radius = 1.4
+hit_radius = 1.15
 light_stamina_cost = 12.0
 heavy_stamina_cost = 28.0
 required_skill = &"swords"

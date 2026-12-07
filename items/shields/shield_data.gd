@@ -20,7 +20,9 @@ extends ItemData
 @export_group("Block")
 ## Share of the damage a blocked hit loses.
 @export_range(0.0, 1.0) var damage_reduction: float = 0.7
-## Width of the protected arc in front of the wielder.
+## Width of the protected arc in front of the wielder, for blows without a
+## contact point (area strikes). A tracked blade is blocked only by meeting
+## the shield itself (ShieldGuard).
 @export_range(0.0, 360.0) var block_arc_degrees: float = 120.0
 ## Stamina spent per point of damage taken out of a hit. What stamina can't
 ## pay for gets through as damage.
@@ -29,6 +31,10 @@ extends ItemData
 @export_range(0.0, 1.0) var move_multiplier: float = 0.6
 ## Seconds the wielder is stunned when a blocked hit empties their stamina.
 @export var guard_break_stun: float = 0.6
+
+## Metres the struck face (ShieldGuard) reaches past the model on every side:
+## a blade glancing off the rim counts as blocked.
+@export var guard_padding: float = 0.1
 
 @export_group("Animation")
 ## Guard pose held while blocking (a looping clip).

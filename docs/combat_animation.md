@@ -83,6 +83,23 @@ be for the attack's phase and plays it there:
   weapon's recovery, never so fast that the action layer starts fading out
   before `end_time`.
 
+### Active frames (weapon contact)
+
+Damage comes from the weapon itself touching a body. Each `AttackAnimation`
+marks its active frames in clip time: `active_start_time` (-1 = the strike
+start, where the warper's crushed strike begins) to `active_end_time` (-1 =
+a third of the way from contact to the end). CombatAnimator watches the
+clip and calls `MeleeAttackComponent.begin_active` / `end_active`; the
+HitboxComponent sweeps the blade in between (see architecture.md,
+HitboxComponent). So the clip, not a timer, decides when the blade hurts,
+and a hit lands on the frame the blade reaches the body, which may be a
+frame or two before the strike moment. Clips that should hurt earlier or
+later (a long follow-through, a lunge) set the two times. The clip also
+decides where: the sword's swing A and C sweep the wielder's right half and
+end near the aim, so they catch a body at its right flank;
+`tools/godot/probe_weapon_contact.gd` prints the reach and sweep of every
+attack.
+
 ### Buffering and cancel windows
 
 - `MeleeAttackComponent.is_committed()`: a light wind-up and strike, and the

@@ -67,6 +67,7 @@ light_recovery = 0.38
 heavy_charge_time = 0.45
 heavy_release_time = 0.14
 heavy_recovery = 0.56
+strike_bones = Array[StringName]([&"RightHand", &"LeftHand"])
 light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_left"), SubResource("Resource_punch_right")])
 heavy_attack = SubResource("Resource_hook")
 heavy_attack_alt = SubResource("Resource_hook_left")

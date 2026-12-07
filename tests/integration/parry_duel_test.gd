@@ -43,6 +43,10 @@ func _prepare(creature: Creature, at: Vector3) -> void:
 	creature.stun.set_physics_process(false)
 	creature.movement.gravity = 0.0
 	creature.global_position = at
+	# Stepped by hand, the skeleton never updates its attachments: swings
+	# land as area strikes (weapon_contact_test covers the tracked blade).
+	if creature is VoidCreature:
+		(creature as VoidCreature).hitbox.track_weapon = false
 	_bodies.append(creature)
 
 

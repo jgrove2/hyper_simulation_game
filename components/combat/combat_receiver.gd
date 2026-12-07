@@ -9,9 +9,11 @@ extends Node
 ## On every hit the hurtbox takes (blocked ones too: a shield still jars)
 ## the body's CombatHitStop freezes for the HitData's hit_stop_duration, the
 ## same freeze the attacker takes, so both stop together.
-## Everything follows the blow's line, from the attacker to this body, set
-## against the body's facing, so a blow from behind throws it forward and one
-## from the left throws it to the right, player and NPC alike:
+## Everything follows where the blow landed, set against the body's facing:
+## for a tracked blow the point the weapon touched (HitData.contact_point),
+## else the line from the attacker. A blow from behind throws the body
+## forward and one landing on its left throws it to the right, player and
+## NPC alike:
 ## - the flinch (unless blocked, swinging, stunned or dead), from the shared
 ##   humanoid AnimationLibrary, picked by the side the blow lands on, where
 ##   on the body ([member HitData.height]) and how hard it was:
@@ -19,9 +21,10 @@ extends Node
 ##     hit_<side>_<light|heavy>               else,
 ##     hit_<light|heavy>                      else (the front ones);
 ## - the recoil (PixelModel.recoil, HitRecoilModifier): the spine and head
-##   jolt along the exact line and height, on every hit (less when blocked,
+##   jolt from the contact into the body at the blow's height (HitData.height,
+##   measured at the contact by HitboxComponent), on every hit (less when blocked,
 ##   swinging or stunned), so the direction shows even over a swing;
-## - the knock-back: MovementComponent.push along the same line, by the
+## - the knock-back: MovementComponent.push along the attacker's line, by the
 ##   hurtbox's knocked_back strength (a raised shield already shrank it).
 ## The hit-stop freeze holds all of it until it ends. No slow motion.
 
@@ -128,12 +131,29 @@ func get_push_direction(hit: HitData) -> Vector3:
 	return into.normalized() if into.length_squared() > 0.0001 else Vector3.ZERO
 
 
-## Side the blow [param hit] lands on (FRONT without a source or facing).
+## Side the blow [param hit] lands on: where the weapon touched the body
+## (HitData.contact_point) for a tracked blow, else the side the attacker
+## stands on. FRONT without either, or without a facing.
 func get_direction(hit: HitData) -> Direction:
-	var source := hit.source as Node3D if hit != null else null
-	if source == null or body == null or facing == null:
+	if hit == null or body == null or facing == null:
+		return Direction.FRONT
+	if hit.has_contact:
+		return direction_of(body.global_position, facing.aim_vector, hit.contact_point)
+	var source := hit.source as Node3D
+	if source == null:
 		return Direction.FRONT
 	return direction_of(body.global_position, facing.aim_vector, source.global_position)
+
+
+## Flat unit line the recoil follows: from where the weapon touched into
+## the body for a tracked blow, else the push line.
+func get_recoil_direction(hit: HitData) -> Vector3:
+	if hit != null and hit.has_contact and body != null and body.is_inside_tree():
+		var into := body.global_position - hit.contact_point
+		into.y = 0.0
+		if into.length_squared() > 0.0001:
+			return into.normalized()
+	return get_push_direction(hit)
 
 
 func _on_hit_received(hit: HitData, _damage: float) -> void:
@@ -159,7 +179,7 @@ func _on_hit_received(hit: HitData, _damage: float) -> void:
 
 
 func _recoil(hit: HitData, busy: bool) -> void:
-	var push := get_push_direction(hit)
+	var push := get_recoil_direction(hit)
 	if push == Vector3.ZERO and facing != null:
 		# No source: as if from the front.
 		push = -Vector3(facing.aim_vector.x, 0.0, facing.aim_vector.z).normalized()

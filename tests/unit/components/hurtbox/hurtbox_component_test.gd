@@ -164,3 +164,25 @@ func test_unblocked_hit_from_behind_still_stuns() -> void:
 	assert_bool(hit.blocked).is_false()
 	assert_array(seen.stuns).contains_exactly([0.5])
 	assert_array(seen.pushes).contains_exactly([2.0])
+
+
+func test_height_on_the_body_from_a_world_point() -> void:
+	var hurtbox := HurtboxComponent.new()
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.25
+	capsule.height = 1.5
+	shape.shape = capsule
+	shape.position.y = 0.75
+	hurtbox.add_child(shape)
+	add_child(hurtbox)
+	assert_vector(hurtbox.get_vertical_span()).is_equal_approx(Vector2(0, 1.5), Vector2.ONE * 0.001)
+	assert_int(hurtbox.get_height_at(Vector3(0, 1.4, 0))).is_equal(HitData.Height.HIGH)
+	assert_int(hurtbox.get_height_at(Vector3(0, 0.9, 0))).is_equal(HitData.Height.MID)
+	assert_int(hurtbox.get_height_at(Vector3(0, 0.3, 0))).is_equal(HitData.Height.LOW)
+	hurtbox.free()
+	# Without a shape: the fallback.
+	var bare := HurtboxComponent.new()
+	add_child(bare)
+	assert_int(bare.get_height_at(Vector3(0, 9, 0), HitData.Height.LOW)).is_equal(HitData.Height.LOW)
+	bare.free()

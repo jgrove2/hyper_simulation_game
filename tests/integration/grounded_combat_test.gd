@@ -34,6 +34,9 @@ func _body(at: Vector3, aim: Vector3, brain: EntityController = null) -> VoidCre
 	creature.stun.set_physics_process(false)
 	creature.movement.gravity = 0.0
 	creature.global_position = at
+	# Stepped by hand, the skeleton never updates its attachments: swings
+	# land as area strikes (weapon_contact_test covers the tracked blade).
+	creature.hitbox.track_weapon = false
 	if brain == null:
 		brain = EntityController.new()
 	auto_free(brain)

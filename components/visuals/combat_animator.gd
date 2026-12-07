@@ -19,8 +19,12 @@ extends Node
 ## is reached by the end of the perfect window, held through the window and
 ## blended out in the recovery (a parry plays the rest of the clip). A stun
 ## (any cause) plays [member stun_clip] and holds its stagger pose until the
-## stun ends; a broken guard plays the heavy hit reaction first. Animation
-## only; hits are decided by the attack, parry and hitbox components.
+## stun ends; a broken guard plays the heavy hit reaction first.
+## The clip also marks the weapon's active frames (AttackAnimation
+## active_start/active_end): reaching them calls
+## MeleeAttackComponent.begin_active, leaving them end_active. What the
+## blade touches meanwhile is decided by the hitbox, parry and hurtbox
+## components.
 
 ## The attack clip that plays now; null when it ends.
 signal animation_changed(animation: AttackAnimation)
@@ -93,6 +97,8 @@ var _guard_time: float = 0.15
 ## The parry guard clip's play id (0 = none); whether it holds the guard.
 var _parry_serial: int = 0
 var _parry_holding: bool = false
+## The attack clip is in its active frames (see _update_active_frames).
+var _active: bool = false
 ## The stun clip's play id (0 = none), and whether it is the guard-break
 ## flinch that leads into the stagger.
 var _stun_serial: int = 0
@@ -137,11 +143,46 @@ func _process(delta: float) -> void:
 	_update_parry_guard()
 	_update_stagger()
 	if not is_playing():
+		_set_active(false)
 		return
 	var speed := get_clip_speed()
 	model.set_action_speed(speed)
+	_update_active_frames()
 	if model.get_action_time() >= current.end_time:
 		_stop()
+
+
+## Whether the playing attack is in its active frames (the weapon is live).
+func is_in_active_frames() -> bool:
+	return _active
+
+
+## Opens the weapon's active frames when the clip reaches the attack's
+## active start and closes them at its active end (AttackAnimation): the
+## clip, not a timer, decides when the blade hurts.
+func _update_active_frames() -> void:
+	if attack == null or current == null:
+		return
+	var time := model.get_action_time()
+	var live := (
+		attack.is_attacking()
+		and not attack.is_charging_heavy()
+		and time >= current.get_active_start() - 0.0001
+		and time < current.get_active_end()
+	)
+	_set_active(live)
+
+
+func _set_active(live: bool) -> void:
+	if live == _active:
+		return
+	_active = live
+	if attack == null:
+		return
+	if live:
+		attack.begin_active()
+	else:
+		attack.end_active()
 
 
 func is_playing() -> bool:
@@ -227,6 +268,7 @@ func _update_spine_weight(delta: float) -> void:
 
 
 func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
+	_set_active(false)
 	_kind = kind
 	_set_bare_fists(true)
 	_contact_phase_time = -1.0
@@ -303,6 +345,7 @@ func _on_attack_finished() -> void:
 
 
 func _stop() -> void:
+	_set_active(false)
 	if is_playing():
 		model.stop_action()
 	current = null

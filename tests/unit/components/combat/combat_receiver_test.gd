@@ -175,3 +175,20 @@ func test_blocked_hit_freezes_but_does_not_flinch() -> void:
 	creature.hurtbox.hit_received.emit(hit, 0.0)
 	assert_bool(creature.hit_stop.is_active()).is_true()
 	assert_str(String(creature.receiver.last_clip)).is_equal("")
+
+
+func test_a_tracked_blow_flinches_from_where_the_weapon_landed() -> void:
+	var creature := _victim()
+	# The attacker stands in front, but the blade lands on the body's left.
+	var hit := _hit_from(Vector3(0, 0, -1))
+	hit.has_contact = true
+	hit.contact_point = creature.global_position + Vector3(-0.25, 1.0, -0.05)
+	assert_int(creature.receiver.get_direction(hit)).is_equal(CombatReceiver.Direction.LEFT)
+	# The recoil goes from the contact into the body; the push keeps the
+	# attacker's line.
+	assert_vector(creature.receiver.get_recoil_direction(hit)).is_equal_approx(
+		Vector3(1, 0, 0.2).normalized(), Vector3.ONE * 0.01
+	)
+	assert_vector(creature.receiver.get_push_direction(hit)).is_equal_approx(
+		Vector3.BACK, Vector3.ONE * 0.01
+	)
