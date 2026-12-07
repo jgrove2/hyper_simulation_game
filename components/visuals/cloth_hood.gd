@@ -70,7 +70,9 @@ static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool)
 	var lowest := deg_to_rad(LOWEST_DEGREES)
 	var points := PackedVector3Array()
 	for row in DOWN:
-		var elevation := lerpf(deg_to_rad(84.0), lowest, float(row) / float(DOWN - 1))
+		# The first row is the very top of the crown (90 degrees): its points
+		# meet in a line, so the shell is closed there.
+		var elevation := lerpf(PI * 0.5, lowest, float(row) / float(DOWN - 1))
 		# The face opening is an oval: it closes above the brow, so the top
 		# of the hood is whole over the forehead
 		# (full width up to 20 degrees above the skull's middle, shut by 50).
