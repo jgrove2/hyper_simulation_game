@@ -29,8 +29,6 @@ uniform float emission_depth_bias = 0.0;
 // scene's glow blooms them). Only when drawn straight into the scene; a
 // pixel capture keeps 1 and its display does the boost.
 uniform float glow_boost = 1.0;
-// Hit flash: rgb mixed in by alpha.
-uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 // Clothing worn under a cloak: vertices whose colour alpha is below 0.5 sit
 // under the cloak (tools/blender/bake_clothing_mask.py) and are not drawn
 // while one is worn, so they can't poke through it.
@@ -69,5 +67,5 @@ void fragment() {
 		color = mix(color, emission.rgb / max(glow, 1.0), clamp(glow, 0.0, 1.0));
 		color *= mix(1.0, glow_boost, clamp(glow, 0.0, 1.0));
 	}
-	ALBEDO = mix(color, flash_color.rgb, flash_color.a);
+	ALBEDO = color;
 }

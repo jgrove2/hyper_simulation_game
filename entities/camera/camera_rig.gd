@@ -40,15 +40,40 @@ const WORLD_MASK := 1
 @export var collision_margin: float = 0.2
 @export var handle_input: bool = true
 
+@export_group("Shake")
+## Hits shake the camera (HitEffectsComponent calls add_shake).
+@export var shake_enabled: bool = true
+## Furthest the camera moves at full shake, in metres.
+@export var shake_offset: float = 0.08
+## Most roll at full shake, in degrees.
+@export var shake_roll: float = 1.2
+## Shake lost per second (1 = a full shake lasts a second).
+@export var shake_decay: float = 3.5
+## Shake frequency.
+@export var shake_speed: float = 28.0
+## Hits within this distance of the target shake fully...
+@export var shake_near: float = 4.0
+## ...and none past this one.
+@export var shake_far: float = 14.0
+
 var target_zoom: float = 5.0
 ## Which way the camera looks around +Y, radians (0 = north, -Z).
 var yaw: float = 0.0
+## Current shake, 0..1. The camera moves by its square, so small hits stay
+## small.
+var trauma: float = 0.0
+
+var _shake_time: float = 0.0
+var _shake_noise: FastNoiseLite
 
 @onready var pitch: Node3D = $Pitch
 @onready var camera: Camera3D = $Pitch/Camera3D
 
 
 func _ready() -> void:
+	add_to_group(&"camera_shake")
+	_shake_noise = FastNoiseLite.new()
+	_shake_noise.frequency = 1.0
 	target_zoom = clampf(zoom_distance, zoom_min, zoom_max)
 	zoom_distance = target_zoom
 	_apply_view()
@@ -95,6 +120,8 @@ func _process(delta: float) -> void:
 		zoom_distance = lerpf(zoom_distance, target_zoom, minf(zoom_ease_speed * delta, 1.0))
 		if absf(zoom_distance - target_zoom) < 0.01:
 			zoom_distance = target_zoom
+	_shake_time += delta
+	trauma = maxf(trauma - shake_decay * delta, 0.0)
 	_apply_view()
 
 
@@ -109,6 +136,30 @@ func look(degrees: Vector2) -> void:
 ## Ground direction the camera looks along, unit length.
 func get_forward() -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP, yaw)
+
+
+## Shakes the camera for a blow of [param amount] (0..1) at [param origin]
+## (world), less the further it is from the target.
+func add_shake(amount: float, origin: Vector3) -> void:
+	if not shake_enabled or amount <= 0.0:
+		return
+	var from := target.global_position if target != null and target.is_inside_tree() else global_position
+	var distance := from.distance_to(origin)
+	var falloff := 1.0 - clampf((distance - shake_near) / maxf(shake_far - shake_near, 0.001), 0.0, 1.0)
+	trauma = clampf(trauma + amount * falloff, 0.0, 1.0)
+
+
+## How far the shake moves the camera now (local x, y) and rolls it (radians).
+func get_shake() -> Vector3:
+	if trauma <= 0.0 or _shake_noise == null:
+		return Vector3.ZERO
+	var power := trauma * trauma
+	var t := _shake_time * shake_speed
+	return Vector3(
+		_shake_noise.get_noise_2d(t, 0.0) * shake_offset * power,
+		_shake_noise.get_noise_2d(0.0, t) * shake_offset * power,
+		deg_to_rad(_shake_noise.get_noise_2d(t, 100.0) * shake_roll * power)
+	)
 
 
 func zoom_by(amount: float) -> void:
@@ -136,6 +187,9 @@ func _apply_view() -> void:
 	rotation.y = yaw
 	pitch.rotation.x = -deg_to_rad(pitch_degrees)
 	camera.position = Vector3(shoulder_offset, 0.0, zoom_distance) * _clear_fraction()
+	var shake := get_shake()
+	camera.position += Vector3(shake.x, shake.y, 0.0)
+	camera.rotation.z = shake.z
 
 
 ## How much of the way from the pivot to its place the camera can go before

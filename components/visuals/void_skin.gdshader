@@ -10,11 +10,10 @@
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled, fog_disabled;
 
-// Same names as toon_model.gdshader, so PixelModel's recolour, glow and hit
-// flash calls work on both. albedo is unused: the skin stays black.
+// Same names as toon_model.gdshader, so PixelModel's recolour and glow calls
+// work on both. albedo is unused: the skin stays black.
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform vec3 light_direction = vec3(-0.35, -0.7, -0.6);
 
 uniform vec4 rim_color : source_color = vec4(0.54, 0.235, 1.0, 1.0);
@@ -64,5 +63,5 @@ void fragment() {
 		tint = mix(tint, hue * max(rim_color.r, max(rim_color.g, rim_color.b)), 0.6);
 	}
 	vec3 color = min(tint * rim * rim_strength * pulse, vec3(rim_cap));
-	ALBEDO = mix(color, flash_color.rgb, flash_color.a);
+	ALBEDO = color;
 }

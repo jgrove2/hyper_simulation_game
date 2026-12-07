@@ -214,16 +214,18 @@ func test_dead_void_does_not_move_and_falls_over() -> void:
 	creature.free()
 
 
-func test_hit_flashes_the_model() -> void:
+func test_hit_bleeds_dark_purple_on_the_body() -> void:
 	var creature := _spawn(VOID)
+	var effects := creature.get_node(^"HitEffectsComponent") as HitEffectsComponent
 	var hit := HitData.new()
 	hit.amount = 5.0
 	creature.hurtbox.receive_hit(hit)
-	assert_bool(creature.visual.is_flashing()).is_true()
-	var flash: Color = creature.visual.get_toon_materials()[0].get_shader_parameter(&"flash_color")
-	assert_float(flash.a).is_greater(0.0)
-	creature.visual._process(1.0)
-	assert_bool(creature.visual.is_flashing()).is_false()
+	var stains := effects.get_body_stains()
+	assert_int(stains.size()).is_equal(1)
+	assert_object(stains[0].modulate).is_equal(VoidData.VOID_BLOOD)
+	# The old red flash is gone from the materials.
+	var material := creature.visual.get_toon_materials()[0]
+	assert_that(material.get_shader_parameter(&"flash_color")).is_null()
 	creature.free()
 
 

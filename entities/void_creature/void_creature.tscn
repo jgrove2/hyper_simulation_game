@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://entities/void_creature/void_creature.gd" id="1_void"]
 [ext_resource type="Resource" path="res://entities/void_creature/generic_void.tres" id="16_data"]
@@ -29,6 +29,7 @@
 [ext_resource type="Script" path="res://components/combat/combat_hit_stop.gd" id="46_hit_stop"]
 [ext_resource type="Script" path="res://components/animation/root_motion_component.gd" id="47_root_motion"]
 [ext_resource type="Script" path="res://components/combat/combat_receiver.gd" id="48_receiver"]
+[ext_resource type="Script" path="res://components/effects/hit_effects_component.gd" id="90_hit_effects"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.25
@@ -186,3 +187,10 @@ body = NodePath("..")
 attack = NodePath("../MeleeAttackComponent")
 stun = NodePath("../StunComponent")
 health = NodePath("../HealthComponent")
+
+[node name="HitEffectsComponent" type="Node3D" parent="." node_paths=PackedStringArray("hurtbox", "body", "model", "shield_visual")]
+script = ExtResource("90_hit_effects")
+hurtbox = NodePath("../HurtboxComponent")
+body = NodePath("..")
+model = NodePath("../Model")
+shield_visual = NodePath("../ShieldVisualComponent")
