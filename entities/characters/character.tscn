@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="PackedScene" path="res://entities/void_creature/void_creature.tscn" id="1_void"]
 [ext_resource type="Script" path="res://entities/characters/character.gd" id="2_character"]
@@ -15,10 +15,12 @@
 [ext_resource type="Script" path="res://components/loot/loot_component.gd" id="13_loot"]
 [ext_resource type="Script" path="res://ui/loot/loot_prompt.gd" id="14_loot_prompt"]
 [ext_resource type="Script" path="res://ui/stun/stun_vignette.gd" id="15_stun_vignette"]
+[ext_resource type="Script" path="res://components/targeting/lock_on_component.gd" id="16_lock_on"]
+[ext_resource type="Script" path="res://ui/lock_on/lock_on_marker.gd" id="17_lock_on_marker"]
 
 [node name="Character" node_paths=PackedStringArray("player_nodes", "ai_nodes", "loot_nodes") instance=ExtResource("1_void")]
 script = ExtResource("2_character")
-player_nodes = [NodePath("PlayerController"), NodePath("PickupComponent"), NodePath("PickupPrompt"), NodePath("LootLabels"), NodePath("PickupFeed"), NodePath("LootComponent"), NodePath("LootPrompt"), NodePath("StunVignette")]
+player_nodes = [NodePath("PlayerController"), NodePath("PickupComponent"), NodePath("PickupPrompt"), NodePath("LootLabels"), NodePath("PickupFeed"), NodePath("LootComponent"), NodePath("LootPrompt"), NodePath("StunVignette"), NodePath("LockOnComponent"), NodePath("LockOnMarker")]
 ai_nodes = [NodePath("NpcController"), NodePath("NavigationAgent3D")]
 loot_nodes = [NodePath("LootableComponent"), NodePath("DropOnDeathComponent")]
 
@@ -74,8 +76,17 @@ off_hand = NodePath("../OffHandComponent")
 stun = NodePath("../StunComponent")
 root_motion = NodePath("../RootMotionComponent")
 
-[node name="PlayerController" type="Node" parent="."]
+[node name="PlayerController" type="Node" parent="." node_paths=PackedStringArray("lock_on")]
 script = ExtResource("8_player_controller")
+lock_on = NodePath("../LockOnComponent")
+
+[node name="LockOnComponent" type="Node" parent="." node_paths=PackedStringArray("body")]
+script = ExtResource("16_lock_on")
+body = NodePath("..")
+
+[node name="LockOnMarker" type="CanvasLayer" parent="." node_paths=PackedStringArray("lock_on")]
+script = ExtResource("17_lock_on_marker")
+lock_on = NodePath("../LockOnComponent")
 
 [node name="PickupComponent" type="Node" parent="." node_paths=PackedStringArray("body", "controller", "inventory", "health", "facing")]
 script = ExtResource("9_pickup")

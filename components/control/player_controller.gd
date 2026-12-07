@@ -4,9 +4,16 @@ extends EntityController
 ## move, relative to the camera rig's yaw. The CameraRig turns the view with
 ## the mouse or right stick; the body turns with it while it is moving or in
 ## combat (weapon in hand, attacking or blocking) and otherwise stays put,
-## so the camera can look around it.
+## so the camera can look around it. While the LockOnComponent holds a
+## target the body always faces it (so every swing goes its way) and the
+## camera rig turns to keep it in view.
 
-@export var camera_rig: CameraRig
+@export var camera_rig: CameraRig:
+	set(value):
+		camera_rig = value
+		_sync_camera_lock()
+## Optional target lock.
+@export var lock_on: LockOnComponent
 ## The body that is steered. Defaults to the parent.
 @export var body: Node3D
 
@@ -14,6 +21,8 @@ extends EntityController
 func _ready() -> void:
 	if body == null and get_parent() is Node3D:
 		body = get_parent()
+	if lock_on != null:
+		lock_on.target_changed.connect(func(_t: Creature) -> void: _sync_camera_lock())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -79,9 +88,27 @@ func _read_cycle_pickup_pressed() -> bool:
 	return Input.is_action_just_pressed(&"cycle_pickup")
 
 
-## The camera's ground direction while moving or fighting; null (don't turn)
-## while standing at ease.
+## The locked target's direction; else the camera's ground direction while
+## moving or fighting; null (don't turn) while standing at ease.
 func _read_aim() -> Variant:
+	var locked := get_lock_target()
+	if locked != null and body != null:
+		var to := locked.global_position - body.global_position
+		to.y = 0.0
+		if to.length_squared() > 0.0001:
+			return to.normalized()
 	if get_move_input() == Vector2.ZERO and not is_in_combat():
 		return null
 	return Vector3.FORWARD.rotated(Vector3.UP, get_view_yaw())
+
+
+## The creature the lock is on, or null.
+func get_lock_target() -> Creature:
+	if lock_on == null or lock_on.target == null or not is_instance_valid(lock_on.target):
+		return null
+	return lock_on.target
+
+
+func _sync_camera_lock() -> void:
+	if camera_rig != null:
+		camera_rig.lock_target = get_lock_target()
