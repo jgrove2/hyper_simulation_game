@@ -202,14 +202,21 @@ const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 
+## Source standing in its rest stance, flat-footed: what the feet are levelled by.
+const FLAT_FOOT_SOURCE := "aurora_idle"
+
 var _profile := SkeletonProfileHumanoid.new()
 var _map: BoneMap
+## Side ("Left"/"Right") -> turn applied in the foot bone's own space to every
+## key (see _level_feet).
+var _foot_fix := {}
 ## Source name -> its whole clip, retargeted and folded (see the notes).
 var _sources := {}
 
 
 func _initialize() -> void:
 	_map = load(BONE_MAP) as BoneMap
+	_measure_feet()
 	var failed := false
 	var candidates := "candidates" in OS.get_cmdline_user_args()
 	var clips: Dictionary = CANDIDATES if candidates else CLIPS
@@ -224,6 +231,8 @@ func _initialize() -> void:
 			if HOLD.has(clip_name) and not candidates
 			else _build(clips[clip_name])
 		)
+		if clip != null:
+			_level_feet(clip)
 		if candidates:
 			if clip != null and (clip_name.begins_with("jog") or clip_name.begins_with("idle")):
 				clip.loop_mode = Animation.LOOP_LINEAR
@@ -287,6 +296,54 @@ func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
 			)
 		var local: Quaternion = clip.track_get_key_value(hand, key)
 		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
+
+
+## Manny's foot bone points down to the ball (its ankle sits high over a
+## sloped instep), the humanoid profile's straight ahead: retargeted as is,
+## every Paragon clip stands the void on its toes (about 27 degrees). The
+## turn that brings a standing foot level, in the foot's own space, is the
+## same in every clip: measured once on FLAT_FOOT_SOURCE.
+func _measure_feet() -> void:
+	var clip := _source(FLAT_FOOT_SOURCE)
+	for side in ["Left", "Right"]:
+		var foot := _global_pose(clip, side + "Foot", 0.0)
+		var toes := _global_pose(clip, side + "Toes", 0.0)
+		var along := toes.origin - foot.origin
+		var level := Vector3(along.x, 0.0, along.z)
+		var lift := Quaternion(along.normalized(), level.normalized())
+		var rot := foot.basis.get_rotation_quaternion()
+		_foot_fix[side] = (rot.inverse() * lift * rot).normalized()
+		print("feet: %s lifted %.1f degrees" % [side, rad_to_deg(lift.get_angle())])
+
+
+## Applies the foot turn (_measure_feet) to every key of both feet.
+func _level_feet(clip: Animation) -> void:
+	for side: String in _foot_fix:
+		var track := clip.find_track(
+			NodePath("%GeneralSkeleton:" + side + "Foot"), Animation.TYPE_ROTATION_3D
+		)
+		if track < 0:
+			continue
+		for key in clip.track_get_key_count(track):
+			var local: Quaternion = clip.track_get_key_value(track, key)
+			clip.track_set_key_value(track, key, (local * _foot_fix[side]).normalized())
+
+
+## Skeleton-space pose of [param bone] in [param clip] (profile rest where
+## a bone has no track).
+func _global_pose(clip: Animation, bone: String, time: float) -> Transform3D:
+	var index := _profile.find_bone(bone)
+	var parent := String(_profile.get_bone_parent(index))
+	var local := _profile.get_reference_pose(index)
+	var rot := clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
+	if rot >= 0:
+		local.basis = Basis(clip.rotation_track_interpolate(rot, time))
+	var pos := clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_POSITION_3D)
+	if pos >= 0:
+		local.origin = clip.position_track_interpolate(pos, time)
+	if parent == "" or parent == "Root" or bone == "Hips":
+		return local
+	return _global_pose(clip, parent, time) * local
 
 
 ## Pitches the neck at every key so the head looks level ahead (its turn to
