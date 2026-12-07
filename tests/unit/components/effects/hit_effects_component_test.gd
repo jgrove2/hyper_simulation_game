@@ -323,3 +323,28 @@ func test_a_tracked_block_sparks_on_the_shield_where_struck() -> void:
 	assert_bool(hit.blocked).is_true()
 	assert_int(effects.last_kind).is_equal(HitEffectsComponent.Kind.BLOCK)
 	assert_vector(effects.last_contact).is_equal(hit.contact_point)
+
+
+func test_sparks_start_at_the_contact_not_the_world_origin() -> void:
+	# A burst emits as it enters the tree: it must already stand at the
+	# contact then, not move there after.
+	var creature := _spawn() as VoidCreature
+	creature.global_position = Vector3(3, 0, 3)
+	creature.off_hand.equip(SHIELD)
+	creature.weapon_visual.draw(false)
+	creature.off_hand.set_blocking(true)
+	await get_tree().physics_frame
+	var entered_at: Array[Vector3] = []
+	child_entered_tree.connect(
+		func(node: Node) -> void:
+			if node is ImpactParticles:
+				entered_at.append((node as Node3D).position)
+	)
+	var hit := _hit()
+	hit.has_contact = true
+	hit.struck_shield = true
+	hit.contact_point = Vector3(3.4, 1.1, 3.1)
+	creature.hurtbox.receive_hit(hit)
+	assert_int(entered_at.size()).is_equal(1)
+	assert_vector(entered_at[0]).is_equal_approx(hit.contact_point, Vector3.ONE * 0.001)
+	creature.free()

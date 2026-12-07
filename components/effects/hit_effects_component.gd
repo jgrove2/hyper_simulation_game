@@ -369,6 +369,13 @@ func _play_sound(stream: AudioStream, at: Vector3) -> void:
 ## body: effects and stains outlive a body that is freed).
 func _spawn_in_world(node: Node3D, at: Vector3) -> void:
 	var parent: Node = body.get_parent() if body != null and body.get_parent() != null else self
+	# Placed before it enters the tree: a particle burst starts emitting in
+	# its _ready, from wherever it stands then (the world origin otherwise).
+	var parent_3d := parent as Node3D
+	if parent_3d != null and parent_3d.is_inside_tree():
+		node.position = parent_3d.global_transform.affine_inverse() * at
+	else:
+		node.position = at
 	parent.add_child(node)
 	node.global_position = at
 
