@@ -198,6 +198,10 @@ func test_hood_is_cut_round_the_head_and_follows_it() -> void:
 			if up[i].z > head.z + 0.04 and up[i].y > head.y - 0.06 and up[i].y < brow:
 				assert_float(absf(up[i].x)).is_greater(0.04)
 		assert_float(highest).is_greater(top.y)
+		# The first row is the very top of the crown: its points meet in a
+		# line down the middle, so there is no hole there to see the head.
+		for column in ClothHood.AROUND:
+			assert_float(absf(up[column].x)).is_less(0.0001)
 		# Lowered, the hood lies behind the back below the neck's top.
 		var down := ClothHood.rest_points(CAPE.cloth, skeleton, false)
 		var neck := skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin

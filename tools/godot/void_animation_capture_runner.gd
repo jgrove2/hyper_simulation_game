@@ -3,7 +3,8 @@ extends Node
 ## Started by capture_void_animations.gd (see there for the command line).
 ## Extra arguments dress the void: wear=<item id>[,<item id>...] (EquipmentData
 ## in items/equipment/), female (the female body), hood_up, back (the camera
-## looks from behind the void's shoulder, for capes).
+## looks from behind the void's shoulder, for capes), above (it looks down
+## from above the head).
 
 const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
@@ -23,6 +24,8 @@ var female: bool = false
 var hood_up: bool = false
 ## The camera looks from behind instead of in front.
 var back: bool = false
+## The camera looks down from above head height.
+var above: bool = false
 
 var _camera_offset: Vector3 = CAMERA_OFFSET
 ## Bone the camera looks at instead of the body ("" = the body).
@@ -52,6 +55,8 @@ func _run() -> void:
 			hood_up = true
 		elif arg == "back":
 			back = true
+		elif arg == "above":
+			above = true
 		else:
 			rest.append(arg)
 	only = rest
@@ -207,6 +212,8 @@ func _process(_delta: float) -> void:
 		var offset := _camera_offset
 		if back:
 			offset.x = -offset.x
+		if above:
+			offset.y += 1.4
 		if _track_bone != "":
 			var m: PixelModel = _void.get(&"visual")
 			var skeleton := m.get_simulation_skeleton()
