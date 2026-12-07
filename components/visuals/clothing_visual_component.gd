@@ -14,7 +14,9 @@ extends Node
 ##
 ## A garment with EquipmentData.cloth is a cape simulated at runtime: one
 ## ClothCloak is hung on the skeleton of the copy in the game world only (it
-## draws and casts the shadow itself), so the cloth is stepped once. In the
+## draws and casts the shadow itself), so the cloth is stepped once. While a
+## weapon or shield is equipped it is thrown back into a cape ([method
+## is_armed]). In the
 ## pixel art modes it then only casts the shadow. Its hood (ClothHood, not
 ## simulated) goes on every copy like a skinned garment; putting the hood up
 ## or down swaps only the hood, so the cape keeps swinging.
@@ -62,6 +64,7 @@ func _ready() -> void:
 		equipment = get_parent().get_node_or_null(^"EquipmentComponent") as EquipmentComponent
 	if equipment != null:
 		equipment.equipment_changed.connect(set_worn)
+		equipment.equipment_changed.connect(_on_equipment_changed)
 		for slot: int in EquipmentComponent.Slot.values():
 			var item := equipment.get_equipped(slot)
 			if item is EquipmentData:
@@ -111,6 +114,17 @@ func covers_hair() -> bool:
 	return false
 
 
+## Whether a weapon or shield is equipped: a cloth cloak is then thrown back
+## into a cape behind the arms ([method ClothCloak.set_parted]).
+func is_armed() -> bool:
+	if equipment == null:
+		return false
+	return (
+		equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND) != null
+		or equipment.get_equipped(EquipmentComponent.Slot.OFF_HAND) != null
+	)
+
+
 ## Garment mesh nodes attached for [param slot], in every model copy.
 func get_slot_nodes(slot: int) -> Array:
 	return _nodes.get(slot, []).filter(func(node: Node) -> bool: return is_instance_valid(node))
@@ -131,6 +145,15 @@ func get_body_mask() -> int:
 	for item in _worn.values():
 		mask |= (item as EquipmentData).hides_body
 	return mask
+
+
+func _on_equipment_changed(slot: int, _item: ItemData) -> void:
+	if slot != EquipmentComponent.Slot.MAIN_HAND and slot != EquipmentComponent.Slot.OFF_HAND:
+		return
+	for nodes: Array in _nodes.values():
+		for node in nodes:
+			if node is ClothCloak and is_instance_valid(node):
+				(node as ClothCloak).set_parted(is_armed())
 
 
 func _rebuild_all() -> void:
@@ -247,6 +270,7 @@ func _attach_cloth(item: EquipmentData) -> Array:
 		var cloak := ClothCloak.create(item.cloth, skeleton)
 		cloak.name = "Clothing_%s_cloth" % item.id
 		skeleton.add_child(cloak)
+		cloak.set_parted(is_armed(), true)
 		model.dress(cloak, false)
 		# The cloak rebuilds its mesh every step, which drops surface
 		# overrides: the toon material goes on as the override for the node.

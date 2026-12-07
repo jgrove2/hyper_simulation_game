@@ -1200,7 +1200,12 @@ past-tense signals.
   cape never part; the shoulder-tip row is free so a raised arm lifts it.
   The cloak wraps 150° so its front edges meet under the chin, where
   `ClothHood.create_clasp` adds two leather tabs and a tied cord (skinned
-  to UpperChest, on both copies, meta `cloth_hood`). The hood is close on the skull
+  to UpperChest, on both copies, meta `cloth_hood`). While a weapon or shield
+  is equipped (`ClothingVisualComponent.is_armed`, on MAIN_HAND/OFF_HAND
+  changes) `ClothCloak.set_parted` eases it (`part_seconds`) into a second
+  cut, `rest_points(..., parted)`: the neck ring stays closed and tied, the
+  rows below sweep back to `parted_wrap_degrees` (80°) behind the arms; pin
+  offsets and link lengths are blended between the two cuts. The hood is close on the skull
   (`hood_size` 0.92), its face opening closes above the brow and its crown
   sags back and down (`hood_droop`). At 13 x 11 points the cape costs 2-4 ms per
   visible cloak per physics step here.

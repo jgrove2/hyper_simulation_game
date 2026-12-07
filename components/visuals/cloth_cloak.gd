@@ -58,6 +58,15 @@ var _columns: int = 0
 var _rows: int = 0
 ## The first this many points are pinned (whole top rows).
 var _pinned: int = 0
+## The cut thrown back into a cape (see [method set_parted]): its rest
+## points, link lengths and pin offsets, and how far it is parted now and
+## where it is heading (0 = closed, 1 = parted).
+var _rest_parted: PackedVector3Array = []
+var _link_length_closed: PackedFloat32Array = []
+var _link_length_parted: PackedFloat32Array = []
+var _pin_offsets_parted: PackedVector3Array = []
+var _part: float = 0.0
+var _part_target: float = 0.0
 ## Points in skeleton rest space (top row first), now and a step ago (world).
 var _rest: PackedVector3Array = []
 var _pos: PackedVector3Array = []
@@ -113,6 +122,7 @@ func _ready() -> void:
 	_anchor = rig.find_bone(ANCHOR_BONE)
 	_columns = data.columns
 	_rest = rest_points(data, rig)
+	_rest_parted = rest_points(data, rig, 1.0)
 	_rows = _rest.size() / _columns
 	_pinned = pinned_rows(data, rig) * _columns
 	_build_sheet()
@@ -145,7 +155,7 @@ func reset() -> void:
 	var anchor_rest := rig.get_bone_global_rest(_anchor)
 	var posed := _bone_world(_anchor) * anchor_rest.affine_inverse()
 	for i in _rest.size():
-		_pos[i] = posed * _rest[i]
+		_pos[i] = posed * _rest[i].lerp(_rest_parted[i], _part)
 	_prev = _pos.duplicate()
 	_last_anchor = _bone_world(_anchor).origin
 	_update_mesh()
@@ -165,6 +175,7 @@ func step(delta: float) -> void:
 			_pos[i] += travel
 			_prev[i] += travel
 		return
+	_ease_part(delta)
 	_integrate(delta, travel * (1.0 - data.world_inertia))
 	_place_pins()
 	_place_colliders()
@@ -174,6 +185,22 @@ func step(delta: float) -> void:
 	# Colliders last, so the drawn cloth is never inside the body.
 	_collide()
 	_update_mesh()
+
+
+## Throws the cloak back into a cape behind the arms (a weapon is out), or
+## lets it close round the body again. It eases there over a fraction of a
+## second; [param at_once] jumps there and hangs it afresh.
+func set_parted(parted: bool, at_once: bool = false) -> void:
+	_part_target = 1.0 if parted else 0.0
+	if at_once:
+		_part = _part_target
+		_set_link_lengths()
+		reset()
+
+
+## How far the cloak is thrown back now, 0 (closed) to 1 (a cape).
+func get_part() -> float:
+	return _part
 
 
 ## The cloth's points in the world (top row first, [member ClothCloakData.columns] per row).
@@ -200,8 +227,12 @@ func get_colliders() -> Array:
 ## shoulders and which widens and stands off the back towards the hem. With
 ## a hood it starts two rows higher, at the hood's neck ring, and lies over
 ## the shoulders out to ClothHood.mantle_edge before it hangs (the first
-## [method pinned_rows] rows are pinned).
-static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> PackedVector3Array:
+## [method pinned_rows] rows are pinned). [param parted] 0 to 1 sweeps it
+## back from [member ClothCloakData.top_wrap_degrees] to
+## [member ClothCloakData.parted_wrap_degrees], a cape behind the arms.
+static func rest_points(
+	cloak_data: ClothCloakData, on_skeleton: Skeleton3D, parted: float = 0.0
+) -> PackedVector3Array:
 	var hips := _rest_origin(on_skeleton, &"Hips")
 	var neck := _rest_origin(on_skeleton, &"Neck")
 	var left_arm := _rest_origin(on_skeleton, &"LeftUpperArm")
@@ -213,16 +244,20 @@ static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> 
 	var hem_y := hips.y * cloak_data.hem_height
 	var half_width := absf(left_arm.x - right_arm.x) * 0.5 * cloak_data.top_width
 	var top_depth := 0.14 * body_scale
-	var wrap := deg_to_rad(cloak_data.top_wrap_degrees)
+	var closed := deg_to_rad(cloak_data.top_wrap_degrees)
 	var hooded := cloak_data.hood and ClothHood.fits(on_skeleton)
+	# Parted, everything below the throat is swept back round the shoulders;
+	# a hooded cloak stays closed at the neck ring, where it is tied.
+	var wrap := lerpf(closed, deg_to_rad(cloak_data.parted_wrap_degrees), parted)
 	var points := PackedVector3Array()
 	if hooded:
 		# One sheet with the hood: it starts at the hood's neck ring and lies
 		# over the shoulders (rising over them halfway) out to the mantle
 		# edge, where the hanging part begins.
 		for t: float in [0.0, 0.5]:
+			var row_wrap := closed if t == 0.0 else wrap
 			for column in cloak_data.columns:
-				var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
+				var angle := lerpf(-row_wrap, row_wrap, float(column) / float(cloak_data.columns - 1))
 				var ring := ClothHood.neck_ring_point(cloak_data, on_skeleton, angle)
 				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
 				points.append(ring.lerp(edge, t) + Vector3(0.0, sin(t * PI) * 0.04 * body_scale, 0.0))
@@ -319,6 +354,8 @@ func _link(a: int, b: int, stiffness: float) -> void:
 	_link_a.append(a)
 	_link_b.append(b)
 	_link_length.append(_rest[a].distance_to(_rest[b]))
+	_link_length_closed.append(_rest[a].distance_to(_rest[b]))
+	_link_length_parted.append(_rest_parted[a].distance_to(_rest_parted[b]))
 	_link_stiffness.append(stiffness)
 
 
@@ -338,7 +375,9 @@ func _build_pins() -> void:
 			if bone == -1:
 				bone = _anchor
 		_pin_bones.append(bone)
-		_pin_offsets.append(rig.get_bone_global_rest(bone).affine_inverse() * _rest[i])
+		var to_bone := rig.get_bone_global_rest(bone).affine_inverse()
+		_pin_offsets.append(to_bone * _rest[i])
+		_pin_offsets_parted.append(to_bone * _rest_parted[i])
 
 
 func _build_colliders() -> void:
@@ -359,6 +398,18 @@ func _build_colliders() -> void:
 	_segment_b.resize(_collider_radii.size())
 
 
+func _ease_part(delta: float) -> void:
+	if is_equal_approx(_part, _part_target):
+		return
+	_part = move_toward(_part, _part_target, delta / maxf(data.part_seconds, 0.01))
+	_set_link_lengths()
+
+
+func _set_link_lengths() -> void:
+	for k in _link_length.size():
+		_link_length[k] = lerpf(_link_length_closed[k], _link_length_parted[k], _part)
+
+
 func _integrate(delta: float, carry: Vector3) -> void:
 	var fall := Vector3(0.0, -data.gravity * delta * delta, 0.0)
 	var keep := 1.0 - data.damping
@@ -375,7 +426,7 @@ func _integrate(delta: float, carry: Vector3) -> void:
 
 func _place_pins() -> void:
 	for i in _pinned:
-		_pos[i] = _bone_world(_pin_bones[i]) * _pin_offsets[i]
+		_pos[i] = _bone_world(_pin_bones[i]) * _pin_offsets[i].lerp(_pin_offsets_parted[i], _part)
 
 
 func _place_colliders() -> void:

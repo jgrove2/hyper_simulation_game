@@ -20,6 +20,12 @@ extends Resource
 ## How far round the shoulders the top edge reaches, in degrees from the
 ## middle of the back (90 = the top of the shoulders).
 @export_range(20.0, 170.0) var top_wrap_degrees: float = 150.0
+## Thrown back while a weapon or shield is equipped: how far round the
+## shoulders it then reaches below the throat, in degrees (a cape behind
+## the arms, so they swing free of it).
+@export_range(20.0, 170.0) var parted_wrap_degrees: float = 80.0
+## Seconds to throw it back or close it again.
+@export_range(0.0, 2.0) var part_seconds: float = 0.4
 ## Half the hem's width over half the top edge's width.
 @export_range(1.0, 3.0) var flare: float = 1.45
 ## How far the hem stands off the back, in metres, beyond the top edge's depth.

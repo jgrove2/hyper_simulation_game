@@ -297,3 +297,30 @@ func test_the_cloth_cloak_hides_nothing_under_it() -> void:
 	# The cape swings away from the back, so nothing may be cut out under it.
 	assert_bool(CAPE.hides_clothes_under).is_false()
 	assert_int(CAPE.hides_body).is_equal(0)
+
+
+func test_the_cloak_is_thrown_back_while_a_weapon_is_equipped() -> void:
+	var character := (load("res://entities/characters/character.tscn") as PackedScene).instantiate()
+	add_child(character)
+	var equipment := character.get_node("EquipmentComponent") as EquipmentComponent
+	var clothing := character.get_node("ClothingVisualComponent") as ClothingVisualComponent
+	equipment.unequip(EquipmentComponent.Slot.MAIN_HAND)
+	equipment.unequip(EquipmentComponent.Slot.OFF_HAND)
+	assert_bool(equipment.equip(CAPE)).is_true()
+	var cloak: ClothCloak = null
+	for node in clothing.get_slot_nodes(CLOAK):
+		if node is ClothCloak:
+			cloak = node
+	cloak.simulate_off_screen = true
+	cloak.set_physics_process(false)
+	assert_float(cloak.get_part()).is_equal_approx(0.0, 0.001)
+	assert_bool(equipment.equip(load("res://items/weapons/generic_sword.tres"))).is_true()
+	assert_bool(clothing.is_armed()).is_true()
+	for i in 60:
+		cloak.step(1.0 / 60.0)
+	assert_float(cloak.get_part()).is_equal_approx(1.0, 0.001)
+	equipment.unequip(EquipmentComponent.Slot.MAIN_HAND)
+	for i in 60:
+		cloak.step(1.0 / 60.0)
+	assert_float(cloak.get_part()).is_equal_approx(0.0, 0.001)
+	character.free()

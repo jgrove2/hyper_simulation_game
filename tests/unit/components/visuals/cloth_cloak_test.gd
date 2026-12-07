@@ -218,3 +218,22 @@ func test_clasp_ties_the_front_edges_at_the_throat() -> void:
 			(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4
 		)
 		worn[0].free()
+
+
+func test_parted_cut_sweeps_the_front_edges_back_but_stays_tied() -> void:
+	var worn := _wear()
+	var skeleton: Skeleton3D = (worn[1] as ClothCloak).rig
+	var columns := CAPE.cloth.columns
+	var closed := ClothCloak.rest_points(CAPE.cloth, skeleton)
+	var parted := ClothCloak.rest_points(CAPE.cloth, skeleton, 1.0)
+	assert_int(parted.size()).is_equal(closed.size())
+	# Still tied at the throat: the neck ring doesn't move.
+	for column in columns:
+		assert_float(parted[column].distance_to(closed[column])).is_less(0.0001)
+	# Below it the front edges go back round the shoulders, behind the arms.
+	var arm := skeleton.get_bone_global_rest(skeleton.find_bone(&"LeftUpperArm")).origin
+	for row in range(2, closed.size() / columns):
+		var edge := row * columns
+		assert_float(parted[edge].z).is_less(closed[edge].z)
+	assert_float(parted[columns * 4].z).is_less(arm.z + 0.05)
+	worn[0].free()
