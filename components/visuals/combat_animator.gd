@@ -80,6 +80,8 @@ var _chaining: bool = false
 var _frame_delta: float = 1.0 / 60.0
 ## The hands were closed for a punch and must open when it ends.
 var _bare_fists: bool = false
+## The free hands are clenched by _update_fists.
+var _fists_clenched: bool = false
 ## The model's own action_spine_weight while an attack overrides it (NAN = none).
 var _model_spine_weight: float = NAN
 ## Seconds into the playing parry clip where its guard is up (see _on_parry_started).
@@ -125,6 +127,7 @@ func _process(delta: float) -> void:
 	if attack == null or not attack.is_busy():
 		_idle_time += delta
 	_update_spine_weight(delta)
+	_update_fists()
 	_update_parry_guard()
 	_update_stagger()
 	if not is_playing():
@@ -288,6 +291,38 @@ func _stop() -> void:
 	animation_changed.emit(null)
 
 
+## Hands clenched for all melee: a swing, a guard, and the combat stance
+## after them. Bare hands close both; with a weapon the other hand closes
+## too when nothing is in it (no shield, off-hand weapon or two-hander), the
+## weapon hand being WeaponVisualComponent's.
+func _update_fists() -> void:
+	if model == null or weapon == null:
+		return
+	var data := weapon.get_active_weapon()
+	var fighting := (
+		(attack != null and attack.is_busy())
+		or (parry != null and parry.is_busy())
+		or (off_hand != null and off_hand.blocking)
+		or model.combat_stance > 0.05
+	)
+	var armed := data != null and data.model_scene != null
+	var free_hand := (
+		not armed
+		or not (
+			data.two_handed
+			or model.has_shield_in_hand
+			or (off_hand != null and (off_hand.shield != null or off_hand.weapon != null))
+		)
+	)
+	var clench := fighting and free_hand
+	if clench == _fists_clenched:
+		return
+	_fists_clenched = clench
+	model.set_fist(&"Left", clench)
+	if not armed:
+		model.set_fist(&"Right", clench)
+
+
 ## Punching with no weapon model: both hands close for the attack.
 func _set_bare_fists(closed: bool) -> void:
 	if model == null or weapon == null:
@@ -295,6 +330,9 @@ func _set_bare_fists(closed: bool) -> void:
 	if not closed and not _bare_fists:
 		return
 	_bare_fists = false
+	# The swing let go of the hands: _update_fists clenches them again if the
+	# fight goes on.
+	_fists_clenched = false
 	# With a weapon model equipped, even mid-punch, WeaponVisualComponent
 	# decides whether the hands are closed.
 	var data := weapon.get_active_weapon()

@@ -108,6 +108,35 @@ func test_fist_punches_alternate_jab_then_cross() -> void:
 	creature.free()
 
 
+func test_bare_hands_stay_clenched_through_a_fight_then_relax() -> void:
+	var creature := _spawn()
+	creature.visual.combat_stance_time = 0.5
+	_tap(creature)
+	_step(creature, 0.3)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	assert_float(creature.visual.get_fist(&"Right")).is_equal(1.0)
+	# Combat stance (a hit, a swing) keeps them closed after the swing...
+	creature.visual.notify_combat()
+	_step(creature, 0.5)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	# ...and they open when it runs out.
+	_step(creature, 2.0)
+	assert_float(creature.visual.get_fist(&"Left")).is_less(0.5)
+	creature.free()
+
+
+func test_sword_swings_close_the_free_hand_but_a_shield_keeps_its_own() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SWORD)
+	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
+	_step(creature, 0.5)
+	assert_float(creature.visual.get_fist(&"Left")).is_less(0.5)
+	_tap(creature)
+	_step(creature, 0.3)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	creature.free()
+
+
 func test_fist_attacks_have_their_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
