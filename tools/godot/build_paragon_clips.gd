@@ -91,7 +91,7 @@ const CLIPS := {
 	"jog_backward": [["crunch_jog_bwd", 0.0, -1.0]],
 	"jog_left": [["crunch_jog_left", 0.0, -1.0]],
 	"jog_right": [["crunch_jog_right", 0.0, -1.0]],
-	"idle": [["crunch_idle_relaxed", 0.0, -1.0]],
+	"idle": [["crunch_idle", 0.0, 0.0]],
 	"fists_combat_idle": [["crunch_idle_combat", 0.0, -1.0]],
 	"fist_jab": [["crunch_combo_01_fast", 0.0, -1.0]],
 	"fist_cross": [["crunch_combo_02_fast", 0.0, -1.0]],
@@ -109,7 +109,7 @@ const CLIPS := {
 	"combat_idle": [["greystone_idle", 0.0, -1.0]],
 }
 ## Clips that are one frame held: the piece's [from] pose for HOLD seconds.
-const HOLD := {"shield_brace": 1.0}
+const HOLD := {"shield_brace": 1.0, "idle": 1.0}
 ## Clips that go to the locomotion library (paragon/locomotion/), looped.
 const LOCOMOTION: Array[String] = [
 	"jog_forward", "jog_backward", "jog_left", "jog_right", "idle", "fists_combat_idle",
@@ -147,6 +147,12 @@ const CANDIDATES := {
 	"idle_kwang": [["kwang_idle", 0.0, -1.0]],
 	"idle_crunch_pose": [["crunch_idle", 0.0, -1.0]],
 	"idle_crunch_travel": [["crunch_idle_relaxed", 0.0, -1.0]],
+	"punch_crunch_gut": [["crunch_gutpunch", 0.0, -1.0]],
+	"punch_crunch_hook": [["crunch_hook", 0.1, 0.9]],
+	"punch_crunch_c3": [["crunch_combo_03", 0.0, -1.0]],
+	"punch_minion_a": [["minion_combo_a", 0.0, -1.0]],
+	"punch_minion_b": [["minion_combo_b", 0.0, -1.0]],
+	"punch_riktor": [["riktor_shockingpunch", 0.0, -1.0]],
 	"punch_crunch_c1": [["crunch_combo_01", 0.0, -1.0]],
 	"punch_crunch_c1f": [["crunch_combo_01_fast", 0.0, -1.0]],
 	"punch_crunch_c2": [["crunch_combo_02", 0.0, -1.0]],
@@ -227,6 +233,8 @@ const LEFT_HAND_TURN := {
 ## Murdock's guard leans the chest back and drops the head 15 degrees, so on
 ## the void the chin sinks into the chest.
 const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
+## Clips whose head pitch is left as the animator keyed it (a stun's slump).
+const KEEP_HEAD: Array[String] = ["stun_wobble"]
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 
@@ -261,6 +269,10 @@ func _initialize() -> void:
 		)
 		if clip != null:
 			_level_feet(clip)
+			# Every clip looks straight ahead: Paragon's necks reach forward
+			# on the void's longer neck (the "craning" in a guard or a jog).
+			if clip_name not in KEEP_HEAD:
+				_level_head(clip)
 		if candidates:
 			if clip != null and (clip_name.begins_with("jog") or clip_name.begins_with("idle")):
 				clip.loop_mode = Animation.LOOP_LINEAR

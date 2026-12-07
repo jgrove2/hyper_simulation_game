@@ -932,6 +932,11 @@ func notify_combat() -> void:
 	_combat_left = combat_stance_time
 
 
+## Back to at ease at once (the fists holstered).
+func end_combat() -> void:
+	_combat_left = 0.0
+
+
 ## Runs the AnimationTrees [param delta] seconds of this body's own time (they
 ## are on manual processing so a hit-stop slows them and no one else), then
 ## collects the root motion the action moved through.

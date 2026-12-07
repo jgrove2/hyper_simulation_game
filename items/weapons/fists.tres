@@ -6,23 +6,23 @@
 
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_cross"
-start_time = 0.0
-strike_start_time = 0.13
-contact_time = 0.2
-end_time = 0.53
+clip = &"jab_right"
+strike_start_time = 0.22
+contact_time = 0.3
+end_time = 0.62
 strike_frames = 3
+anticipation_hold = 0.1
 body_weight = 0.0
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_jab"
-start_time = 0.0
-strike_start_time = 0.13
-contact_time = 0.2
-end_time = 0.53
+clip = &"jab_left"
+strike_start_time = 0.22
+contact_time = 0.3
+end_time = 0.62
 strike_frames = 3
+anticipation_hold = 0.1
 body_weight = 0.0
 spine_weight = 1.0
 

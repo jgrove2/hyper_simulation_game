@@ -48,3 +48,8 @@ The pack's FBX are staged for the build with tools/paragon/stage_paragon.py.
   fist_jab.res               Crunch  Ability/Ability_Combo_01_Fast
   fist_cross.res             Crunch  Ability/Ability_Combo_02_Fast
   fist_parry.res             Crunch  Ability_DashingCross_Start 0.0-0.17 s + Idle_Combat 1.0-1.6 s
+
+  The unarmed lights are the hand-built strikes/jab_left and jab_right (not
+  Paragon); fist_jab and fist_cross (Crunch Combo_01/02_Fast) are in the library
+  but unused. Every Paragon clip has its feet levelled and its head brought
+  level (build_paragon_clips.gd), which edits the retargeted bone rotations.

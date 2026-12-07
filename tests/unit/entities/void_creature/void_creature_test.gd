@@ -526,6 +526,43 @@ func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
 	creature.free()
 
 
+# --- Fists --------------------------------------------------------------------
+
+
+func test_weapon_key_raises_and_holsters_bare_fists() -> void:
+	var creature := _spawn(VOID)
+	var brain := _brain(creature)
+	_step(creature, 5)
+	assert_bool(creature.fists_up).is_false()
+	assert_float(creature.visual.combat_stance).is_equal(0.0)
+	brain.toggle_weapon_override = true
+	_step(creature, 1)
+	brain.toggle_weapon_override = false
+	# Raised: the guard comes up, fists clenched, and it stays (no decay).
+	assert_bool(creature.fists_up).is_true()
+	creature.visual.combat_stance_time = 0.5
+	_step(creature, 120)
+	assert_float(creature.visual.combat_stance).is_equal(1.0)
+	# Holstered: the stance ends at once, however long was left.
+	brain.toggle_weapon_override = true
+	_step(creature, 1)
+	brain.toggle_weapon_override = false
+	assert_bool(creature.fists_up).is_false()
+	_step(creature, 60)
+	assert_float(creature.visual.combat_stance).is_equal(0.0)
+	creature.free()
+
+
+func test_wielding_a_weapon_drops_the_raised_fists() -> void:
+	var creature := _spawn(VOID)
+	_brain(creature)
+	creature.fists_up = true
+	creature.weapon.equip(SWORD)
+	_step(creature, 2)
+	assert_bool(creature.fists_up).is_false()
+	creature.free()
+
+
 # --- Death ----------------------------------------------------------------------
 
 

@@ -87,6 +87,7 @@ func _run() -> void:
 		"jabs": _jabs,
 		"fist_parry": _fist_parry,
 		"fists_stance": _fists_stance,
+		"fists_holster": _fists_holster,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -483,6 +484,19 @@ func _fist_parry() -> void:
 		await _wait(0.9)
 		_controller.block_override = false
 		await _wait(0.7)
+
+
+## Bare hands: the weapon key raises the fists, then holsters them again.
+func _fists_holster() -> void:
+	await _wait(0.8)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(2.0)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(1.5)
 
 
 ## Bare hands: loose idle, a jab (the guard comes up), then the guard
