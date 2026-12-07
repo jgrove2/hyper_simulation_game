@@ -318,6 +318,14 @@ and `pixel_display.gdshader`
   m/s on void_male, 1.9 on void_female (`generic_void_female.tres`). It
   was 2.4, so at the 3.5 m/s walk the feet slid along under the body,
   which read as floating.
+- The whole-body armed jogs (Paragon, `armed_jog_*`) stride
+  `armed_stride_scale` (1.6) times farther per second than the bare
+  jogs, so the time scale divides by `locomotion_speed` times that
+  factor, blended by how much the armed set plays. At the 3.5 m/s walk
+  the armed run plays at about 1× instead of 1.67×. The armed run also
+  tips the spine forward `armed_run_lean_degrees` (11°) through the
+  BodyMotionModifier lean, scaled by the forward part of the blend; the
+  clip on its own runs upright to leaning back.
 - Turning on the spot shuffles: `update_turn` keeps `turn_rate` (rad/s,
   + = left, capped at `shuffle_full_turn`, falling to 0 over
   `shuffle_hold` once the turn stops). Standing still, `get_shuffle()`
