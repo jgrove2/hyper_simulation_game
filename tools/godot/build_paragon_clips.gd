@@ -94,8 +94,8 @@ const CLIPS := {
 	"armed_jog_backward": [["kwang_jog_bwd", 0.0, -1.0]],
 	"armed_jog_left": [["aurora_jog_left", 0.0, -1.0]],
 	"armed_jog_right": [["aurora_jog_right", 0.0, -1.0]],
-	# Sword drawn: Greystone's wide, braced stance with the blade low and
-	# ready, both at ease and in combat (Justin picked it over Aurora's).
+	# Sword drawn: Greystone's planted stance with the blade low, both at
+	# ease and in combat. The arm pass below brings the elbows in.
 	# GreystoneManny/IdleAO/Idle
 	"armed_idle": [["greystone_idle", 0.0, -1.0]],
 	"combat_idle": [["greystone_idle", 0.0, -1.0]],
@@ -292,6 +292,8 @@ func _initialize() -> void:
 			clip.length += 0.30
 		if clip != null and (clip_name in LOOP or clip_name in LOCOMOTION):
 			clip.loop_mode = Animation.LOOP_LINEAR
+		if clip != null and clip_name in LOCOMOTION:
+			_pose_carry_arms(clip, clip_name)
 		if clip != null and clip_name in ROOT_MOTION:
 			clip = RootMotionBaker.bake(clip, RootMotionBaker.Mode.HIPS)
 			if clip != null and clip_name in FORWARD_ONLY:
@@ -314,6 +316,68 @@ func _initialize() -> void:
 			continue
 		print("%s  mirrored from %s" % [path, MIRROR[clip_name]])
 	quit(1 if failed else 0)
+
+
+## Keep the footwork and torso of the source clips, with the weight of the
+## blade carried near the hip. The swinging arms counter the moving thighs.
+func _pose_carry_arms(clip: Animation, clip_name: String) -> void:
+	var running := clip_name.begins_with("armed_jog_")
+	var lengthwise := clip_name in ["armed_jog_forward", "armed_jog_backward"]
+	var stride := clip
+	if lengthwise:
+		# Read the same leg phase that PixelModel will play in-game.
+		stride = clip.duplicate(true) as Animation
+		PixelModel.symmetrize_gait(stride, true)
+	for side: String in ["Left", "Right"]:
+		var weapon_arm := side == "Right"
+		var outward := -1.0 if weapon_arm else 1.0
+		var arm := side + "UpperArm"
+		var forearm := side + "LowerArm"
+		var hand := side + "Hand"
+		var upper_track := _rotation_track(clip, arm)
+		var elbow_track := _rotation_track(clip, forearm)
+		var hand_track := _rotation_track(clip, hand)
+		for key in clip.track_get_key_count(upper_track):
+			var time := clip.track_get_key_time(upper_track, key)
+			var chest := _global_pose(clip, "UpperChest", time).basis
+			var shoulder := _global_pose(clip, side + "Shoulder", time).basis
+			var upper_pose := _global_pose(clip, arm, time)
+			var elbow_pose := _global_pose(clip, forearm, time)
+			var wrist_pose := _global_pose(clip, hand, time)
+			var swing := 0.0
+			if running:
+				var hips := _global_pose(stride, "Hips", time)
+				var thigh := _global_pose(stride, side + "UpperLeg", time).origin
+				var knee := _global_pose(stride, side + "LowerLeg", time).origin
+				var thigh_forward := (hips.basis.inverse() * (knee - thigh).normalized()).z
+				var swing_degrees := 31.0 if weapon_arm else 43.0
+				swing = -thigh_forward * swing_degrees * (1.0 if lengthwise else 0.55)
+			var upper_pitch := swing - (5.0 if running else 8.0)
+			var elbow_bend := (39.0 if weapon_arm else 51.0) if running else 16.0
+			var upper_dir := Vector3(outward * 0.22, -1.0, 0.0).rotated(
+				Vector3.LEFT, deg_to_rad(upper_pitch)
+			)
+			var lower_dir := Vector3(outward * 0.04, -1.0, 0.0).rotated(
+				Vector3.LEFT, deg_to_rad(upper_pitch + elbow_bend)
+			)
+			var upper_from := (elbow_pose.origin - upper_pose.origin).normalized()
+			var lower_from := (wrist_pose.origin - elbow_pose.origin).normalized()
+			# Retain a little of the source motion and the animator's bone twist.
+			var tuck := 0.85 if lengthwise or not running else 0.75
+			var upper_turn := Quaternion(upper_from, upper_from.slerp(chest * upper_dir.normalized(), tuck))
+			var lower_turn := Quaternion(lower_from, lower_from.slerp(chest * lower_dir.normalized(), tuck))
+			var upper := Basis(upper_turn) * upper_pose.basis
+			var lower := Basis(lower_turn) * elbow_pose.basis
+			# The sword follows the wrist without mirroring the full elbow swing.
+			var wrist_turn := Quaternion.IDENTITY.slerp(lower_turn, 0.45) if weapon_arm else lower_turn
+			var wrist := Basis(wrist_turn) * wrist_pose.basis
+			clip.track_set_key_value(upper_track, key, (shoulder.inverse() * upper).get_rotation_quaternion())
+			clip.track_set_key_value(elbow_track, key, (upper.inverse() * lower).get_rotation_quaternion())
+			clip.track_set_key_value(hand_track, key, (lower.inverse() * wrist).get_rotation_quaternion())
+
+
+func _rotation_track(clip: Animation, bone: String) -> int:
+	return clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
 
 
 ## Turns the left hand by [param degrees] in skeleton space at every key

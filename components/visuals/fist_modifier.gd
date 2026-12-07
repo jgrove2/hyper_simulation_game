@@ -108,6 +108,18 @@ func _close_thumb(skeleton: Skeleton3D, side: StringName, amount: float) -> void
 	skeleton.set_bone_pose_rotation(
 		base, parent_rest.inverse() * turn * rest.basis.get_rotation_quaternion()
 	)
+	# Fold the last thumb joint back towards the finger pads around the handle.
+	# The base joint alone leaves the end of the thumb sticking past the grip.
+	if gripping[side]:
+		var outer_rest := skeleton.get_bone_global_rest(outer).basis.get_rotation_quaternion()
+		var pad_direction := (along * 0.7 + Vector3.FORWARD * 0.65 + Vector3.UP * 0.25).normalized()
+		var fold := Quaternion(turn * from, pad_direction)
+		var axis_frame := turn * outer_rest
+		var local_fold := axis_frame.inverse() * fold * axis_frame
+		var outer_local := skeleton.get_bone_rest(outer).basis.get_rotation_quaternion()
+		skeleton.set_bone_pose_rotation(
+			outer, outer_local * Quaternion.IDENTITY.slerp(local_fold, amounts[side])
+		)
 
 
 ## The finger bone of [param side] ("Left" or "Right"), or -1.

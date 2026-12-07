@@ -920,8 +920,12 @@ func _update_locomotion(delta: float) -> void:
 	_dual_backpedal_blend = move_toward(
 		_dual_backpedal_blend, 1.0 if has_off_hand_weapon_in_hand else 0.0, off_hand_step
 	)
-	# Let some arm swing through the carry pose. Diagonal steps blend into the strafe.
-	var backpedal := 0.9 * maxf(-locomotion_blend.y, 0.0) * armed_body
+	# Keep the shield close at rest and when backing up. Let more of the arm
+	# swing through when jogging forward or to the side.
+	var backward := maxf(-locomotion_blend.y, 0.0)
+	var jog := clampf(absf(locomotion_blend.x) + maxf(locomotion_blend.y, 0.0), 0.0, 1.0)
+	var shield_carry := (0.55 + 0.35 * backward - 0.10 * jog) * armed_body
+	var backpedal := 0.9 * backward * armed_body
 	# The whole-body set already holds the weapon: the arm layer gives way.
 	var armed := smoothstep(0.0, 1.0, _armed_blend) * (1.0 - armed_body)
 	_update_body_blend(delta)
@@ -931,7 +935,7 @@ func _update_locomotion(delta: float) -> void:
 		_set_move(tree, "move", armed_body, stance)
 		tree.set(&"parameters/speed/scale", time_scale)
 		if _locomotion_clips.has_animation(&"shield_backpedal"):
-			tree.set(&"parameters/shield_backpedal/blend_amount", backpedal * _shield_backpedal_blend)
+			tree.set(&"parameters/shield_backpedal/blend_amount", shield_carry * _shield_backpedal_blend)
 		if _locomotion_clips.has_animation(&"dual_backpedal"):
 			tree.set(&"parameters/dual_backpedal/blend_amount", backpedal * _dual_backpedal_blend)
 		if _action_clips != null:
