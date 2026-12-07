@@ -43,14 +43,14 @@ spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
-clip = &"sword_overhead"
+clip = &"sword_heavy_chop"
 hit_height = 1
-hold_time = 0.12
-strike_start_time = 0.2
-contact_time = 0.28
-end_time = 0.62
-release_speed = 1.5
-body_weight = 0.5
+fade_in = 0.15
+hold_time = 0.42
+strike_start_time = 0.5
+contact_time = 0.61
+end_time = 1.15
+body_weight = 0.8
 
 [resource]
 script = ExtResource("4_hm21d")
@@ -60,10 +60,11 @@ light_stamina_cost = 12.0
 heavy_stamina_cost = 28.0
 required_skill = &"swords"
 light_strike_time = 0.24
+heavy_release_time = 0.18
 slash_effect = SubResource("Resource_84o5h")
 model_scene = ExtResource("6_model")
 sheath_scene = ExtResource("7_sheath")
-hand_position = Vector3(0.077, 0, -0.031)
+hand_position = Vector3(0.072, 0, -0.05)
 hand_rotation_degrees = Vector3(10, 0, -25)
 holster_position = Vector3(0.137, 0.083, 0.105)
 holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
@@ -73,6 +74,7 @@ draw_clip = &"sword_draw"
 draw_grab_time = 0.03
 sheathe_release_clip = &"sword_sheathe"
 armed_idle_clip = &"sword_idle"
+armed_locomotion = true
 light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_swing_a"), SubResource("Resource_swing_b"), SubResource("Resource_swing_c")])
 heavy_attack = SubResource("Resource_heavy")
 parry_mode = 1

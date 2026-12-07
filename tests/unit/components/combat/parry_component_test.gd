@@ -224,7 +224,7 @@ func test_shield_press_keeps_the_shield_guard_pose() -> void:
 	var creature := _spawn_with_shield()
 	_hold_block(creature, 0.0)
 	assert_bool(creature.parry.is_window_open()).is_true()
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_brace")
 
 
 func test_no_attack_during_the_window_or_its_recovery() -> void:

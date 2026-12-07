@@ -163,8 +163,9 @@ func _on_strike_in(seconds: float) -> void:
 	if not active:
 		return
 	windup = seconds
-	# The edge crosses the aim line (half way) on the strike frame.
-	sweep_start = maxf(seconds - slash.get_sweep_time(heavy) / 2.0, 0.0)
+	# The edge crosses the aim line (half way) on the strike frame. Counted
+	# from now: a heavy only sends it once let go, after its charge.
+	sweep_start = elapsed + maxf(seconds - slash.get_sweep_time(heavy) / 2.0, 0.0)
 	sweep.visible = elapsed >= sweep_start
 
 

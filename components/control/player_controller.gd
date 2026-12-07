@@ -39,7 +39,8 @@ func is_in_combat() -> bool:
 	if fighter == null or not fighter.is_node_ready():
 		return false
 	return (
-		fighter.weapon_visual.drawn
+		fighter.fists_up
+		or fighter.weapon_visual.drawn
 		or fighter.weapon_visual.is_drawing()
 		or fighter.attack.is_busy()
 		or fighter.parry.is_busy()

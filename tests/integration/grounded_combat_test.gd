@@ -451,6 +451,18 @@ func test_npc_hands_the_body_to_root_motion_and_takes_it_back_smoothly() -> void
 	brain.stun = npc.stun
 	brain.root_motion = npc.root_motion
 	brain.aim_override = null
+	# Bare-handed jabs keep the feet planted: punch with hooks that step in
+	# (fist_hook carries root motion).
+	var hooks := (npc.weapon.unarmed as WeaponData).duplicate() as WeaponData
+	var hook := AttackAnimation.new()
+	hook.clip = &"fist_hook"
+	hook.start_time = 0.1
+	hook.strike_start_time = 0.32
+	hook.contact_time = 0.4
+	hook.end_time = 0.7
+	hook.body_weight = 0.5
+	hooks.light_attacks = [hook]
+	npc.weapon.unarmed = hooks
 	var target := _body(Vector3(0, 0, -0.75), Vector3.BACK)
 	target.add_to_group(&"yield_target")
 	brain.target_group = &"yield_target"

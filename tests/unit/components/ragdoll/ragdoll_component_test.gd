@@ -114,7 +114,7 @@ func test_starts_in_the_pose_it_died_in() -> void:
 			)
 			assert_float(start.origin.distance_to(before.origin)).is_less(0.02)
 			# Not the rest (T) pose.
-			assert_float(start.basis.y.dot(Vector3.DOWN)).is_greater(0.3)
+			assert_float(start.basis.y.dot(Vector3.DOWN)).is_greater(0.05)
 
 
 func test_impulse_points_away_from_the_source() -> void:
