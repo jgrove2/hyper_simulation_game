@@ -81,13 +81,22 @@ const CLIPS := {
 	# A hit on the braced shield: the arm whips up and settles back into the
 	# brace (the same clip from just before the brace).
 	"shield_brace_impact": [["greystone_deflect", 0.067, 0.3]],
-	# Locomotion (paragon/locomotion.tres), one hero per set so the four
-	# directions share a gait. Bare hands: Kwang's no-weapon jogs.
-	# KwangManny/Jog/Jog_{Fwd,Bwd,Left,Right}_noWep
-	"jog_forward": [["kwang_jog_nowep", 0.0, -1.0]],
-	"jog_backward": [["kwang_jog_bwd_nowep", 0.0, -1.0]],
-	"jog_left": [["kwang_jog_left_nowep", 0.0, -1.0]],
-	"jog_right": [["kwang_jog_right_nowep", 0.0, -1.0]],
+	# Unarmed (Crunch, the brawler): his jogs, his loose idle and his pugilist
+	# guard as the combat stance; straight jab and cross, a rising uppercut
+	# for the heavy; the guard hold and the fast swat that starts the parry.
+	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
+	# Ability/Ability_Combo_01_Fast, _02_Fast, Ability_Uppercut,
+	# Ability/Ability_DashingCross_Start
+	"jog_forward": [["crunch_jog", 0.0, -1.0]],
+	"jog_backward": [["crunch_jog_bwd", 0.0, -1.0]],
+	"jog_left": [["crunch_jog_left", 0.0, -1.0]],
+	"jog_right": [["crunch_jog_right", 0.0, -1.0]],
+	"idle": [["crunch_idle_relaxed", 0.0, -1.0]],
+	"fists_combat_idle": [["crunch_idle_combat", 0.0, -1.0]],
+	"fist_jab": [["crunch_combo_01_fast", 0.0, -1.0]],
+	"fist_cross": [["crunch_combo_02_fast", 0.0, -1.0]],
+	"fist_uppercut": [["crunch_uppercut", 0.0, 1.1]],
+	"fist_parry": [["crunch_dashcross_start", 0.0, 0.17], ["crunch_idle_combat", 1.0, 1.6]],
 	# Sword in hand (Aurora, one-handed sword): the blade carried low and
 	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
 	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
@@ -104,7 +113,7 @@ const CLIPS := {
 const HOLD := {"shield_brace": 1.0}
 ## Clips that go to the locomotion library (paragon/locomotion/), looped.
 const LOCOMOTION: Array[String] = [
-	"jog_forward", "jog_backward", "jog_left", "jog_right",
+	"jog_forward", "jog_backward", "jog_left", "jog_right", "idle", "fists_combat_idle",
 	"armed_jog_forward", "armed_jog_backward", "armed_jog_left", "armed_jog_right",
 	"armed_idle", "combat_idle",
 ]
@@ -137,6 +146,17 @@ const CANDIDATES := {
 	"idle_aurora": [["aurora_idle", 0.0, -1.0]],
 	"idle_aurora_straight": [["aurora_idle_straight", 0.0, -1.0]],
 	"idle_kwang": [["kwang_idle", 0.0, -1.0]],
+	"idle_crunch_pose": [["crunch_idle", 0.0, -1.0]],
+	"idle_crunch_travel": [["crunch_idle_relaxed", 0.0, -1.0]],
+	"punch_crunch_c1": [["crunch_combo_01", 0.0, -1.0]],
+	"punch_crunch_c1f": [["crunch_combo_01_fast", 0.0, -1.0]],
+	"punch_crunch_c2": [["crunch_combo_02", 0.0, -1.0]],
+	"punch_crunch_c2f": [["crunch_combo_02_fast", 0.0, -1.0]],
+	"punch_crunch_upper": [["crunch_uppercut", 0.0, -1.0]],
+	"punch_crunch_dash_start": [["crunch_dashcross_start", 0.0, -1.0]],
+	"punch_crunch_dash": [["crunch_dashcross", 0.0, -1.0]],
+	"block_crunch_hit": [["crunch_hitreact_front", 0.0, -1.0]],
+	"jog_crunch_bwd": [["crunch_jog_bwd", 0.0, -1.0]],
 	"idle_terra": [["terra_idle", 0.0, -1.0]],
 	"idle_steel": [["steel_idle", 0.0, -1.0]],
 	"idle_steel_combat": [["steel_idle_combat", 0.0, -1.0]],

@@ -520,9 +520,9 @@ func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
 	for patch in patches:
 		assert_bool(patch.visible).is_true()
 		assert_float(patch.global_position.y).is_equal_approx(creature.global_position.y + contact.lift, 0.001)
-		# Under the body, not off to one side.
+		# Under the body (a wide guard puts a foot forward), not off to one side.
 		var offset := patch.global_position - creature.global_position
-		assert_float(Vector2(offset.x, offset.z).length()).is_less(0.3)
+		assert_float(Vector2(offset.x, offset.z).length()).is_less(0.5)
 	creature.free()
 
 

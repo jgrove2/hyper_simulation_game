@@ -40,3 +40,12 @@ uses are committed, built by tools/godot/build_paragon_clips.gd:
   combat_idle.res                            Greystone IdleAO/Idle
 
 The pack's FBX are staged for the build with tools/paragon/stage_paragon.py.
+
+  Unarmed set (Crunch), replacing the earlier bare-hand clips:
+  locomotion/jog_*.res       Crunch  Jog/Jog_{Fwd,Bwd,Left,Right}
+  locomotion/idle.res        Crunch  Idle_TravelMode
+  locomotion/fists_combat_idle.res  Crunch  Idle_Combat
+  fist_jab.res               Crunch  Ability/Ability_Combo_01_Fast
+  fist_cross.res             Crunch  Ability/Ability_Combo_02_Fast
+  fist_uppercut.res          Crunch  Ability/Ability_Uppercut 0.0-1.1 s
+  fist_parry.res             Crunch  Ability_DashingCross_Start 0.0-0.17 s + Idle_Combat 1.0-1.6 s

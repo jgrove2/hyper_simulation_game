@@ -85,8 +85,10 @@ func test_combat_clips_are_loaded() -> void:
 		"sword_heavy_chop",
 		"shield_brace",
 		"shield_brace_impact",
-		"jab_left",
-		"jab_right",
+		"fist_jab",
+		"fist_cross",
+		"fist_uppercut",
+		"fist_parry",
 		"sword_draw_reversed"
 	]:
 		(
@@ -97,13 +99,13 @@ func test_combat_clips_are_loaded() -> void:
 	creature.free()
 
 
-func test_fist_punches_alternate_left_then_right_jab() -> void:
+func test_fist_punches_alternate_jab_then_cross() -> void:
 	var creature := _spawn()
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_jab")
 	_step(creature, 0.7)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_right")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_cross")
 	creature.free()
 
 
@@ -117,8 +119,7 @@ func test_fist_attacks_have_their_clips() -> void:
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		# The jabs are hand built (strikes/), the heavy is Paragon's.
-		assert_str(clip.resource_path).contains("/paragon/" if anim == FISTS.heavy_attack else "/strikes/")
+		assert_str(clip.resource_path).contains("/paragon/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)

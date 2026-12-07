@@ -905,12 +905,20 @@ func _update_locomotion(delta: float) -> void:
 ## Sets one copy of the move nodes (see _add_move_nodes).
 func _set_move(tree: AnimationTree, move: String, armed_body: float, stance: float) -> void:
 	tree.set("parameters/%s/blend_position" % move, locomotion_blend)
+	if has_fists_stance():
+		tree.set("parameters/%s_fists/blend_position" % move, locomotion_blend)
+		tree.set("parameters/%s_bare/blend_amount" % move, stance)
 	if not has_armed_locomotion():
 		return
 	for space in ["_armed", "_combat"]:
 		tree.set("parameters/%s%s/blend_position" % [move, space], locomotion_blend)
 	tree.set("parameters/%s_stance/blend_amount" % move, stance)
 	tree.set("parameters/%s_mix/blend_amount" % move, armed_body)
+
+
+## Whether the locomotion has a bare-handed guard stance (fists_combat_idle).
+func has_fists_stance() -> bool:
+	return _locomotion_clips != null and _locomotion_clips.has_animation(&"fists_combat_idle")
 
 
 ## Whether the locomotion has the whole-body armed set (armed_jog_forward).
@@ -1223,8 +1231,17 @@ func _make_move_space(
 ##   <move>_stance Blend2: <move>_armed (at ease) | <move>_combat
 func _add_move_nodes(root: AnimationNodeBlendTree, move: String) -> StringName:
 	root.add_node(StringName(move), _make_move_space())
+	var bare := StringName(move)
+	# Bare hands: the guard (fists_combat_idle) fades in over the loose idle
+	# in the combat stance.
+	if has_fists_stance():
+		root.add_node(StringName(move + "_fists"), _make_move_space(&"fists_combat_idle"))
+		root.add_node(StringName(move + "_bare"), AnimationNodeBlend2.new())
+		root.connect_node(StringName(move + "_bare"), 0, StringName(move))
+		root.connect_node(StringName(move + "_bare"), 1, StringName(move + "_fists"))
+		bare = StringName(move + "_bare")
 	if not has_armed_locomotion():
-		return StringName(move)
+		return bare
 	var idle := &"armed_idle" if _locomotion_clips.has_animation(&"armed_idle") else &"idle"
 	var combat := &"combat_idle" if _locomotion_clips.has_animation(&"combat_idle") else idle
 	root.add_node(StringName(move + "_armed"), _make_move_space(idle, "armed_"))
@@ -1233,7 +1250,7 @@ func _add_move_nodes(root: AnimationNodeBlendTree, move: String) -> StringName:
 	root.connect_node(StringName(move + "_stance"), 0, StringName(move + "_armed"))
 	root.connect_node(StringName(move + "_stance"), 1, StringName(move + "_combat"))
 	root.add_node(StringName(move + "_mix"), AnimationNodeBlend2.new())
-	root.connect_node(StringName(move + "_mix"), 0, StringName(move))
+	root.connect_node(StringName(move + "_mix"), 0, bare)
 	root.connect_node(StringName(move + "_mix"), 1, StringName(move + "_stance"))
 	return StringName(move + "_mix")
 

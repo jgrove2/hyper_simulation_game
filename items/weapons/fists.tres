@@ -6,33 +6,33 @@
 
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
-clip = &"jab_right"
-strike_start_time = 0.22
-contact_time = 0.3
-end_time = 0.62
+clip = &"fist_cross"
+start_time = 0.0
+strike_start_time = 0.13
+contact_time = 0.2
+end_time = 0.53
 strike_frames = 3
-anticipation_hold = 0.1
 body_weight = 0.0
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
-clip = &"jab_left"
-strike_start_time = 0.22
-contact_time = 0.3
-end_time = 0.62
+clip = &"fist_jab"
+start_time = 0.0
+strike_start_time = 0.13
+contact_time = 0.2
+end_time = 0.53
 strike_frames = 3
-anticipation_hold = 0.1
 body_weight = 0.0
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_bash"
-hold_time = 0.1
-strike_start_time = 0.11
-contact_time = 0.18
-end_time = 0.62
+clip = &"fist_uppercut"
+hold_time = 0.13
+strike_start_time = 0.2
+contact_time = 0.4
+end_time = 0.8
 release_speed = 2.0
 spine_weight = 1.0
 
@@ -50,6 +50,8 @@ heavy_recovery = 0.4
 light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_left"), SubResource("Resource_punch_right")])
 heavy_attack = SubResource("Resource_hook")
 parry_mode = 0
+parry_clip = &"fist_parry"
+parry_guard_time = 0.3
 parry_window = 0.25
 perfect_parry_window = 0.08
 parry_recovery = 0.35

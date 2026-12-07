@@ -139,6 +139,10 @@ enum ParryMode {
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT
+## Guard played on a parry press with no shield (empty = the animator's
+## default), and the seconds into it where the guard is fully up and held.
+@export var parry_clip: StringName
+@export var parry_guard_time: float = 0.15
 ## Seconds after raising the block in which a normal parry counts.
 @export var parry_window: float = 0.25
 ## Seconds after raising the block in which a perfect parry counts.

@@ -82,6 +82,8 @@ var _frame_delta: float = 1.0 / 60.0
 var _bare_fists: bool = false
 ## The model's own action_spine_weight while an attack overrides it (NAN = none).
 var _model_spine_weight: float = NAN
+## Seconds into the playing parry clip where its guard is up (see _on_parry_started).
+var _guard_time: float = 0.15
 ## The parry guard clip's play id (0 = none); whether it holds the guard.
 var _parry_serial: int = 0
 var _parry_holding: bool = false
@@ -313,8 +315,13 @@ func _on_parry_started() -> void:
 		return
 	var data := weapon.get_active_weapon() if weapon != null else null
 	var rise := data.perfect_parry_window if data != null else 0.1
+	var clip := parry_clip
+	_guard_time = parry_guard_time
+	if data != null and data.parry_clip != &"" and model.has_action(data.parry_clip):
+		clip = data.parry_clip
+		_guard_time = data.parry_guard_time
 	_parry_serial = model.play_action(
-		parry_clip, 0.0, parry_guard_time / maxf(rise, 0.01), false, 0.05, 0.2
+		clip, 0.0, _guard_time / maxf(rise, 0.01), false, 0.05, 0.2
 	)
 	_parry_holding = true
 
@@ -323,7 +330,7 @@ func _on_parry_started() -> void:
 func _update_parry_guard() -> void:
 	if not _parry_holding or not is_parry_guard_playing():
 		return
-	if model.get_action_time() >= parry_guard_time:
+	if model.get_action_time() >= _guard_time:
 		model.set_action_speed(0.0)
 
 

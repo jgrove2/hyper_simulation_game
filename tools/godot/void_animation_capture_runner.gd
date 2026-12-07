@@ -85,6 +85,8 @@ func _run() -> void:
 		"grip_closeup": _grip_closeup,
 		"block_look_around": _block_look_around,
 		"jabs": _jabs,
+		"fist_parry": _fist_parry,
+		"fists_stance": _fists_stance,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -471,6 +473,24 @@ func _block_look_around() -> void:
 		await _wait(0.6)
 	_controller.block_override = false
 	await _wait(0.5)
+
+
+## Bare hands: a block press (the swat, then the guard held), twice.
+func _fist_parry() -> void:
+	await _wait(0.5)
+	for i in 2:
+		_controller.block_override = true
+		await _wait(0.9)
+		_controller.block_override = false
+		await _wait(0.7)
+
+
+## Bare hands: loose idle, a jab (the guard comes up), then the guard
+## relaxing back to the loose idle after the combat stance time.
+func _fists_stance() -> void:
+	await _wait(1.0)
+	await _tap_attack()
+	await _wait(6.5)
 
 
 ## Unarmed light attacks only, tapped in a row.
