@@ -85,9 +85,9 @@ func test_combat_clips_are_loaded() -> void:
 		"sword_heavy_chop",
 		"shield_brace",
 		"shield_brace_impact",
-		"fist_jab",
-		"fist_cross",
-		"fist_parry",
+		"hook_right",
+		"hook_left",
+		"fists_guard",
 		"sword_draw_reversed"
 	]:
 		(
@@ -147,7 +147,7 @@ func test_bare_heavies_take_turns_right_hook_then_left() -> void:
 		seen.append(String(creature.visual.get_action_clip()))
 		_holding = false
 		_step(creature, 1.5)
-	assert_array(seen).contains_exactly(["fist_hook", "fist_hook_left", "fist_hook"])
+	assert_array(seen).contains_exactly(["hook_right", "hook_left", "hook_right"])
 	creature.free()
 
 
@@ -161,10 +161,8 @@ func test_fist_attacks_have_their_clips() -> void:
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		# The jabs are hand built (strikes/), the heavy is Paragon's.
-		assert_str(clip.resource_path).contains(
-			"/paragon/" if anim == FISTS.heavy_attack else "/strikes/"
-		)
+		# Hand built (strikes/): the jabs and the hooks.
+		assert_str(clip.resource_path).contains("/strikes/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)

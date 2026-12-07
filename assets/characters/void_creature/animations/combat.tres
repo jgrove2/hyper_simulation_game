@@ -39,9 +39,9 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_brace_impact.res" id="60_shield_brace_impact"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/jab_left.res" id="61_jab_left"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/jab_right.res" id="61_jab_right"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_jab.res" id="62_fist_jab"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_cross.res" id="62_fist_cross"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_parry.res" id="62_fist_parry"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_right.res" id="63_hook_right"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_left.res" id="63_hook_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/fists_guard.res" id="63_fists_guard"]
 
 [resource]
 _data = {
@@ -84,7 +84,7 @@ _data = {
 &"shield_brace_impact": ExtResource("60_shield_brace_impact"),
 &"jab_left": ExtResource("61_jab_left"),
 &"jab_right": ExtResource("61_jab_right"),
-&"fist_jab": ExtResource("62_fist_jab"),
-&"fist_cross": ExtResource("62_fist_cross"),
-&"fist_parry": ExtResource("62_fist_parry")
+&"hook_right": ExtResource("63_hook_right"),
+&"hook_left": ExtResource("63_hook_left"),
+&"fists_guard": ExtResource("63_fists_guard")
 }

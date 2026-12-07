@@ -54,13 +54,32 @@ const STRIKES := {
 		[0.40, Vector3(-0.05, 0.03, 0.61), Vector3(0.0, 1.0, 0.0), 14.0, Vector3(-0.4, -1, 0)],
 		[0.56, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -6.0, Vector3(-0.2, -1, 0)],
 	],
+	# The guard: both fists up by the chin, elbows in (held; the idle and the
+	# combat stance of bare hands).
+	"fists_guard":
+	[
+		[0.14, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
+	],
+	# Heavy hook: the fist winds out wide and back with the chest turned away,
+	# swings in an arc across the front and lands in front of the face, elbow
+	# out and level; the left one is this mirrored.
+	"hook_right":
+	[
+		[0.10, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
+		[0.24, Vector3(-0.52, 0.02, 0.02), Vector3(0.0, 1.0, 0.0), -38.0, Vector3(-1.0, -0.5, -0.3)],
+		[0.36, Vector3(-0.40, 0.04, 0.40), Vector3(0.0, 1.0, 0.0), -4.0, Vector3(-1.0, -0.4, 0.0)],
+		[0.44, Vector3(0.00, 0.04, 0.50), Vector3(0.0, 1.0, 0.0), 30.0, Vector3(-0.9, -0.4, 0.2)],
+		[0.60, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -6.0, Vector3(-0.2, -1, 0)],
+	],
 }
 ## Clip to write -> the built strike it mirrors left to right.
-const MIRROR := {"jab_left": "jab_right"}
+const MIRROR := {"jab_left": "jab_right", "hook_left": "hook_right"}
 ## Bare-fisted strikes: they start and end on their first key (fist at the
 ## chin, not the sword idle's hanging arm), and the other fist stays up at
 ## the chin (OFF_FIST) instead of hanging.
-const FIST_STRIKES: Array[String] = ["jab_right"]
+const FIST_STRIKES: Array[String] = ["jab_right", "fists_guard", "hook_right"]
+## Clips that loop (a held pose).
+const LOOPS: Array[String] = ["fists_guard"]
 ## Where the idle fist sits: [hand, elbow], as in STRIKES (left side).
 const OFF_FIST := [Vector3(0.11, 0.06, 0.20), Vector3(0.2, -1, 0)]
 
@@ -83,7 +102,10 @@ func _initialize() -> void:
 	var failed := false
 	for strike: String in STRIKES:
 		var path := OUT + strike + ".res"
-		if ResourceSaver.save(_build(STRIKES[strike], strike in FIST_STRIKES), path) != OK:
+		var clip := _build(STRIKES[strike], strike in FIST_STRIKES)
+		if strike in LOOPS:
+			clip.loop_mode = Animation.LOOP_LINEAR
+		if ResourceSaver.save(clip, path) != OK:
 			push_error("build_strike_clips: could not write " + path)
 			failed = true
 			continue

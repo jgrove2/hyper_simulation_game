@@ -11,7 +11,7 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_backward.res" id="9_ajogb"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_left.res" id="10_ajogl"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_right.res" id="11_ajogr"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/fists_combat_idle.res" id="12_fidle"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/fists_guard.res" id="12_fidle"]
 
 [resource]
 _data = {

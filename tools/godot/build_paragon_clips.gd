@@ -81,21 +81,19 @@ const CLIPS := {
 	# A hit on the braced shield: the arm whips up and settles back into the
 	# brace (the same clip from just before the brace).
 	"shield_brace_impact": [["greystone_deflect", 0.067, 0.3]],
-	# Unarmed (Crunch, the brawler): his jogs, his loose idle and his pugilist
-	# guard as the combat stance; straight jab and cross (the heavy is the
+	# Unarmed: Kwang's no-weapon jogs and Aurora's upright idle (Crunch's own
+	# idles and jogs hold the arms back at the chest line, which reads as
+	# broken on the void); the guard, jabs and hooks are hand built
+	# (build_strike_clips.gd). Crunch clips tried and cut: straight jab and cross (the heavy is the
 	# hook below; Crunch's uppercut leaps off the ground and was cut); the guard hold and the fast swat that starts the parry.
 	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
 	# Ability/Ability_Combo_01_Fast, _02_Fast,
 	# Ability/Ability_DashingCross_Start
-	"jog_forward": [["crunch_jog", 0.0, -1.0]],
-	"jog_backward": [["crunch_jog_bwd", 0.0, -1.0]],
-	"jog_left": [["crunch_jog_left", 0.0, -1.0]],
-	"jog_right": [["crunch_jog_right", 0.0, -1.0]],
-	"idle": [["crunch_idle", 0.0, 0.0]],
-	"fists_combat_idle": [["crunch_idle_combat", 0.0, -1.0]],
-	"fist_jab": [["crunch_combo_01_fast", 0.0, -1.0]],
-	"fist_cross": [["crunch_combo_02_fast", 0.0, -1.0]],
-	"fist_parry": [["crunch_dashcross_start", 0.0, 0.17], ["crunch_idle_combat", 1.0, 1.6]],
+	"jog_forward": [["kwang_jog_nowep", 0.0, -1.0]],
+	"jog_backward": [["kwang_jog_bwd_nowep", 0.0, -1.0]],
+	"jog_left": [["kwang_jog_left_nowep", 0.0, -1.0]],
+	"jog_right": [["kwang_jog_right_nowep", 0.0, -1.0]],
+	"idle": [["aurora_idle_straight", 0.0, -1.0]],
 	# Sword in hand (Aurora, one-handed sword): the blade carried low and
 	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
 	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
@@ -109,10 +107,10 @@ const CLIPS := {
 	"combat_idle": [["greystone_idle", 0.0, -1.0]],
 }
 ## Clips that are one frame held: the piece's [from] pose for HOLD seconds.
-const HOLD := {"shield_brace": 1.0, "idle": 1.0}
+const HOLD := {"shield_brace": 1.0}
 ## Clips that go to the locomotion library (paragon/locomotion/), looped.
 const LOCOMOTION: Array[String] = [
-	"jog_forward", "jog_backward", "jog_left", "jog_right", "idle", "fists_combat_idle",
+	"jog_forward", "jog_backward", "jog_left", "jog_right", "idle",
 	"armed_jog_forward", "armed_jog_backward", "armed_jog_left", "armed_jog_right",
 	"armed_idle", "combat_idle",
 ]
@@ -236,7 +234,7 @@ const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
 ## Clip -> share of the chest's forward lean taken out (the spine bends back
 ## upright, the head going with it): Crunch's guard stands bent forward from
 ## the hips with the neck reaching out of it.
-const STRAIGHTEN := {"idle": 0.75, "fists_combat_idle": 0.75}
+const STRAIGHTEN := {}
 ## Clips whose head pitch is left as the animator keyed it (a stun's slump).
 const KEEP_HEAD: Array[String] = ["stun_wobble"]
 ## Clip to write -> the built clip it mirrors left to right.
