@@ -338,8 +338,8 @@ func _sparks(at: Vector3, toward_attacker: Vector3, strength: float, bright: boo
 		var light := OmniLight3D.new()
 		light.name = "SparkLight"
 		light.light_color = Color(1.0, 0.75, 0.4)
-		light.light_energy = 2.5 if bright else 1.5
-		light.omni_range = 2.5
+		light.light_energy = 1.6 if bright else 0.8
+		light.omni_range = 1.6
 		light.shadow_enabled = false
 		_spawn_in_world(light, at)
 		var tween := light.create_tween()
