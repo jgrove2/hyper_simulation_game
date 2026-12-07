@@ -32,7 +32,7 @@ func _ticks(count: int) -> void:
 func _navigation_ready(zoo: Game) -> void:
 	for i in 120:
 		await get_tree().physics_frame
-		if _path(zoo, Vector3(1, 0, -10), Vector3(3, 0, -10)).size() >= 2:
+		if _path(zoo, Vector3(1, 0, -4), Vector3(3, 0, -4)).size() >= 2:
 			return
 
 
@@ -55,7 +55,8 @@ func test_navigation_covers_the_ground_but_not_the_crates() -> void:
 		)
 		# Nothing to walk on up there.
 		assert_float(closest.y).is_less_equal(0.5)
-	for point in [Vector3(15, 0, 15), Vector3(-15, 0, -15), Vector3(0, 0, -11.5)]:
+	var home := (zoo.world.get_node("%VoidBruteSpawner") as Node3D).global_position
+	for point in [Vector3(15, 0, 15), Vector3(-15, 0, -15), Vector3(0, 0, -5), home]:
 		var closest := NavigationServer3D.map_get_closest_point(map, point)
 		assert_float(NpcController.flat_distance(closest, point)).is_less(0.05)
 
@@ -66,7 +67,7 @@ func test_paths_go_around_a_crate() -> void:
 	_npc(zoo).controller = null
 	await _navigation_ready(zoo)
 	var crate := zoo.world.get_node("Props/Crate1") as Node3D
-	var path := _path(zoo, Vector3(1, 0, -3), Vector3(5, 0, -3))
+	var path := _path(zoo, crate.position + Vector3(-2, -0.5, 0), crate.position + Vector3(2, -0.5, 0))
 	assert_int(path.size()).is_greater(2)
 	for i in path.size() - 1:
 		for s in 11:
@@ -77,14 +78,15 @@ func test_paths_go_around_a_crate() -> void:
 func test_npc_walks_around_a_crate_to_reach_the_player() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Game
-	zoo.player.global_position = Vector3(5.5, 0, -3)
-	_npc(zoo).global_position = Vector3(1, 0, -3)
+	var crate := (zoo.world.get_node("Props/Crate1") as Node3D).global_position * Vector3(1, 0, 1)
+	zoo.player.global_position = crate + Vector3(2.5, 0, 0)
+	_npc(zoo).global_position = crate + Vector3(-2, 0, 0)
 	_npc(zoo).weapon_visual.draw(false)
 	var widest := 0.0
 	var brain := _npc(zoo).controller as NpcController
 	for i in 360:
 		await get_tree().physics_frame
-		widest = maxf(widest, absf(_npc(zoo).global_position.z + 3.0))
+		widest = maxf(widest, absf(_npc(zoo).global_position.z - crate.z))
 		if brain.state == NpcController.State.ATTACK:
 			break
 	assert_int(brain.state).is_equal(NpcController.State.ATTACK)
@@ -129,14 +131,15 @@ func test_npc_goes_home_when_the_player_gets_away() -> void:
 	var brain := _npc(zoo).controller as NpcController
 	zoo.player.global_position = _npc(zoo).global_position + Vector3(0, 0, 5)
 	await _ticks(60)
-	_npc(zoo).global_position = Vector3(5, 0, -3)
-	zoo.player.global_position = Vector3(18, 0, 18)
+	var home := brain.home_position
+	_npc(zoo).global_position = home + Vector3(4, 0, 3)
+	zoo.player.global_position = zoo.world.player_spawn.global_position
 	for i in 600:
 		await get_tree().physics_frame
 		if brain.state == NpcController.State.IDLE:
 			break
 	assert_int(brain.state).is_equal(NpcController.State.IDLE)
 	(
-		assert_float(NpcController.flat_distance(_npc(zoo).global_position, Vector3(0, 0, -11.5)))
+		assert_float(NpcController.flat_distance(_npc(zoo).global_position, home))
 		. is_less(0.6)
 	)

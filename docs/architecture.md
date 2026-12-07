@@ -261,7 +261,7 @@ The player and every humanoid NPC use it.
 - The zoo shows the female through `void_npc/void_dummy_female.tscn`
   (void_npc.tscn with `configs/female_dummy.tres`: "Void Dummy", body
   `generic_void_female.tres`, no brain, no loot) dropped under
-  `%FemaleDummySpawner` (4, 0, -6), beside the wolf zone.
+  `%FemaleDummySpawner` (0, 0, -5), in the middle of the training ground.
 
 ### PixelModel
 
@@ -845,10 +845,10 @@ stateDiagram-v2
 - `worlds/world.gd` (`World`, `Node3D`) is the root of every world: terrain,
   props, pickups and Spawners only. `player_spawn` (`%PlayerSpawn`),
   `hint`, `get_spawners()`.
-- In the zoo the player starts with fists. A sword `ItemPickup` lies 2 m
-  north of the spawn and `%VoidBruteSpawner` puts the hostile Void Brute
-  11.5 m north at (0, 0, -11.5), outside its notice range until the player
-  walks up. Killed, its corpse stays and a new brute appears 30 s later.
+- In the zoo the player starts with fists on the training ground, among a
+  pickup of every item. `%VoidBruteSpawner` puts the hostile Void Brute in
+  Arena 1, 42 m north, outside its notice range until the player walks up.
+  Killed, its corpse stays and a new brute appears 30 s later.
 
 ## Scene flow and UI
 
@@ -1013,7 +1013,7 @@ res://
   worlds/maps/         map_data.gd, map_catalog.gd, game_zoo.tres, map_catalog.tres
   worlds/zoo/          zoo.tscn (a World), zoo_navigation_mesh.tres
   worlds/shared/       grass/ (grass_field.gd, grass.gdshader), spawner/ (spawner.gd),
-                       props/ (prop_scatter.gd, rocks/)
+                       arena/ (arena.gd), props/ (prop_scatter.gd, ring_wall.gd, rocks/)
   assets/characters/   shared/ (bone maps, ragdoll profile), void_creature/ (rigged .glb,
                        animations/, body_shapes/, source/), wolf/
   assets/props/        geology/ (rocks/, pebbles/, LICENSE.txt, credits README)
@@ -1769,37 +1769,71 @@ button so keyboard and gamepad work without a mouse.
   `pause_menu`. Retry → `SceneRouter.reload_current_map()`; Main Menu →
   main menu.
 
-### Zoo world (placeholder)
+### Zoo world (arena ring)
 
 `worlds/zoo/zoo.tscn` · a `World`
 
-- 40×40 ground with collision, sun, sky, four crates for reference,
-  `%PlayerSpawn` and a `hint` for the help text. No player, camera or
-  menus: the Game brings those.
-- Item pickups (sword, potions, bread, cap, vest) start 0.6 m up and drop
-  onto the ground when the zoo loads. The potions and bread lie 1 m apart,
-  and split into single items.
-- A sword pickup and `Spawners`:
-  - All three are `spawner.tscn` instances with creature scenes under them.
-  - `%VoidBruteSpawner` (see Game and World; placeholder `VoidBrute`,
-    `void_brute.tscn`): one brute, back 30 s after it
-    dies (`respawn_on_death`, `spawn_delay` 30).
-  - `%WolfSpawner` at (-4, 0, -6) (placeholder `Wolf`): a pack of three
-    (`max_alive` 3) spread 2.5 m round the marker at least 2 m apart, side-on
-    (`facing` EAST); a dead wolf comes back after 10 s.
-  - `%VoidPackSpawner` at (13, 0, -13), a void camp well outside the
-    player's and the brute's notice range: placeholders `VoidBrute`
-    (`void_brute.tscn`) and `VoidNpc` (`void_npc.tscn`, no config: a plain
-    fist-fighting Void NPC), picked
-    `RANDOM`; two alive at a time, staggered 10 s apart, spread 3 m, each
-    death replaced after 10 s, six in all (`max_spawned`).
+- A round zone about 124 m across on a 140×140 m ground collider, with sun,
+  sky, `%PlayerSpawn` (0, 0, 6.5) and a `hint` for the help text. No player,
+  camera or menus: the Game brings those. `Edge` (a `RingWall`, radius 62 m,
+  96 boxes) keeps everything in, behind a ring of 60 boulders. More rocks lie
+  between the arenas; `Pebbles` scatters 1800 pebbles over 120×120 m, off the
+  training ground and the arenas.
+- `TrainingGround` is an `Arena` at the centre (radius 10 m, stone):
+  - `%FemaleDummySpawner` (0, 0, -5) puts up the Void Dummy (no brain, no
+    loot) to hit; it gets back up 3 s after it dies.
+  - `Display` lays out every item in the game as `ItemPickup`s, with floating
+    `Label3D` names: the sword (`%SwordPickup`), dagger, spear and wooden
+    shield 2 m apart to the west; three potions and three breads to the east;
+    all eleven garments in a row to the south. Items start 0.6 m up and drop
+    onto the ground when the zoo loads; stacks split into single items.
+  - `Display/IronRack` stands the iron longsword, spear and halberd models
+    (`assets/items/weapons/iron_*/`) upright on a wooden rack. They have no
+    `WeaponData` yet, so they are not pickups.
+  - Four crates stand just off it (r ≈ 13 m) as navigation obstacles.
+- `Arenas` holds twelve `Arena`s (radius 8 m, alternately dirt and stone) on a
+  42 m circle, `Arena01` due north and the rest clockwise every 30°. Each has
+  a sign facing the centre. Fill one by putting spawners or props under it.
+  - `Arena01` "Voids": `%VoidBruteSpawner` (one brute, back 30 s after it
+    dies) and `%VoidPackSpawner` (placeholders `VoidBrute` and a plain
+    fist-fighting `VoidNpc`, picked `RANDOM`; two alive at a time,
+    staggered 10 s apart, spread 3 m, each death replaced after 10 s, six in
+    all). The camp is 36 m from the spawn, well outside notice range.
+  - `Arena02` "Wolves": `%WolfSpawner`, a pack of three (`max_alive` 3) spread
+    3.5 m round the arena centre at least 2 m apart, side-on (`facing` EAST); a
+    dead wolf comes back after 10 s. The wolves are passive.
+  - `Arena03` to `Arena12` are empty and signed "Arena N: empty".
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
-  from the static colliders in the `navigation_source` group (Ground and
-  Props, so the crates are obstacles; agent radius 0.5 m). Bake it again
-  after moving a crate: `godot --headless --path . -s
-  tools/godot/bake_zoo_navigation.gd`. The mesh floats 0.5 m over the ground; the
-  NPC's agent has `path_height_offset` 0.5 for that.
-- Zones come later.
+  from the static colliders in the `navigation_source` group (Ground, Edge,
+  Props and Rocks; agent radius 0.5 m). Bake it again after moving a crate or
+  rock: `godot --headless --path . -s tools/godot/bake_zoo_navigation.gd`.
+  The mesh floats 0.5 m over the ground; the NPC's agent has
+  `path_height_offset` 0.5 for that.
+- `tools/godot/capture_zoo_overview.gd` renders a top-down overview, the
+  training ground and the two filled arenas (needs a window).
+
+### Arena
+
+`worlds/shared/arena/arena.gd` (`Arena`, `Node3D`, `@tool`) marks a round patch
+of bare ground. `title` (sign text; empty = no sign), `radius`, `ground`
+(`GrassSurface.Surface`), `grass_field`, `curb_models` with `curb_spacing`
+and `curb_size_range`, `sign_direction` and `sign_height`.
+
+- On `_ready` it builds an internal `Decor` child: curb stones round the edge
+  (no collision, no navigation) and a post with a billboard `Label3D`.
+  Content added under the arena is untouched.
+- In game it hands `grass_field` a `GrassSurface` circle from
+  `make_surface()`, which paints the ground and keeps tufts off it. Arenas
+  listed before the grass add theirs before it builds; a later one calls
+  `rebuild()`.
+- `contains(world)` tests a point against the circle, ignoring height.
+
+### RingWall
+
+`worlds/shared/props/ring_wall.gd` (`RingWall`, `StaticBody3D`) builds
+`segments` invisible box colliders on a circle of `radius` when it enters the
+tree (`height`, `thickness`), so the navigation bake and the game see the
+same wall.
 
 ### GrassField
 
@@ -1815,7 +1849,7 @@ casts no shadows.
   only for accepted roots. Each `GrassSurface` resource defines a local XZ
   polygon for a road, stone or bare dirt. That polygon supplies both the
   rendered patch and the grass exclusion, with a margin for leaning blades.
-  In Game Zoo these patches sit over the existing ground collider.
+  In Game Zoo the arenas add theirs at load and they sit over the ground collider.
 - **Interaction.** Nodes in the `grass_trampler` group stamp a disc.
   `stamp_trample_sector(origin, aim, radius, arc)` handles sword swings
   through the `grass_field` group. Each occupied chunk has an R8 trample

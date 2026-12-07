@@ -107,9 +107,58 @@ func test_zoo_grass_respects_ground_surfaces_and_blockers() -> void:
 	var runner := scene_runner(GAME)
 	var zoo := runner.scene() as Game
 	var grass := zoo.world.get_node("Grass") as GrassField
-	assert_vector(grass.size).is_equal(Vector2(40, 40))
-	assert_float(grass.get_density_at(Vector3(10, 0, 10))).is_greater(0.0)
-	assert_float(grass.get_density_at(Vector3(3, 0, -3))).is_equal(0.0)
-	assert_float(grass.get_density_at(Vector3(0, 0, 0.5))).is_equal(0.0)
-	assert_float(grass.get_density_at(Vector3(-8, 0, -3.5))).is_equal(0.0)
-	assert_float(grass.get_density_at(Vector3(6, 0, -4))).is_equal(0.0)
+	assert_vector(grass.size).is_equal(Vector2(132, 132))
+	assert_float(grass.get_density_at(Vector3(20, 0, 20))).is_greater(0.0)
+	# The training ground, every arena and the crates are bare.
+	assert_float(grass.get_density_at(Vector3(0, 0, 0))).is_equal(0.0)
+	assert_float(grass.get_density_at(Vector3(9, 0, 0))).is_equal(0.0)
+	for arena: Arena in zoo.world.get_node("Arenas").get_children():
+		assert_float(grass.get_density_at(arena.global_position)).is_equal(0.0)
+	var crate := zoo.world.get_node("Props/Crate1") as Node3D
+	assert_float(grass.get_density_at(crate.global_position)).is_equal(0.0)
+
+
+func test_zoo_is_a_ring_of_twelve_arenas_round_the_training_ground() -> void:
+	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
+	var arenas := world.get_node("Arenas").get_children()
+	assert_int(arenas.size()).is_equal(12)
+	var centre := world.get_node("TrainingGround") as Arena
+	for arena: Arena in arenas:
+		assert_float((arena.position * Vector3(1, 0, 1)).length()).is_equal_approx(42.0, 0.01)
+		assert_str(arena.title).is_not_empty()
+		# Clear of the training ground and of each other.
+		assert_float(arena.position.length()).is_greater(arena.radius + centre.radius + 10.0)
+		for other: Arena in arenas:
+			if other != arena:
+				assert_float(arena.position.distance_to(other.position)).is_greater(
+					arena.radius + other.radius
+				)
+	# Inside the invisible edge.
+	var edge := world.get_node("Edge") as RingWall
+	for arena: Arena in arenas:
+		assert_float(arena.position.length() + arena.radius).is_less(edge.radius - 5.0)
+	# Arena 1 holds the void camp and Arena 2 the wolves; the rest are empty.
+	assert_object(world.get_node("%VoidBruteSpawner").get_parent()).is_same(arenas[0])
+	assert_object(world.get_node("%VoidPackSpawner").get_parent()).is_same(arenas[0])
+	assert_object(world.get_node("%WolfSpawner").get_parent()).is_same(arenas[1])
+	for arena in arenas.slice(2):
+		assert_int(arena.get_child_count()).is_equal(0)
+	assert_object(world.get_node("%FemaleDummySpawner").get_parent()).is_same(centre)
+
+
+func test_training_ground_shows_every_item() -> void:
+	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
+	var shown := {}
+	for pickup: ItemPickup in world.get_node("TrainingGround/Display").find_children(
+		"*", "ItemPickup", true, false
+	):
+		shown[pickup.item.resource_path] = true
+	for folder: String in ["res://items/weapons", "res://items/shields", "res://items/consumables",
+			"res://items/equipment"]:
+		for file in ResourceLoader.list_directory(folder):
+			if not file.ends_with(".tres") or file == "fists.tres":
+				continue
+			var path := folder.path_join(file)
+			assert_bool(shown.has(path)).override_failure_message(
+				"%s is not on the training ground" % path
+			).is_true()
