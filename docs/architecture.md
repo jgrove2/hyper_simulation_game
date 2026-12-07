@@ -1162,7 +1162,7 @@ past-tense signals.
   the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
   Linen clothes (tunic, shirt, trousers, breeches, shorts) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
-  zoo. The linen cloak (`linen_hooded_cape.tres`, no hood any more) is cloth
+  zoo. The linen cloak (`linen_hooded_cape.tres`) is cloth
   simulated at runtime instead: an EquipmentData with `cloth`
   (`ClothCloakData`: cut as fractions of the wearer's skeleton, solver and
   collider settings) gets one `ClothCloak` (components/visuals) hung on the
@@ -1182,7 +1182,13 @@ past-tense signals.
   cloak per physics step in GDScript (9 x 11 points, 3 passes). The old
   baked cloak meshes are gone, though `build_linen_clothing.py` can still
   build them and `hides_clothes_under` / `bake_cloak_cover.py` still work
-  for a meshed cloak.
+  for a meshed cloak. `ClothCloakData.hood` adds a `ClothHood`: a skinned,
+  unsimulated shell round the head (Head-weighted, blended to UpperChest up
+  the neck) or, hood down, a flat pouch on the upper back, plus a short
+  mantle over the shoulders that covers the cape's top edge. It goes on both
+  model copies like a garment; `EquipmentData.has_hood()` counts it, and the
+  `hood_up` setter swaps only the hood nodes (meta `cloth_hood`), so the cape
+  keeps its motion.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

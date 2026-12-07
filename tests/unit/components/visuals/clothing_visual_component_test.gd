@@ -110,18 +110,57 @@ func _hooded() -> EquipmentData:
 	return hooded
 
 
-func test_the_linen_cloak_is_cloth_without_a_hood() -> void:
+func test_the_linen_cloak_is_cloth_with_a_hood() -> void:
 	var creature := _spawn()
 	creature.clothing.set_worn(CLOAK, CAPE)
-	assert_bool(creature.clothing.has_hood()).is_false()
+	assert_bool(creature.clothing.has_hood()).is_true()
 	var nodes := creature.clothing.get_slot_nodes(CLOAK)
-	assert_int(nodes.size()).is_equal(1)
-	assert_object(nodes[0]).is_instanceof(ClothCloak)
-	var material := (nodes[0] as ClothCloak).material_override as ShaderMaterial
+	# The cape once (game world), the hood on both model copies.
+	assert_int(nodes.size()).is_equal(3)
+	var cloaks := nodes.filter(func(node: Node) -> bool: return node is ClothCloak)
+	assert_int(cloaks.size()).is_equal(1)
+	var material := (cloaks[0] as ClothCloak).material_override as ShaderMaterial
 	assert_object(material.shader).is_same(ClothingVisualComponent.CLOTH_SHADER)
 	creature.clothing.set_worn(CLOAK, null)
 	assert_int(creature.find_children("Clothing_*_cloth", "", true, false).size()).is_equal(0)
+	assert_int(creature.find_children("Clothing_*_hood", "", true, false).size()).is_equal(0)
 	creature.free()
+
+
+func test_raising_the_cloth_hood_keeps_the_cape_swinging() -> void:
+	var creature := _spawn()
+	creature.clothing.set_worn(CLOAK, CAPE)
+	var cape := _cloth_of(creature)
+	var hoods := _hoods_of(creature)
+	assert_int(hoods.size()).is_equal(2)
+	creature.clothing.toggle_hood()
+	assert_bool(creature.clothing.covers_hair()).is_true()
+	assert_object(_cloth_of(creature)).is_same(cape)
+	var raised := _hoods_of(creature)
+	assert_int(raised.size()).is_equal(2)
+	for hood: MeshInstance3D in raised:
+		assert_bool(hood in hoods).is_false()
+		var skeleton := hood.get_node(hood.skeleton) as Skeleton3D
+		assert_object(skeleton).is_same(hood.get_parent())
+	for hood in hoods:
+		assert_bool(is_instance_valid(hood)).is_false()
+	creature.clothing.toggle_hood()
+	assert_object(_cloth_of(creature)).is_same(cape)
+	assert_int(_hoods_of(creature).size()).is_equal(2)
+	creature.free()
+
+
+func _cloth_of(creature: VoidCreature) -> ClothCloak:
+	for node in creature.clothing.get_slot_nodes(CLOAK):
+		if node is ClothCloak:
+			return node
+	return null
+
+
+func _hoods_of(creature: VoidCreature) -> Array:
+	return creature.clothing.get_slot_nodes(CLOAK).filter(
+		func(node: Node) -> bool: return node.has_meta(&"cloth_hood")
+	)
 
 
 func test_taking_clothes_off_removes_them() -> void:
@@ -174,7 +213,7 @@ func test_equipping_through_the_equipment_component_dresses_the_character() -> v
 	var clothing := character.get_node("ClothingVisualComponent") as ClothingVisualComponent
 	assert_bool(equipment.equip(CAPE)).is_true()
 	assert_object(equipment.get_equipped(CLOAK)).is_same(CAPE)
-	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(1)
+	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(3)
 	equipment.unequip(CLOAK)
 	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(0)
 	character.free()

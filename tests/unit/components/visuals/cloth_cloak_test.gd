@@ -148,3 +148,32 @@ func _centre(points: PackedVector3Array) -> Vector3:
 	for point in points:
 		sum += point
 	return sum / points.size()
+
+
+func test_hood_is_cut_round_the_head_and_follows_it() -> void:
+	for female in [false, true]:
+		var worn := _wear(female)
+		var skeleton: Skeleton3D = (worn[1] as ClothCloak).rig
+		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin
+		var top := skeleton.get_bone_global_rest(skeleton.find_bone(&"mixamorig_HeadTop_End")).origin
+		var up := ClothHood.rest_points(CAPE.cloth, skeleton, true)
+		# The crown is above the top of the skull, the back of the hood
+		# behind it, and nothing of the shell crosses the face.
+		var highest := -INF
+		for i in ClothHood.DOWN * ClothHood.AROUND:
+			highest = maxf(highest, up[i].y)
+			if up[i].z > head.z + 0.04 and up[i].y > head.y and up[i].y < top.y:
+				assert_float(absf(up[i].x)).is_greater(0.04)
+		assert_float(highest).is_greater(top.y)
+		# Lowered, the hood lies behind the back below the neck's top.
+		var down := ClothHood.rest_points(CAPE.cloth, skeleton, false)
+		var neck := skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin
+		for i in ClothHood.DOWN * ClothHood.AROUND:
+			assert_float(down[i].z).is_less(neck.z - 0.1)
+			assert_float(down[i].y).is_less(head.y)
+		# Raised, the shell is weighted to the head, the mantle to the chest.
+		var mesh := ClothHood.build_mesh(CAPE.cloth, skeleton, true)
+		var weights: PackedFloat32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
+		assert_float(weights[0]).is_equal_approx(1.0, 0.001)
+		assert_float(weights[(up.size() - 1) * 4]).is_equal_approx(0.0, 0.001)
+		worn[0].free()

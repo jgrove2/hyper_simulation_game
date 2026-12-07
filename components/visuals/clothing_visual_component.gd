@@ -15,7 +15,9 @@ extends Node
 ## A garment with EquipmentData.cloth is a cape simulated at runtime: one
 ## ClothCloak is hung on the skeleton of the copy in the game world only (it
 ## draws and casts the shadow itself), so the cloth is stepped once. In the
-## pixel art modes it then only casts the shadow.
+## pixel art modes it then only casts the shadow. Its hood (ClothHood, not
+## simulated) goes on every copy like a skinned garment; putting the hood up
+## or down swaps only the hood, so the cape keeps swinging.
 ##
 ## Skin under what is worn is hidden (EquipmentData.hides_body sets the void
 ## skin's clothing_mask), so the body never shows through as it moves.
@@ -42,7 +44,7 @@ const CLOTH_SHADER := preload("res://components/visuals/cloth_toon.gdshader")
 			return
 		hood_up = value
 		if is_node_ready():
-			_rebuild_all()
+			_rebuild_hoods()
 		hood_changed.emit(hood_up)
 
 ## Worn garments by EquipmentComponent.Slot.
@@ -128,6 +130,28 @@ func _rebuild_all() -> void:
 	_apply_body_mask()
 
 
+## Shows the hoods of what is worn up or down. A cloth cape keeps its cloth
+## (only the hood is swapped), so it doesn't jump back to hanging at rest.
+func _rebuild_hoods() -> void:
+	for slot in _worn.keys():
+		var item := _worn[slot]
+		if not item.has_hood():
+			continue
+		if item.cloth != null and item.hood_up_mesh_scene == null:
+			var kept: Array = []
+			for node in get_slot_nodes(slot):
+				if node.has_meta(&"cloth_hood"):
+					node.free()
+				else:
+					kept.append(node)
+			kept.append_array(_attach_cloth_hood(item))
+			_nodes[slot] = kept
+		else:
+			_clear_slot(slot)
+			_attach(slot, item)
+	_apply_body_mask()
+
+
 func _rebuild_slot(slot: int) -> void:
 	_clear_slot(slot)
 	if _worn.has(slot):
@@ -168,6 +192,8 @@ func _attach(slot: int, item: EquipmentData) -> void:
 	var nodes: Array = []
 	if item.cloth != null:
 		nodes.append_array(_attach_cloth(item))
+		if item.cloth.hood:
+			nodes.append_array(_attach_cloth_hood(item))
 	var scene := item.get_mesh_scene(is_female_body(), hood_up)
 	if scene == null:
 		_nodes[slot] = nodes
@@ -220,6 +246,29 @@ func _attach_cloth(item: EquipmentData) -> Array:
 			cloak.set_surface_override_material(0, null)
 		return [cloak]
 	return []
+
+
+## Puts the cloth cape's hood (ClothHood), up or down as [member hood_up],
+## on every model copy, like a skinned garment.
+func _attach_cloth_hood(item: EquipmentData) -> Array:
+	var nodes: Array = []
+	for copy in model.get_model_copies():
+		var root: Node3D = copy[0]
+		var skeletons := root.find_children("*", "Skeleton3D", true, false)
+		if skeletons.is_empty() or not ClothHood.fits(skeletons[0]):
+			continue
+		var skeleton := skeletons[0] as Skeleton3D
+		var hood := ClothHood.create(item.cloth, skeleton, hood_up)
+		hood.name = "Clothing_%s_hood" % item.id
+		hood.set_meta(&"cloth_hood", true)
+		skeleton.add_child(hood)
+		hood.skeleton = hood.get_path_to(skeleton)
+		model.dress(hood, copy[1])
+		var material := hood.get_surface_override_material(0) as ShaderMaterial
+		if material != null:
+			material.shader = CLOTH_SHADER
+		nodes.append(hood)
+	return nodes
 
 
 ## A copy of [param skin] whose binds name [param target]'s bones, taking

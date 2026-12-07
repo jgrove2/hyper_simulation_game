@@ -34,7 +34,7 @@ var hides_body: int = 0
 @export var cloth: ClothCloakData
 @export_group("Hood")
 ## Hood-up look of a hooded garment ([member mesh_scene] is the hood down).
-## Null = no hood.
+## Null = no meshed hood (a cloth cape brings its own, ClothCloakData.hood).
 @export var hood_up_mesh_scene: PackedScene
 ## Hood-up look on void_female. Null = [member hood_up_mesh_scene].
 @export var female_hood_up_mesh_scene: PackedScene
@@ -47,13 +47,13 @@ func has_visual() -> bool:
 
 ## Whether this garment has a hood that can be put up.
 func has_hood() -> bool:
-	return hood_up_mesh_scene != null
+	return hood_up_mesh_scene != null or (cloth != null and cloth.hood)
 
 
 ## The mesh to draw on a body: [param female] picks the void_female fit,
 ## [param hood_up] the hood-up look when there is one. Null = nothing to draw.
 func get_mesh_scene(female: bool = false, hood_up: bool = false) -> PackedScene:
-	if hood_up and has_hood():
+	if hood_up and hood_up_mesh_scene != null:
 		if female and female_hood_up_mesh_scene != null:
 			return female_hood_up_mesh_scene
 		return hood_up_mesh_scene

@@ -4,7 +4,8 @@ extends Resource
 ##
 ## The cape is a single sheet hung behind the shoulders: its top edge curves
 ## round the back of the neck from one shoulder to the other, it widens and
-## stands off the back towards the hem. Sizes are fractions of the wearer's
+## stands off the back towards the hem. An optional hood (not simulated)
+## covers the top edge with a mantle. Sizes are fractions of the wearer's
 ## own skeleton, so the same data fits void_male and void_female.
 
 @export_group("Cut")
@@ -15,17 +16,27 @@ extends Resource
 ## (0 = the ground, 1 = the hips).
 @export_range(0.0, 1.0) var hem_height: float = 0.4
 ## Half the top edge's width, as a fraction of the shoulder joints' spread.
-@export_range(0.3, 1.5) var top_width: float = 0.95
+@export_range(0.3, 1.5) var top_width: float = 1.1
 ## How far round the shoulders the top edge reaches, in degrees from the
 ## middle of the back (90 = the top of the shoulders).
-@export_range(20.0, 100.0) var top_wrap_degrees: float = 60.0
+@export_range(20.0, 100.0) var top_wrap_degrees: float = 66.0
 ## Half the hem's width over half the top edge's width.
-@export_range(1.0, 3.0) var flare: float = 1.5
+@export_range(1.0, 3.0) var flare: float = 1.65
 ## How far the hem stands off the back, in metres, beyond the top edge's depth.
 @export_range(0.0, 0.5) var hem_depth: float = 0.12
 ## Grid of cloth points: across the cape and down it.
 @export_range(3, 40) var columns: int = 9
 @export_range(3, 40) var rows: int = 11
+
+@export_group("Hood")
+## A hood (ClothHood) with a short mantle over the shoulders, worn up or down
+## (ClothingVisualComponent.hood_up).
+@export var hood: bool = true
+@export var hood_color: Color = Color("6c7547")
+## Scales the hood round the head (1 = snug on void_male's skull).
+@export_range(0.8, 1.5) var hood_size: float = 1.0
+## Half the face opening, in degrees round the head from straight ahead.
+@export_range(20.0, 90.0) var hood_opening_degrees: float = 48.0
 
 @export_group("Cloth")
 ## Constraint passes per physics step: more = stiffer, less stretchy linen.
