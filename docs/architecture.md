@@ -1160,10 +1160,61 @@ past-tense signals.
   also hides the parts of other clothes baked as lying under it
   (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
   the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
-  Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
-  open-front hooded cloak clasped at the throat) are built by
+  Linen clothes (tunic, shirt, trousers, breeches, shorts) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
-  zoo.
+  zoo. The linen cloak (`linen_hooded_cape.tres`) is cloth
+  simulated at runtime instead: an EquipmentData with `cloth`
+  (`ClothCloakData`: cut as fractions of the wearer's skeleton, solver and
+  collider settings) gets one `ClothCloak` (components/visuals) hung on the
+  game-world copy's skeleton only; it draws and casts the shadow itself with
+  `cloth_toon.gdshader` (toon_model's two-sided variant; both share
+  `toon_model.gdshaderinc`), so in the pixel art modes it only casts the
+  shadow. ClothCloak follows Kmitt's "How to make a Cloak/Cape in Godot 3.3"
+  (a subdivided sheet pinned to bones, colliders on bones) but steps the
+  sheet itself: Godot 4.6's SoftBody3D flapped like a flag at any damping.
+  Verlet points with structure, shear and bend constraints; the top row is
+  pinned to UpperChest and Left/RightShoulder; capsules on spine, hips, legs
+  and arms (radii scaled by hip height) plus the wearer's floor height push
+  it out after the constraint passes; only `world_inertia` (35%) of the
+  wearer's travel reaches the cloth, so a jog sways it rather than streaming
+  it; a jump of over 1 m in a step hangs it afresh; off screen it is carried
+  along unsolved (`simulate_off_screen` for tests). The old
+  baked cloak meshes are gone, though `build_linen_clothing.py` can still
+  build them and `hides_clothes_under` / `bake_cloak_cover.py` still work
+  for a meshed cloak. `ClothCloakData.hood` adds a `ClothHood`, after
+  Justin's reference of a leather hood with a layered shoulder mantle: a
+  skinned, unsimulated leather shell round the head (Head-weighted down to
+  its neck ring, close on the skull, `hood_size` 0.92, its face opening
+  closing above the brow, crown sagging back, `hood_droop`) over three
+  stepped leather tiers (`ClothHood.mantle_point`; UpperChest, outer parts
+  half on the collarbones; dark cut edges and lips) split only at the
+  throat, where `ClothHood.create_clasp` adds a brass buckle on two straps
+  plus rivets on the shoulders (UpperChest, both copies, meta `cloth_hood`).
+  Hood down (not on the linen cloak) the shell is a flat pouch on the back.
+  The cape hangs from under the mantle at the back: its two pinned rows
+  (`ClothCloak.pinned_rows`) are `ClothHood.cape_anchor` points inside the
+  middle and bottom tiers, on UpperChest, so where it is fixed is out of
+  sight; it wraps 105° round the shoulders. With `hood_always_up` (the
+  linen cloak) the hood is up whenever it is worn: `has_hood()` is false
+  (H does nothing), `EquipmentData.wears_hood_up()` and `covers_hair()` are
+  true, and `set_worn` sends `hood_changed` so hair hides. Otherwise
+  `has_hood()` counts it and the `hood_up` setter swaps only the hood nodes
+  (meta `cloth_hood`), so the cape keeps its motion. While a weapon or
+  shield is equipped (`ClothingVisualComponent.is_armed`, on MAIN_HAND/
+  OFF_HAND changes) `ClothCloak.set_parted` eases it (`part_seconds`) into a
+  second cut, `rest_points(..., parted)`, swept back to `parted_wrap_degrees`
+  (80°) behind the arms; pin offsets and link lengths are blended between
+  the two cuts. Unparted, the arm capsules (forearms reaching 45% past the
+  wrist over the hand) keep the cloth on their outside: cloth within an
+  arm's radius sideways and up to 0.3 m on the torso side is put on the far
+  side of the arm, level, away from the torso's axis. An arm reaching
+  forward or held out sideways only collides normally. A point that swings
+  more than 40° past the cut's wrap round the torso (a fast turn) is turned
+  back round the torso's axis (`_keep_round_the_back`), so the arms can't
+  trap the cape across the front. The hood and mantle are the cape's
+  charcoal (Justin, after the leather reference), the tiers ending about at
+  the shoulder joints. At 13 x 11 points
+  the cape costs 2-4 ms per visible cloak per physics step here.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

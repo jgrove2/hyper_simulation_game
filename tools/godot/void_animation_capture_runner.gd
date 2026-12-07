@@ -2,7 +2,8 @@ extends Node
 ## Plays scripted scenarios on a lone void and saves every 4th frame.
 ## Started by capture_void_animations.gd (see there for the command line).
 ## Extra arguments dress the void: wear=<item id>[,<item id>...] (EquipmentData
-## in items/equipment/), female (the female body), hood_up.
+## in items/equipment/), female (the female body), hood_up, back (the camera
+## looks from behind the void's shoulder, for capes).
 
 const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
@@ -20,6 +21,8 @@ var only: Array = []
 var wear: PackedStringArray = []
 var female: bool = false
 var hood_up: bool = false
+## The camera looks from behind instead of in front.
+var back: bool = false
 
 var _camera_offset: Vector3 = CAMERA_OFFSET
 ## Bone the camera looks at instead of the body ("" = the body).
@@ -47,6 +50,8 @@ func _run() -> void:
 			female = true
 		elif arg == "hood_up":
 			hood_up = true
+		elif arg == "back":
+			back = true
 		else:
 			rest.append(arg)
 	only = rest
@@ -198,16 +203,19 @@ func _setup() -> void:
 func _process(_delta: float) -> void:
 	if _camera != null and _void != null and is_instance_valid(_void):
 		var at := _void.global_position + Vector3.UP * LOOK_HEIGHT
+		var offset := _camera_offset
+		if back:
+			offset.x = -offset.x
 		if _track_bone != "":
 			var m: PixelModel = _void.get(&"visual")
 			var skeleton := m.get_simulation_skeleton()
 			var bone := skeleton.find_bone(_track_bone)
 			if bone >= 0:
 				at = skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
-				_camera.global_position = at + _camera_offset
+				_camera.global_position = at + offset
 				_camera.look_at(at)
 				return
-		_camera.global_position = at + _camera_offset - Vector3.UP * LOOK_HEIGHT
+		_camera.global_position = at + offset - Vector3.UP * LOOK_HEIGHT
 		_camera.look_at(at)
 
 
