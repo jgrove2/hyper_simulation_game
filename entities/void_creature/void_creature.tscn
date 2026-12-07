@@ -177,7 +177,7 @@ model = NodePath("../Model")
 movement = NodePath("../MovementComponent")
 body = NodePath("..")
 
-[node name="CombatReceiver" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "hit_stop", "model", "facing", "body", "attack", "stun", "health")]
+[node name="CombatReceiver" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "hit_stop", "model", "facing", "body", "attack", "stun", "health", "movement")]
 script = ExtResource("48_receiver")
 hurtbox = NodePath("../HurtboxComponent")
 hit_stop = NodePath("../CombatHitStop")
@@ -187,6 +187,7 @@ body = NodePath("..")
 attack = NodePath("../MeleeAttackComponent")
 stun = NodePath("../StunComponent")
 health = NodePath("../HealthComponent")
+movement = NodePath("../MovementComponent")
 
 [node name="HitEffectsComponent" type="Node3D" parent="." node_paths=PackedStringArray("hurtbox", "body", "model", "shield_visual")]
 script = ExtResource("90_hit_effects")

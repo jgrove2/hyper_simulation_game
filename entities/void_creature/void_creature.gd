@@ -31,6 +31,9 @@ extends Creature
 		if is_node_ready():
 			_apply_appearance()
 
+## Bare hands raised: with nothing wielded the weapon key holsters or raises
+## the fists, the guard and clenched hands staying up until it is pressed again.
+var fists_up: bool = false
 var _attack_was_held: bool = false
 ## Attack input is ignored until the button is let go (it drew the weapon).
 var _attack_blocked: bool = false
@@ -108,7 +111,14 @@ func _update_actions(delta: float) -> void:
 		return
 	attack.update(_filter_attack(held), delta)
 	if has_brain and controller.is_toggle_weapon_pressed() and not attack.is_busy():
-		weapon_visual.toggle()
+		if _is_unarmed():
+			fists_up = not fists_up
+			if not fists_up:
+				visual.end_combat()
+		else:
+			weapon_visual.toggle()
+	if fists_up and not _is_unarmed():
+		fists_up = false
 	# Guarding needs the weapon ready and no swing under way; a shield also
 	# needs the weapon drawn (on the back it can't be raised).
 	var can_guard := weapon_visual.is_ready_to_attack() and not attack.is_busy()
@@ -117,11 +127,21 @@ func _update_actions(delta: float) -> void:
 	parry.update(block_held, delta, can_guard)
 	off_hand.set_blocking(block_held and can_guard)
 	movement.speed_multiplier = off_hand.get_move_multiplier()
+	# Swinging, guarding or reeling keeps the combat stance up.
+	if attack.is_busy() or off_hand.blocking or parry.is_busy() or fists_up:
+		visual.notify_combat()
+
+
+## Nothing in the hands: no weapon equipped (or none with a model).
+func _is_unarmed() -> bool:
+	var data := weapon.get_active_weapon()
+	return data == null or data.model_scene == null
 
 
 ## Stunned: no attack, block or parry; buttons held now count again only
 ## once they are let go.
 func _update_stunned(held: bool, block_held: bool, delta: float) -> void:
+	visual.notify_combat()
 	attack.cancel()
 	attack.update(false, delta)
 	_attack_was_held = held

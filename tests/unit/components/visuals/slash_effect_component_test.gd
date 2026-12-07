@@ -122,7 +122,8 @@ func test_heavy_telegraph_fills_with_charge_and_waits_for_release() -> void:
 	assert_float(_effect.get_telegraph_progress()).is_equal(1.0)
 	assert_bool(_effect.telegraph.visible).is_true()
 	assert_bool(_effect.sweep.visible).is_false()
-	_run(false, STEP)
+	# Let go: the swing (heavy_release_time), then the strike.
+	_run(false, STEP + SWORD.heavy_release_time)
 	assert_bool(_effect.telegraph.visible).is_false()
 	assert_bool(_effect.sweep.visible).is_true()
 	assert_float(_effect.get_sweep_progress()).is_greater_equal(0.5)
@@ -132,7 +133,7 @@ func test_heavy_telegraph_fills_with_charge_and_waits_for_release() -> void:
 
 func test_early_heavy_release_sweeps_narrower() -> void:
 	_heavy()
-	_run(false, STEP)
+	_run(false, STEP + SWORD.heavy_release_time)
 	assert_bool(_effect.sweep.visible).is_true()
 	assert_float(_band()).is_less(SWORD.slash_effect.get_band_width(true, 1.0))
 

@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
+const DAGGER := preload("res://items/weapons/generic_dagger.tres")
 
 
 func _spawn() -> VoidCreature:
@@ -82,7 +83,8 @@ func test_weight_follows_the_action_and_drops_when_it_ends() -> void:
 
 func test_armed_idle_holds_the_upper_arm_partly() -> void:
 	var creature := _spawn()
-	creature.weapon.equip(SWORD)
+	# The dagger has no whole-body armed set: its arm layer holds it.
+	creature.weapon.equip(DAGGER)
 	creature.weapon_visual.draw(false)
 	for i in 30:
 		creature.visual._process(1.0 / 60.0)
@@ -91,6 +93,37 @@ func test_armed_idle_holds_the_upper_arm_partly() -> void:
 	assert_float(tree.get(&"parameters/armed_upper/blend_amount")).is_equal(
 		creature.visual.armed_upper_arm_weight
 	)
+	creature.free()
+
+
+func test_drawn_sword_plays_the_whole_body_armed_set() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SWORD)
+	creature.weapon_visual.draw(false)
+	for i in 40:
+		creature.visual._process(1.0 / 60.0)
+	var tree := creature.visual.get_locomotion_trees()[0]
+	# The sword jog and idle hold the blade: the arm layer gives way.
+	for move in ["move", "legs_move", "spine_move"]:
+		assert_float(tree.get("parameters/%s_mix/blend_amount" % move)).is_equal(1.0)
+	assert_float(tree.get(&"parameters/armed/blend_amount")).is_equal(0.0)
+	creature.free()
+
+
+func test_combat_stance_decays_back_to_at_ease() -> void:
+	var creature := _spawn()
+	var model := creature.visual
+	model.combat_stance_time = 0.5
+	model.combat_stance_blend_time = 0.1
+	model.notify_combat()
+	for i in 12:
+		model._process(1.0 / 60.0)
+	assert_float(model.combat_stance).is_equal(1.0)
+	var tree := model.get_locomotion_trees()[0]
+	assert_float(tree.get(&"parameters/move_stance/blend_amount")).is_equal(1.0)
+	for i in 45:
+		model._process(1.0 / 60.0)
+	assert_float(model.combat_stance).is_equal(0.0)
 	creature.free()
 
 

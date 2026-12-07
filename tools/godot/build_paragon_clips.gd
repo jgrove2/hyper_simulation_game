@@ -69,7 +69,105 @@ const CLIPS := {
 	"fist_bash": [["steel_melee_a", 0.0, -1.0]],
 	# Stun (Kallari): a dazed, swaying stoop. KallariManny/Stun_Idle
 	"stun_wobble": [["kallari_stun_idle", 0.0, -1.0]],
+	# One-handed heavy (Kwang): the blade rises from low in front to behind
+	# the head (the end of his second swing, played by the charge and held
+	# there), then a full overhead chop into a lunge.
+	# KwangManny/Attack/PrimaryAttack_B_Slow 0.2-0.6, PrimaryAttack_C_Slow
+	"sword_heavy_chop": [["kwang_attack_b", 0.2, 0.6], ["kwang_attack_c", 0.0, 1.0]],
+	# Shield block (Greystone's deflect): the most braced frame held as a
+	# static loop, legs wide and bent, the shield forearm locked in front.
+	# GreystoneManny/Deflect_InPlace @ 0.3 s. See HOLD.
+	"shield_brace": [["greystone_deflect", 0.3, 0.3]],
+	# Recoil from the held brace and settle back into that same pose.
+	"shield_brace_impact": [["greystone_deflect", 0.3, 0.19], ["greystone_deflect", 0.19, 0.3]],
+	# Unarmed: the generic Mixamo idle and jogs (animations/idle.res, jog_*.res);
+	# the guard, jabs and hooks are hand built (build_strike_clips.gd). Paragon
+	# idles and jogs for bare hands were tried and cut (Crunch's hold the arms
+	# back at the chest line; Kwang's and Aurora's were not wanted). Crunch clips: straight jab and cross (the heavy is the
+	# hook below; Crunch's uppercut leaps off the ground and was cut); the guard hold and the fast swat that starts the parry.
+	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
+	# Ability/Ability_Combo_01_Fast, _02_Fast,
+	# Ability/Ability_DashingCross_Start
+	# Sword in hand (Aurora, one-handed sword): the blade carried low and
+	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
+	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
+	"armed_jog_backward": [["aurora_jog_bwd", 0.0, -1.0]],
+	"armed_jog_left": [["aurora_jog_left", 0.0, -1.0]],
+	"armed_jog_right": [["aurora_jog_right", 0.0, -1.0]],
+	# Sword drawn: Greystone's wide, braced stance with the blade low and
+	# ready, both at ease and in combat (Justin picked it over Aurora's).
+	# GreystoneManny/IdleAO/Idle
+	"armed_idle": [["greystone_idle", 0.0, -1.0]],
+	"combat_idle": [["greystone_idle", 0.0, -1.0]],
 }
+## Clips that are one frame held: the piece's [from] pose for HOLD seconds.
+const HOLD := {"shield_brace": 1.0}
+## Clips that go to the locomotion library (paragon/locomotion/), looped.
+const LOCOMOTION: Array[String] = [
+	"armed_jog_forward", "armed_jog_backward", "armed_jog_left", "armed_jog_right",
+	"armed_idle", "combat_idle",
+]
+## Clips built only for review (source/built/, never committed): run with
+## `-- candidates` to write these instead of CLIPS.
+const CANDIDATES := {
+	# Forward jogs to choose the locomotion from (looped, played in place).
+	"jog_aurora": [["aurora_jog", 0.0, -1.0]],
+	"jog_aurora_combat": [["aurora_jog_combat", 0.0, -1.0]],
+	"jog_countess": [["countess_jog", 0.0, -1.0]],
+	"jog_crunch": [["crunch_jog", 0.0, -1.0]],
+	"jog_greystone": [["greystone_jog", 0.0, -1.0]],
+	"jog_kallari": [["kallari_jog", 0.0, -1.0]],
+	"jog_kwang": [["kwang_jog", 0.0, -1.0]],
+	"jog_kwang_nowep": [["kwang_jog_nowep", 0.0, -1.0]],
+	"jog_terra": [["terra_jog", 0.0, -1.0]],
+	"jog_sparrow": [["sparrow_jog", 0.0, -1.0]],
+	"jog_phase": [["phase_jog", 0.0, -1.0]],
+	"jog_fengmao": [["fengmao_jog", 0.0, -1.0]],
+	"jog_murdock": [["murdock_jog", 0.0, -1.0]],
+	# One-handed heavies and idles.
+	"heavy_aurora_d": [["aurora_slow_d", 0.0, -1.0]],
+	"heavy_aurora_c": [["aurora_slow_c", 0.0, -1.0]],
+	"heavy_aurora_b": [["aurora_slow_b", 0.0, -1.0]],
+	"heavy_kwang_d": [["kwang_attack_d", 0.0, -1.0]],
+	"heavy_kwang_a": [["kwang_attack_a", 0.0, -1.0]],
+	"heavy_kwang_c": [["kwang_attack_c", 0.0, -1.0]],
+	"heavy_kwang_b": [["kwang_attack_b", 0.0, -1.0]],
+	"heavy_greystone_c": [["greystone_attack_c_slow", 0.0, -1.0]],
+	"idle_aurora": [["aurora_idle", 0.0, -1.0]],
+	"idle_aurora_straight": [["aurora_idle_straight", 0.0, -1.0]],
+	"idle_kwang": [["kwang_idle", 0.0, -1.0]],
+	"idle_crunch_pose": [["crunch_idle", 0.0, -1.0]],
+	"idle_crunch_travel": [["crunch_idle_relaxed", 0.0, -1.0]],
+	"punch_crunch_gut": [["crunch_gutpunch", 0.0, -1.0]],
+	"punch_crunch_hook": [["crunch_hook", 0.1, 0.9]],
+	"punch_crunch_c3": [["crunch_combo_03", 0.0, -1.0]],
+	"punch_minion_a": [["minion_combo_a", 0.0, -1.0]],
+	"punch_minion_b": [["minion_combo_b", 0.0, -1.0]],
+	"punch_riktor": [["riktor_shockingpunch", 0.0, -1.0]],
+	"punch_crunch_c1": [["crunch_combo_01", 0.0, -1.0]],
+	"punch_crunch_c1f": [["crunch_combo_01_fast", 0.0, -1.0]],
+	"punch_crunch_c2": [["crunch_combo_02", 0.0, -1.0]],
+	"punch_crunch_c2f": [["crunch_combo_02_fast", 0.0, -1.0]],
+	"punch_crunch_upper": [["crunch_uppercut", 0.0, -1.0]],
+	"punch_crunch_dash_start": [["crunch_dashcross_start", 0.0, -1.0]],
+	"punch_crunch_dash": [["crunch_dashcross", 0.0, -1.0]],
+	"block_crunch_hit": [["crunch_hitreact_front", 0.0, -1.0]],
+	"jog_crunch_bwd": [["crunch_jog_bwd", 0.0, -1.0]],
+	"idle_terra": [["terra_idle", 0.0, -1.0]],
+	"idle_steel": [["steel_idle", 0.0, -1.0]],
+	"idle_steel_combat": [["steel_idle_combat", 0.0, -1.0]],
+	"idle_yin_combat": [["yin_idle_combat", 0.0, -1.0]],
+	"idle_murdock": [["murdock_idle", 0.0, -1.0]],
+	"idle_wukong": [["wukong_idle", 0.0, -1.0]],
+	"idle_kwang_travel": [["kwang_idle_travel", 0.0, -1.0]],
+	"idle_zinx_combat": [["zinx_idle_combat", 0.0, -1.0]],
+	"idle_serath": [["serath_idle", 0.0, -1.0]],
+	"idle_greystone": [["greystone_idle", 0.0, -1.0]],
+	"idle_crunch_combat": [["crunch_idle_combat", 0.0, -1.0]],
+	"block_greystone_deflect": [["greystone_deflect", 0.0, -1.0]],
+	"block_greystone_hit": [["greystone_hit_front", 0.0, -1.0]],
+}
+const CANDIDATE_DIR := SRC + "built/"
 ## Tried and left out (2026-12-06, judged on captures of the void):
 ##   Kallari Attack_Melee_A/B/C, Attack01, Attack_GuardBreak_A/C: dagger
 ##     blows that leap, flip or spin through the air. Feng Mao Melee_B/C_Fast,
@@ -97,10 +195,10 @@ const CLIPS := {
 ##   Terra Stun_start (drops to the knees). Steel Attack_Melee_Charge_A (shield
 ##     shove), Attack_GuardBreak_A (kick), ShieldBlock_Deploy (0.2 s).
 ## Clips that loop (held poses the game replays while they last).
-const LOOP: Array[String] = ["shield_guard"]
+const LOOP: Array[String] = ["shield_guard", "shield_brace"]
 ## Clips whose hips carry real travel (a step into the blow): baked into
 ## root motion (RootMotionBaker, HIPS) so the body steps with the feet.
-const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash"]
+const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash", "sword_heavy_chop"]
 ## Root-motion clips that keep only their forward travel: Crunch's hook
 ## shuffles half a body height sideways, which would slide the void.
 const FORWARD_ONLY: Array[String] = ["fist_hook"]
@@ -116,32 +214,83 @@ const TWIST := {"sword_swing_a": 0.45, "sword_swing_c": 0.45, "fist_hook": 0.3, 
 const LEFT_HAND_TURN := {
 	"shield_guard": Vector3(-7.6, -1.7, 11.9),
 	"shield_impact": Vector3(-7.6, -1.7, 11.9),
+	# Greystone's brace carries the forearm across the chest, palm down: the
+	# shield on the hand grip lay flat like a tray. Turned to face ahead as
+	# in the Murdock guard (measured with the capture runner's shieldprobe_).
+	"shield_brace": Vector3(39.9, -61.2, -76.3),
+	"shield_brace_impact": Vector3(39.9, -61.2, -76.3),
 }
 ## Clips whose head is brought level at every key (the neck takes the turn):
 ## Murdock's guard leans the chest back and drops the head 15 degrees, so on
 ## the void the chin sinks into the chest.
 const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
+## Clip -> share of the chest's forward lean taken out (the spine bends back
+## upright, the head going with it): Crunch's guard stands bent forward from
+## the hips with the neck reaching out of it.
+const STRAIGHTEN := {}
+## Clips whose head pitch is left as the animator keyed it (a stun's slump).
+const KEEP_HEAD: Array[String] = ["stun_wobble"]
 ## Clip to write -> the built clip it mirrors left to right.
 const MIRROR := {"fist_hook_left": "fist_hook"}
 
+## Source standing in its rest stance, flat-footed: what the feet are levelled by.
+const FLAT_FOOT_SOURCE := "aurora_idle"
+
 var _profile := SkeletonProfileHumanoid.new()
 var _map: BoneMap
+## Side ("Left"/"Right") -> turn applied in the foot bone's own space to every
+## key (see _level_feet).
+var _foot_fix := {}
 ## Source name -> its whole clip, retargeted and folded (see the notes).
 var _sources := {}
 
 
 func _initialize() -> void:
 	_map = load(BONE_MAP) as BoneMap
+	_measure_feet()
 	var failed := false
-	for clip_name: String in CLIPS:
-		var clip := _build(CLIPS[clip_name])
+	var candidates := "candidates" in OS.get_cmdline_user_args()
+	var clips: Dictionary = CANDIDATES if candidates else CLIPS
+	var only: Array = Array(OS.get_cmdline_user_args()).filter(
+		func(a: String) -> bool: return a != "candidates"
+	)
+	for clip_name: String in clips:
+		if not only.is_empty() and clip_name not in only:
+			continue
+		var clip := (
+			_hold(clips[clip_name][0], HOLD[clip_name])
+			if HOLD.has(clip_name) and not candidates
+			else _build(clips[clip_name])
+		)
+		if clip != null:
+			_level_feet(clip)
+			# Every clip looks straight ahead: Paragon's necks reach forward
+			# on the void's longer neck (the "craning" in a guard or a jog).
+			if STRAIGHTEN.has(clip_name):
+				_straighten_spine(clip, STRAIGHTEN[clip_name])
+			if clip_name not in KEEP_HEAD:
+				_level_head(clip)
+		if candidates:
+			if clip != null and (clip_name.begins_with("jog") or clip_name.begins_with("idle")):
+				clip.loop_mode = Animation.LOOP_LINEAR
+			if clip == null or ResourceSaver.save(clip, CANDIDATE_DIR + clip_name + ".res") != OK:
+				push_error("build_paragon_clips: could not build candidate " + clip_name)
+				failed = true
+			else:
+				print("candidate %s  %.2f s" % [clip_name, clip.length])
+			continue
 		if clip != null and LEFT_HAND_TURN.has(clip_name):
 			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
+		if clip != null and clip_name in ["shield_brace", "shield_brace_impact"]:
+			_lower_shield_arm(clip)
 		if clip != null and clip_name in HEAD_LEVEL:
 			_level_head(clip)
 		if clip != null and TWIST.has(clip_name):
 			_scale_twist(clip, TWIST[clip_name])
-		if clip != null and clip_name in LOOP:
+		if clip != null and clip_name == "shield_brace_impact":
+			# Hold the last pose through the handoff to the looping guard.
+			clip.length += 0.30
+		if clip != null and (clip_name in LOOP or clip_name in LOCOMOTION):
 			clip.loop_mode = Animation.LOOP_LINEAR
 		if clip != null and clip_name in ROOT_MOTION:
 			clip = RootMotionBaker.bake(clip, RootMotionBaker.Mode.HIPS)
@@ -150,13 +299,13 @@ func _initialize() -> void:
 				for key in clip.track_get_key_count(track):
 					var v: Vector3 = clip.track_get_key_value(track, key)
 					clip.track_set_key_value(track, key, Vector3(0.0, v.y, v.z))
-		var path := DIR + clip_name + ".res"
+		var path := (DIR + "locomotion/" if clip_name in LOCOMOTION else DIR) + clip_name + ".res"
 		if clip == null or ResourceSaver.save(clip, path) != OK:
 			push_error("build_paragon_clips: could not build " + path)
 			failed = true
 			continue
 		print("%s  %.2f s, %d tracks" % [path, clip.length, clip.get_track_count()])
-	for clip_name: String in MIRROR:
+	for clip_name: String in MIRROR if not candidates else {}:
 		var source := load(DIR + MIRROR[clip_name] + ".res") as Animation
 		var path := DIR + clip_name + ".res"
 		if source == null or ResourceSaver.save(PixelModel.mirror_clip(source), path) != OK:
@@ -189,6 +338,93 @@ func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
 			)
 		var local: Quaternion = clip.track_get_key_value(hand, key)
 		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
+
+
+## Lower the shield towards the chest without changing where its face points.
+func _lower_shield_arm(clip: Animation) -> void:
+	var arm := clip.find_track(^"%GeneralSkeleton:LeftUpperArm", Animation.TYPE_ROTATION_3D)
+	var hand := clip.find_track(^"%GeneralSkeleton:LeftHand", Animation.TYPE_ROTATION_3D)
+	for key in clip.track_get_key_count(arm):
+		var time := clip.track_get_key_time(arm, key)
+		var shoulder := _global_pose(clip, "LeftUpperArm", time)
+		var wrist := _global_pose(clip, "LeftHand", time)
+		var reach := wrist.origin - shoulder.origin
+		var axis := Vector3.UP.cross(reach).normalized()
+		var tilt := Quaternion(axis, deg_to_rad(14.0))
+		var parent := _global_pose(clip, "LeftShoulder", time).basis.get_rotation_quaternion()
+		var arm_rotation := (parent.inverse() * tilt * shoulder.basis.get_rotation_quaternion()).normalized()
+		clip.track_set_key_value(arm, key, arm_rotation)
+		var forearm := _global_pose(clip, "LeftLowerArm", time).basis.get_rotation_quaternion()
+		var grip := (forearm.inverse() * wrist.basis.get_rotation_quaternion()).normalized()
+		clip.track_set_key_value(hand, key, grip)
+
+
+## Manny's foot bone points down to the ball (its ankle sits high over a
+## sloped instep), the humanoid profile's straight ahead: retargeted as is,
+## every Paragon clip stands the void on its toes (about 27 degrees). The
+## turn that brings a standing foot level, in the foot's own space, is the
+## same in every clip: measured once on FLAT_FOOT_SOURCE.
+func _measure_feet() -> void:
+	var clip := _source(FLAT_FOOT_SOURCE)
+	for side in ["Left", "Right"]:
+		var foot := _global_pose(clip, side + "Foot", 0.0)
+		var toes := _global_pose(clip, side + "Toes", 0.0)
+		var along := toes.origin - foot.origin
+		var level := Vector3(along.x, 0.0, along.z)
+		var lift := Quaternion(along.normalized(), level.normalized())
+		var rot := foot.basis.get_rotation_quaternion()
+		_foot_fix[side] = (rot.inverse() * lift * rot).normalized()
+		print("feet: %s lifted %.1f degrees" % [side, rad_to_deg(lift.get_angle())])
+
+
+## Applies the foot turn (_measure_feet) to every key of both feet.
+func _level_feet(clip: Animation) -> void:
+	for side: String in _foot_fix:
+		var track := clip.find_track(
+			NodePath("%GeneralSkeleton:" + side + "Foot"), Animation.TYPE_ROTATION_3D
+		)
+		if track < 0:
+			continue
+		for key in clip.track_get_key_count(track):
+			var local: Quaternion = clip.track_get_key_value(track, key)
+			clip.track_set_key_value(track, key, (local * _foot_fix[side]).normalized())
+
+
+## Skeleton-space pose of [param bone] in [param clip] (profile rest where
+## a bone has no track).
+func _global_pose(clip: Animation, bone: String, time: float) -> Transform3D:
+	var index := _profile.find_bone(bone)
+	var parent := String(_profile.get_bone_parent(index))
+	var local := _profile.get_reference_pose(index)
+	var rot := clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
+	if rot >= 0:
+		local.basis = Basis(clip.rotation_track_interpolate(rot, time))
+	var pos := clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_POSITION_3D)
+	if pos >= 0:
+		local.origin = clip.position_track_interpolate(pos, time)
+	if parent == "" or parent == "Root" or bone == "Hips":
+		return local
+	return _global_pose(clip, parent, time) * local
+
+
+## Takes [param amount] of the chest's forward lean out at every key, by
+## turning the Spine bone about the model's side-to-side axis.
+func _straighten_spine(clip: Animation, amount: float) -> void:
+	var spine := clip.find_track(NodePath("%GeneralSkeleton:Spine"), Animation.TYPE_ROTATION_3D)
+	if spine < 0:
+		return
+	for key in clip.track_get_key_count(spine):
+		var time := clip.track_get_key_time(spine, key)
+		var parent := Quaternion.IDENTITY
+		parent *= _pose(clip, "Hips", time)
+		var chest := parent * _pose(clip, "Spine", time)
+		for bone in ["Chest", "UpperChest"]:
+			chest *= _pose(clip, bone, time)
+		var up := Basis(chest) * Vector3.UP
+		var lean := atan2(up.z, up.y)
+		var turn := Quaternion(Vector3.RIGHT, -lean * amount)
+		var local: Quaternion = clip.track_get_key_value(spine, key)
+		clip.track_set_key_value(spine, key, (parent.inverse() * turn * parent * local).normalized())
 
 
 ## Pitches the neck at every key so the head looks level ahead (its turn to
@@ -236,6 +472,26 @@ func _scale_twist(clip: Animation, amount: float) -> void:
 			clip.track_set_key_value(track, key, (rest * swing * kept).normalized())
 
 
+## [param piece]'s [from] pose held still for [param seconds] (a static
+## guard: Paragon has no held blocks, only deflect twitches).
+func _hold(piece: Array, seconds: float) -> Animation:
+	var raw := _source(piece[0])
+	if raw == null:
+		return null
+	var out := Animation.new()
+	out.length = seconds
+	var at: float = piece[1]
+	for track in raw.get_track_count():
+		var index := out.add_track(raw.track_get_type(track))
+		out.track_set_path(index, raw.track_get_path(track))
+		for time: float in [0.0, seconds]:
+			if raw.track_get_type(track) == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(index, time, raw.position_track_interpolate(track, at))
+			else:
+				out.rotation_track_insert_key(index, time, raw.rotation_track_interpolate(track, at))
+	return out
+
+
 func _build(pieces: Array) -> Animation:
 	var out := Animation.new()
 	var at := 0.0
@@ -244,7 +500,8 @@ func _build(pieces: Array) -> Animation:
 		if raw == null:
 			return null
 		var from: float = piece[1]
-		var length: float = (raw.length if piece[2] < 0.0 else piece[2]) - from
+		var to: float = raw.length if piece[2] < 0.0 else piece[2]
+		var length := absf(to - from)
 		for track in raw.get_track_count():
 			var path := raw.track_get_path(track)
 			var type := raw.track_get_type(track)
@@ -254,17 +511,18 @@ func _build(pieces: Array) -> Animation:
 		# A piece starts on the pose the last one ended on: skip its first key.
 		for step in range(0 if at == 0.0 else 1, steps + 1):
 			var t := length * step / steps
+			var source_time := lerpf(from, to, float(step) / steps)
 			for track in out.get_track_count():
 				var raw_track := raw.find_track(out.track_get_path(track), out.track_get_type(track))
 				if raw_track < 0:
 					continue
 				if out.track_get_type(track) == Animation.TYPE_POSITION_3D:
 					out.position_track_insert_key(
-						track, at + t, raw.position_track_interpolate(raw_track, from + t)
+						track, at + t, raw.position_track_interpolate(raw_track, source_time)
 					)
 				else:
 					out.rotation_track_insert_key(
-						track, at + t, raw.rotation_track_interpolate(raw_track, from + t)
+						track, at + t, raw.rotation_track_interpolate(raw_track, source_time)
 					)
 		at += length
 	out.length = at

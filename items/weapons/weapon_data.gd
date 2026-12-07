@@ -55,6 +55,10 @@ enum ParryMode {
 ## How much of the heavy bonus (extra damage, stun, extra knockback) a heavy
 ## released at zero charge gets; it grows to all of it at full charge.
 @export_range(0.0, 1.0) var heavy_min_power: float = 0.4
+## Seconds from letting go of a charged heavy to its strike: the swing
+## itself, played at the clip's own pace so the blade travels its whole arc
+## (0 = strike on release). The blow is committed for that time.
+@export var heavy_release_time: float = 0.0
 ## Seconds after a heavy strike before the next attack.
 @export var heavy_recovery: float = 0.5
 ## Share of the recovery (0..1) after which the next attack (or a dodge)
@@ -109,10 +113,17 @@ enum ParryMode {
 @export var sheathe_release_clip: StringName
 ## Weapon-arm pose while drawn (looped, over the locomotion).
 @export var armed_idle_clip: StringName
+## Drawn, the whole body plays the locomotion's armed set instead (idles and
+## jogs made with a one-handed blade in hand: armed_idle, combat_idle,
+## armed_jog_*), and armed_idle_clip only marks the weapon as held.
+@export var armed_locomotion: bool = false
 ## Light attacks in order; each press plays the next (the list restarts after
 ## a short pause).
 @export var light_attacks: Array[AttackAnimation] = []
 @export var heavy_attack: AttackAnimation
+## Optional second heavy, played in turn with heavy_attack (a left hook
+## after a right one).
+@export var heavy_attack_alt: AttackAnimation
 ## Dual wielding: the attacks played when this weapon is held in the off
 ## hand alongside a main-hand weapon (both hands strike). Data only for now:
 ## nothing equips an off-hand weapon or picks these yet.
@@ -131,6 +142,10 @@ enum ParryMode {
 
 @export_group("Parry")
 @export var parry_mode: ParryMode = ParryMode.NORMAL_AND_PERFECT
+## Guard played on a parry press with no shield (empty = the animator's
+## default), and the seconds into it where the guard is fully up and held.
+@export var parry_clip: StringName
+@export var parry_guard_time: float = 0.15
 ## Seconds after raising the block in which a normal parry counts.
 @export var parry_window: float = 0.25
 ## Seconds after raising the block in which a perfect parry counts.

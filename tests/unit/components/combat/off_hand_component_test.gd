@@ -124,7 +124,7 @@ func test_blocking_holds_the_guard_slows_and_ends_with_the_button() -> void:
 	creature.weapon_visual.draw(false)
 	var speed := creature.movement.get_max_speed()
 	_block(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_brace")
 	assert_float(creature.movement.get_max_speed()).is_equal_approx(
 		speed * SHIELD.move_multiplier, 0.001
 	)
@@ -149,10 +149,22 @@ func test_blocked_hit_flinches_then_guards_again() -> void:
 	var creature := _spawn()
 	creature.weapon_visual.draw(false)
 	_raise_guard(creature)
+	var step := 1.0 / 60.0
+	for i in 30:
+		creature.visual._process(step)
+	var skeleton := creature.visual.get_simulation_skeleton()
+	var hand := skeleton.find_bone("LeftHand")
+	var guard_height := skeleton.get_bone_global_pose(hand).origin.y
 	_hit(creature, true)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_impact")
-	creature.get_node("ShieldVisualComponent")._process(SHIELD.block_clip_time + 0.01)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_guard")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_brace_impact")
+	var shield_visual := creature.get_node("ShieldVisualComponent") as ShieldVisualComponent
+	var lowest := guard_height
+	for i in 36:
+		shield_visual._process(step)
+		creature.visual._process(step)
+		lowest = minf(lowest, skeleton.get_bone_global_pose(hand).origin.y)
+	assert_str(String(creature.visual.get_action_clip())).is_equal("shield_brace")
+	assert_float(lowest).is_greater(guard_height - 0.15)
 	creature.free()
 
 

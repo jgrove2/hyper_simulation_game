@@ -8,6 +8,10 @@ extends Resource
 
 ## Clip name in VoidData.combat_animations (e.g. sword_slash).
 @export var clip: StringName
+## Seconds the clip blends in over the pose before it (-1 = the animator's
+## default, a quick 0.08). A heavy whose clip starts at the top of the
+## wind-up uses a long one: the blend is the raise.
+@export var fade_in: float = -1.0
 ## Where playback starts (skips a slow lead-in).
 @export var start_time: float = 0.0
 ## Heavy only: the wind-up pose held while charging (0 = contact_time).
@@ -45,6 +49,9 @@ extends Resource
 ## built from lunges set it low, so the feet only shift into the swing
 ## instead of dropping into the lunge.
 @export_range(-1.0, 1.0) var body_weight: float = -1.0
+## Where on the target this blow lands: high (head: hooks, overhead chops),
+## mid (body) or low (legs, gut). The victim's flinch follows it.
+@export var hit_height: HitData.Height = HitData.Height.MID
 ## The swing crosses left to right (a backhand). Unused while the
 ## ground slash is switched off; kept for when it comes back.
 @export var mirror_slash: bool = false

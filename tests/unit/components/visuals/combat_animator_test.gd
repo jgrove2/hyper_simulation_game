@@ -82,6 +82,12 @@ func test_combat_clips_are_loaded() -> void:
 		"hook_punch_left",
 		"hit_light",
 		"hit_heavy",
+		"sword_heavy_chop",
+		"shield_brace",
+		"shield_brace_impact",
+		"hook_right",
+		"hook_left",
+		"fists_guard",
 		"sword_draw_reversed"
 	]:
 		(
@@ -92,27 +98,97 @@ func test_combat_clips_are_loaded() -> void:
 	creature.free()
 
 
-func test_fist_punches_alternate_right_then_left_hook() -> void:
+func test_fist_punches_alternate_left_then_right_jab() -> void:
 	var creature := _spawn()
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook")
-	_step(creature, 0.6)
+	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_left")
+	_step(creature, 0.7)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_right")
 	creature.free()
 
 
-func test_fist_attacks_use_paragon_clips() -> void:
+func test_bare_hands_stay_clenched_through_a_fight_then_relax() -> void:
+	var creature := _spawn()
+	creature.visual.combat_stance_time = 0.5
+	_tap(creature)
+	_step(creature, 0.3)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	assert_float(creature.visual.get_fist(&"Right")).is_equal(1.0)
+	# Combat stance (a hit, a swing) keeps them closed after the swing...
+	creature.visual.notify_combat()
+	_step(creature, 0.5)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	# ...and they open when it runs out.
+	_step(creature, 2.0)
+	assert_float(creature.visual.get_fist(&"Left")).is_less(0.5)
+	creature.free()
+
+
+func test_sword_swings_close_the_free_hand_but_a_shield_keeps_its_own() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SWORD)
+	(creature.get_node("WeaponVisualComponent") as WeaponVisualComponent).draw(false)
+	_step(creature, 0.5)
+	assert_float(creature.visual.get_fist(&"Left")).is_less(0.5)
+	_tap(creature)
+	_step(creature, 0.3)
+	assert_float(creature.visual.get_fist(&"Left")).is_equal(1.0)
+	creature.free()
+
+
+func test_bare_heavies_take_turns_right_hook_then_left() -> void:
+	var creature := _spawn()
+	var seen: Array[String] = []
+	for i in 3:
+		_holding = true
+		creature.attack.update(true, 0.0)
+		_step(creature, 0.25)  # past the hold threshold -> heavy
+		seen.append(String(creature.visual.get_action_clip()))
+		_holding = false
+		_step(creature, 1.5)
+	assert_array(seen).contains_exactly(["hook_right", "hook_left", "hook_right"])
+	creature.free()
+
+
+func test_bare_heavies_release_from_the_current_pose_and_hit_on_contact() -> void:
+	var creature := _spawn()
+	var struck_at: Array[float] = []
+	creature.attack.struck.connect(
+		func(_kind, _targets) -> void: struck_at.append(creature.visual.get_action_time())
+	)
+	for hold_duration: float in [0.27, 0.8]:
+		struck_at.clear()
+		_holding = true
+		creature.attack.update(true, 0.0)
+		_step(creature, hold_duration)
+		var before_release := creature.visual.get_action_time()
+		var animation := _animator(creature).current
+		_holding = false
+		_step(creature, 1.0 / 60.0)
+		assert_array(struck_at).is_empty()
+		assert_float(creature.visual.get_action_time() - before_release).is_between(0.0, 0.07)
+		_step(creature, FISTS.heavy_release_time + 1.0 / 60.0)
+		assert_array(struck_at).has_size(1)
+		if not struck_at.is_empty():
+			assert_float(struck_at[0]).is_equal_approx(animation.contact_time, 0.02)
+		_step(creature, 0.6)
+	creature.free()
+
+
+func test_fist_attacks_have_their_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
 	clips.append(FISTS.heavy_attack)
+	clips.append(FISTS.heavy_attack_alt)
 	var library := (
 		load("res://assets/characters/void_creature/animations/combat.tres") as AnimationLibrary
 	)
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		assert_str(clip.resource_path).contains("/paragon/")
+		# Hand built (strikes/): the jabs and the hooks.
+		assert_str(clip.resource_path).contains("/strikes/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)
@@ -223,7 +299,7 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	_holding = true
 	creature.attack.update(true, 0.0)
 	_step(creature, 0.25)  # past the hold threshold -> heavy
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_overhead")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_heavy_chop")
 	_step(creature, SWORD.heavy_charge_time + 0.5)
 	var hold := CombatAnimator.get_hold_time(SWORD.heavy_attack)
 	assert_float(creature.visual.get_action_time()).is_equal_approx(hold, 0.05)
@@ -346,4 +422,23 @@ func test_three_dagger_presses_play_the_sword_swings() -> void:
 			creature.visual._process(1.0 / 60.0)
 		assert_bool(creature.attack.is_busy()).is_false()
 	assert_array(played).contains_exactly(["sword_swing_a", "sword_swing_b", "sword_swing_c"])
+	creature.free()
+
+
+func test_a_blow_lands_at_its_attacks_height() -> void:
+	var creature := _spawn()
+	var heights: Array = []
+	creature.weapon.attack_performed.connect(
+		func(_k: WeaponComponent.AttackKind, hit: HitData) -> void: heights.append(hit.height)
+	)
+	# Fists: the hooks go to the head.
+	_tap(creature)
+	_step(creature, 0.6)
+	assert_array(heights).is_equal([HitData.Height.HIGH])
+	# Sword: the swings to the body, the overhead heavy to the head.
+	creature.weapon.equip(SWORD)
+	_step(creature, 1.0)
+	_tap(creature)
+	_step(creature, 0.8)
+	assert_int(heights.back()).is_equal(HitData.Height.MID)
 	creature.free()
