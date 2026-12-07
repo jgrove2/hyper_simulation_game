@@ -97,8 +97,6 @@ func _run() -> void:
 		"block_look_around": _block_look_around,
 		"jabs": _jabs,
 		"fist_parry": _fist_parry,
-		"fists_stance": _fists_stance,
-		"fists_holster": _fists_holster,
 		"side_idle": _side_idle,
 		"heavies": _heavies,
 	}
@@ -522,40 +520,11 @@ func _heavies() -> void:
 		await _wait(1.1)
 
 
-## Side-on, close: loose idle, then the fists raised, then holstered.
+## Side-on, close: the generic idle.
 func _side_idle() -> void:
 	_camera_offset = Vector3(0.0, 0.0, 2.4)
-	await _wait(1.2)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
 	await _wait(2.0)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(1.5)
 	_camera_offset = CAMERA_OFFSET
-
-
-## Bare hands: the weapon key raises the fists, then holsters them again.
-func _fists_holster() -> void:
-	await _wait(0.8)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(2.0)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(1.5)
-
-
-## Bare hands: loose idle, a jab (the guard comes up), then the guard
-## relaxing back to the loose idle after the combat stance time.
-func _fists_stance() -> void:
-	await _wait(1.0)
-	await _tap_attack()
-	await _wait(6.5)
 
 
 ## Unarmed light attacks only, tapped in a row.

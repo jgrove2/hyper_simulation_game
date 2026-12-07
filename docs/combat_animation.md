@@ -140,6 +140,8 @@ come from `tools/godot/capture_hit_directions.gd`.
 | `hit_light`, `hit_heavy` | baked from the hips | Mixamo |
 | `hit_<back|left|right>_<light|heavy>` | none | Paragon Crunch (light), Greystone (heavy) (Epic, Unreal EULA) |
 | `swipe_*`, `thrust` (no weapon uses them now) | none (`body_weight` 0, feet planted) | hand built |
+| `polearm_ready`, `polearm_thrust`, `spear_heavy_thrust`, `halberd_ready` | none | authored on the Void rig |
+| `halberd_thrust`, `halberd_heavy_sweep` | none | Paragon Feng Mao and Kwang, fitted to the two-handed halberd grip |
 | draw, sheathe, idles, blocks, `hit_knockback` | none | Mixamo / UAL2 |
 | `sword_swing_a/b/c`, `sword_shield_heavy`, `shield_guard`, `shield_impact`, `dual_slash/rising/cross`, `stun_wobble` | none | Paragon (Epic, Unreal EULA; see `animations/paragon/license.txt`) |
 | `shield_brace`, `shield_brace_impact` | none | Paragon (Greystone); recoil starts and ends in the held brace |

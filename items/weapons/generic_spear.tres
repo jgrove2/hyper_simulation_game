@@ -6,6 +6,28 @@
 [ext_resource type="Script" uid="uid://jowsm4trh1fa" path="res://items/weapons/slash_effect_data.gd" id="3_31ihu"]
 [ext_resource type="PackedScene" uid="uid://ol5my0giesp2" path="res://assets/items/weapons/iron_spear/iron_spear.glb" id="spear_model"]
 
+[sub_resource type="Resource" id="Resource_light_thrust"]
+script = ExtResource("2_31ihu")
+clip = &"polearm_thrust"
+contact_time = 0.32
+end_time = 0.68
+strike_start_time = 0.21
+active_end_time = 0.40
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_heavy_thrust"]
+script = ExtResource("2_31ihu")
+clip = &"spear_heavy_thrust"
+hold_time = 0.30
+contact_time = 0.58
+end_time = 0.96
+strike_start_time = 0.42
+active_end_time = 0.67
+spine_weight = 1.0
+body_weight = 0.0
+
 [sub_resource type="Resource" id="Resource_63iww"]
 script = ExtResource("3_31ihu")
 color = Color(0.96, 0.84, 0.58, 0.85)
@@ -17,7 +39,7 @@ script = ExtResource("2_44jcb")
 base_damage = 12.0
 damage_type = 1
 armor_penetration = 6.0
-hit_radius = 2.0
+hit_radius = 1.7
 hit_arc_degrees = 60.0
 light_stamina_cost = 14.0
 heavy_stamina_cost = 30.0
@@ -25,6 +47,7 @@ required_skill = &"spears"
 light_strike_time = 0.18
 light_recovery = 0.5
 heavy_charge_time = 0.75
+heavy_release_time = 0.21
 heavy_recovery = 0.6
 slash_effect = SubResource("Resource_63iww")
 blade_start = 0.82
@@ -34,6 +57,10 @@ hand_rotation_degrees = Vector3(0, 20, 15)
 holster_bone = &"UpperChest"
 holster_position = Vector3(0, 0.05, -0.2)
 holster_rotation_degrees = Vector3(0, 0, 35)
+armed_idle_clip = &"polearm_ready"
+light_attacks = Array[ExtResource("2_31ihu")]([SubResource("Resource_light_thrust")])
+heavy_attack = SubResource("Resource_heavy_thrust")
+use_off_hand_attacks = false
 parry_window = 0.2
 parry_recovery = 0.4
 parry_arc_degrees = 90.0

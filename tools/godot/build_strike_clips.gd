@@ -1,18 +1,64 @@
 extends SceneTree
-## Authors sword strikes, bare-fisted jabs and hooks, and the fists guard.
+## Authors sword and polearm strikes, bare-fisted jabs and hooks, and guards.
 ## The arm is solved from hand targets and the hooks shift the hips over
 ## planted feet. Re-run after changing STRIKES:
 ##   godot --headless --path . -s tools/godot/build_strike_clips.gd
+## Append -- polearms to rebuild just the spear clips.
+## For the halberd, build candidates halberd_feng_thrust and heavy_kwang_c with
+## build_paragon_clips.gd, then run this script with -- halberd.
 
 const OUT := "res://assets/characters/void_creature/animations/strikes/"
 const ANIMS := "res://assets/characters/void_creature/animations/"
 const MODEL := "res://assets/characters/void_creature/void_male.glb"
+const PARAGON := ANIMS + "paragon/"
 const FPS := 30.0
 const LENGTH := 0.72
 const HOOK_LENGTH := 1.08
 ## generic_sword.tres hand_position and hand_rotation_degrees.
 const HAND_POSITION := Vector3(0.077, 0.0, -0.031)
 const HAND_ROTATION := Vector3(10.0, 0.0, -25.0)
+
+## Both polearms use the same hand mount and ready pose.
+const POLEARM := "res://items/weapons/generic_spear.tres"
+const POLEARM_GUARD := [
+	0.0, Vector3(-0.35, -0.25, 0.12), Vector3(0.06, 0.22, 1.0), -10.0, Vector3(-0.45, -1, 0),
+]
+const POLEARM_STRIKES := {
+	"polearm_ready": [0.72, []],
+	"polearm_thrust": [0.76, [
+		[0.16, Vector3(-0.30, -0.27, -0.05), Vector3(0.03, 0.04, 1), -24.0, Vector3(-0.6, -0.45, -1)],
+		[0.32, Vector3(-0.11, -0.24, 0.58), Vector3(0.02, 0.0, 1), 22.0, Vector3(-0.65, -1, 0)],
+		[0.39, Vector3(-0.12, -0.24, 0.55), Vector3(0.02, 0.0, 1), 20.0, Vector3(-0.65, -1, 0)],
+		[0.53, Vector3(-0.25, -0.28, 0.22), Vector3(0.05, 0.06, 1), 0.0, Vector3(-0.5, -1, 0)],
+	]],
+	"spear_heavy_thrust": [1.04, [
+		[0.30, Vector3(-0.37, -0.40, -0.24), Vector3(0.10, 0.13, 1), -36.0, Vector3(-0.75, -0.45, -1)],
+		[0.40, Vector3(-0.30, -0.38, -0.14), Vector3(0.07, 0.1, 1), -28.0, Vector3(-0.75, -0.65, -1)],
+		[0.58, Vector3(-0.06, -0.34, 0.64), Vector3(0.0, 0.04, 1), 32.0, Vector3(-0.7, -1, 0)],
+		[0.67, Vector3(-0.07, -0.34, 0.60), Vector3(0.0, 0.04, 1), 28.0, Vector3(-0.7, -1, 0)],
+		[0.81, Vector3(-0.28, -0.31, 0.26), Vector3(0.02, 0.14, 1), 0.0, Vector3(-0.5, -1, 0)],
+	]],
+}
+
+const HALBERD_GUARD := [
+	0.0, Vector3(-0.19, -0.28, 0.06), Vector3(0.45, 0.18, 1), -6.0, Vector3(-0.55, -1, 0),
+]
+const HALBERD_STRIKES := {
+	"halberd_ready": [0.72, []],
+	"halberd_thrust": [0.76, [
+		[0.16, Vector3(-0.23, -0.34, -0.16), Vector3(0.24, 0.08, 1), -13.0, Vector3(-0.6, -0.65, -1)],
+		[0.32, Vector3(-0.13, -0.28, 0.23), Vector3(0.06, 0.0, 1), 8.0, Vector3(-0.65, -1, 0)],
+		[0.41, Vector3(-0.13, -0.28, 0.22), Vector3(0.06, 0.0, 1), 8.0, Vector3(-0.65, -1, 0)],
+		[0.55, Vector3(-0.20, -0.29, 0.07), Vector3(0.26, 0.12, 1), 0.0, Vector3(-0.5, -1, 0)],
+	], ["halberd_feng_thrust", 0.36, 0.55]],
+	"halberd_heavy_sweep": [1.16, [
+		[0.34, Vector3(0.07, -0.10, -0.15), Vector3(-0.78, 0.25, 0.25), -23.0, Vector3(-0.6, -1, -0.4)],
+		[0.46, Vector3(0.04, -0.18, -0.02), Vector3(-0.64, 0.10, 0.8), -14.0, Vector3(-0.7, -1, 0)],
+		[0.61, Vector3(-0.10, -0.24, 0.28), Vector3(0.0, 0.02, 1), 6.0, Vector3(-0.7, -1, 0)],
+		[0.73, Vector3(-0.14, -0.30, 0.19), Vector3(0.87, -0.08, 0.48), 22.0, Vector3(-0.65, -1, 0.2)],
+		[0.84, Vector3(-0.15, -0.32, 0.09), Vector3(0.90, -0.16, 0.30), 20.0, Vector3(-0.65, -1, 0.2)],
+	], ["heavy_kwang_c", 0.05, 0.32]],
+}
 
 ## Key moments: [time, hand, blade, chest turn, elbow]. The hand is metres
 ## from a point between the shoulders (x = the character's left, y = up,
@@ -53,8 +99,7 @@ const STRIKES := {
 		[0.40, Vector3(-0.05, 0.03, 0.61), Vector3(0.0, 1.0, 0.0), 14.0, Vector3(-0.4, -1, 0)],
 		[0.56, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -6.0, Vector3(-0.2, -1, 0)],
 	],
-	# The guard: both fists up by the chin, elbows in (held; the idle and the
-	# combat stance of bare hands).
+	# Bare-handed parry: both fists up by the chin, elbows in.
 	"fists_guard":
 	[
 		[0.14, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
@@ -88,6 +133,7 @@ var _guard := {}
 var _hips := Vector3.ZERO
 ## The blade's direction in the right hand bone's space.
 var _blade_local := Vector3.UP
+var _polearm_mount := Basis.IDENTITY
 
 
 func _initialize() -> void:
@@ -98,6 +144,12 @@ func _initialize() -> void:
 	_blade_local = BoneFrames.bone_offset(model, _skeleton, hand, held).basis.y.normalized()
 	_read_guard()
 	DirAccess.make_dir_recursive_absolute(OUT)
+	var args := OS.get_cmdline_user_args()
+	if "polearms" in args or "halberd" in args:
+		var polearms_built := _build_polearms(model, hand, "halberd" in args)
+		model.free()
+		quit(0 if polearms_built else 1)
+		return
 	var baked: Dictionary[String, Animation] = {}
 	var failed := false
 	for strike: String in STRIKES:
@@ -120,8 +172,38 @@ func _initialize() -> void:
 			failed = true
 			continue
 		print("built " + path + " (mirrored)")
+	if not _build_polearms(model, hand):
+		failed = true
 	model.free()
 	quit(1 if failed else 0)
+
+
+func _build_polearms(model: Node3D, hand: int, halberd: bool = false) -> bool:
+	var data := load(POLEARM) as WeaponData
+	var held := BoneFrames.hand_target(model, _skeleton, hand, data.hand_position, data.hand_rotation_degrees)
+	_polearm_mount = BoneFrames.bone_offset(model, _skeleton, hand, held).basis.orthonormalized()
+	var strikes := HALBERD_STRIKES if halberd else POLEARM_STRIKES
+	var guard := HALBERD_GUARD if halberd else POLEARM_GUARD
+	for strike: String in strikes:
+		var spec: Array = strikes[strike]
+		var motion: Array = []
+		if spec.size() > 2:
+			motion = spec[2].duplicate()
+			motion[0] = load(PARAGON + "source/built/" + motion[0] + ".res") as Animation
+			if motion[0] == null:
+				push_error("build_strike_clips: build the Paragon candidates first")
+				return false
+		var clip := _build(spec[1], false, spec[0], guard, motion)
+		# The final pose matches ready. CombatAnimator ends attacks at their
+		# configured end time. Looping prevents the one-shot from fading early
+		# when the timing warper briefly speeds up a thrust.
+		clip.loop_mode = Animation.LOOP_LINEAR
+		var path := (OUT if motion.is_empty() else PARAGON) + strike + ".res"
+		if ResourceSaver.save(clip, path) != OK:
+			push_error("build_strike_clips: could not write " + path)
+			return false
+		print("built " + path)
+	return true
 
 
 ## The armed guard: the legs and hips of the idle, the body above of the
@@ -150,7 +232,9 @@ func _read_guard() -> void:
 				_hips.z = 0.0
 
 
-func _build(keys: Array, fists: bool, length: float) -> Animation:
+func _build(
+	keys: Array, fists: bool, length: float, polearm_guard: Array = [], motion: Array = []
+) -> Animation:
 	_pose_guard()
 	var centre := _chest_centre()
 	var hand := _bone("RightHand")
@@ -165,6 +249,8 @@ func _build(keys: Array, fists: bool, length: float) -> Animation:
 	if fists:
 		guard = (keys[0] as Array).duplicate()
 		guard[0] = 0.0
+	elif not polearm_guard.is_empty():
+		guard = polearm_guard
 	var all: Array = [guard]
 	all.append_array(keys)
 	var last := guard.duplicate()
@@ -185,16 +271,34 @@ func _build(keys: Array, fists: bool, length: float) -> Animation:
 	for step in steps + 1:
 		var time := length * step / steps
 		_pose_guard()
+		if not motion.is_empty():
+			_pose_paragon_motion(motion, time / length)
 		var pose := _sample(all, time)
 		if pose.size() > 5:
 			_shift_hook_weight(pose[5])
-		_pose_arm(pose, centre)
+		_pose_arm(pose, centre, not polearm_guard.is_empty())
 		if fists:
 			_pose_off_fist(centre)
 		for bone: String in tracks:
 			out.rotation_track_insert_key(tracks[bone], time, _skeleton.get_bone_pose_rotation(_bone(bone)))
 		out.position_track_insert_key(hips, time, _skeleton.get_bone_pose_position(_bone("Hips")))
 	return out
+
+
+## Keep the source's upper-body rotation and elbow motion under the fitted
+## grip poses. Fade through the halberd ready pose at both ends of the clip.
+func _pose_paragon_motion(motion: Array, progress: float) -> void:
+	var source: Animation = motion[0]
+	var time := lerpf(motion[1], motion[2], progress)
+	var weight := 0.55 * smoothstep(0.0, 0.28, progress) * (1.0 - smoothstep(0.72, 1.0, progress))
+	for track in source.get_track_count():
+		if source.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(source.track_get_path(track).get_concatenated_subnames())
+		if not _guard.has(bone) or not PixelModel._is_upper_body_bone(bone):
+			continue
+		var base: Quaternion = _guard[bone]
+		_skeleton.set_bone_pose_rotation(_bone(bone), base.slerp(source.rotation_track_interpolate(track, time), weight))
 
 
 ## The key moment at [param time]: a spline through the keys, so the hand
@@ -226,7 +330,7 @@ func _sample(keys: Array, time: float) -> Array:
 
 ## Turns the chest, then puts the right hand and the blade where
 ## [param key] says.
-func _pose_arm(key: Array, centre: Vector3) -> void:
+func _pose_arm(key: Array, centre: Vector3, polearm: bool) -> void:
 	var turn := deg_to_rad(key[3])
 	for bone: String in ["Spine", "Chest", "UpperChest"]:
 		_turn_bone(bone, Quaternion(Vector3.UP, turn / 3.0))
@@ -238,8 +342,17 @@ func _pose_arm(key: Array, centre: Vector3) -> void:
 
 	_solve_limb("RightUpperArm", "RightLowerArm", "RightHand", centre + (key[1] as Vector3), key[4])
 	var hand := _bone("RightHand")
-	var blade := _global(hand).basis.orthonormalized() * _blade_local
-	_turn_bone("RightHand", Quaternion(blade.normalized(), (key[2] as Vector3).normalized()))
+	var hand_basis := _global(hand).basis.orthonormalized()
+	var shaft := (key[2] as Vector3).normalized()
+	if polearm:
+		# The halberd's +X cutting edge leads its right-to-left sweep.
+		var edge := Vector3.UP.cross(shaft).normalized()
+		var target := Basis(edge, shaft, edge.cross(shaft)) * _polearm_mount.inverse()
+		var turn_to_target := target.get_rotation_quaternion() * hand_basis.get_rotation_quaternion().inverse()
+		_turn_bone("RightHand", turn_to_target)
+	else:
+		var blade := hand_basis * _blade_local
+		_turn_bone("RightHand", Quaternion(blade.normalized(), shaft))
 
 
 ## The left fist up at the chin (OFF_FIST), the arm solved to reach it.

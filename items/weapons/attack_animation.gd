@@ -46,6 +46,9 @@ extends Resource
 ## Extra turn of the weapon in the hand during this attack, degrees (Godot YXZ
 ## order, weapon space: blade +Y). -90 on z points the blade along the forearm.
 @export var grip_rotation_degrees: Vector3 = Vector3.ZERO
+## Optional pair of striking points in weapon model space. Empty uses the
+## weapon's default blade segment along +Y.
+@export var blade_segment: PackedVector3Array
 ## How much of the clip's own spine bend plays over the locomotion (see
 ## PixelModel.action_spine_weight); -1 keeps the model's. 1 for blows that
 ## bend well forward (the hooks): at the usual 0.6 the chest stays too upright

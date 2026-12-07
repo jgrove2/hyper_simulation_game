@@ -131,6 +131,7 @@ const CANDIDATES := {
 	"heavy_kwang_d": [["kwang_attack_d", 0.0, -1.0]],
 	"heavy_kwang_a": [["kwang_attack_a", 0.0, -1.0]],
 	"heavy_kwang_c": [["kwang_attack_c", 0.0, -1.0]],
+	"halberd_feng_thrust": [["fengmao_melee_a_fast", 0.0, -1.0]],
 	"heavy_kwang_b": [["kwang_attack_b", 0.0, -1.0]],
 	"heavy_greystone_c": [["greystone_attack_c_slow", 0.0, -1.0]],
 	"idle_aurora": [["aurora_idle", 0.0, -1.0]],

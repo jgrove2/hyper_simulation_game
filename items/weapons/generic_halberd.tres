@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="1_weapon"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_attack"]
+[ext_resource type="PackedScene" uid="uid://ce4wfvqar57d8" path="res://assets/items/weapons/iron_halberd/iron_halberd.glb" id="3_model"]
+[sub_resource type="Resource" id="Resource_light_thrust"]
+script = ExtResource("2_attack")
+clip = &"halberd_thrust"
+contact_time = 0.32
+end_time = 0.70
+strike_start_time = 0.21
+active_end_time = 0.42
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_heavy_sweep"]
+script = ExtResource("2_attack")
+clip = &"halberd_heavy_sweep"
+hold_time = 0.34
+contact_time = 0.61
+end_time = 1.08
+strike_start_time = 0.46
+active_end_time = 0.77
+blade_segment = PackedVector3Array(0.12, 0.79, 0, 0.12, 1.01, 0)
+spine_weight = 1.0
+body_weight = 0.0
+
+[resource]
+script = ExtResource("1_weapon")
+base_damage = 16.0
+hit_radius = 1.45
+hit_arc_degrees = 60.0
+light_stamina_cost = 16.0
+heavy_stamina_cost = 34.0
+required_skill = &"spears"
+light_strike_time = 0.23
+light_recovery = 0.52
+heavy_charge_time = 0.85
+heavy_release_time = 0.28
+heavy_recovery = 0.68
+blade_start = 1.0
+model_scene = ExtResource("3_model")
+two_handed = true
+support_grip_offset = 0.34
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0, 0.05, -0.2)
+holster_rotation_degrees = Vector3(0, 0, 35)
+armed_idle_clip = &"halberd_ready"
+light_attacks = Array[ExtResource("2_attack")]([SubResource("Resource_light_thrust")])
+heavy_attack = SubResource("Resource_heavy_sweep")
+use_off_hand_attacks = false
+id = &"generic_halberd"
+display_name = "Iron Halberd"
+description = "A two-handed polearm with a thrusting spike and an axe blade for heavy swings."
+weight = 5.0

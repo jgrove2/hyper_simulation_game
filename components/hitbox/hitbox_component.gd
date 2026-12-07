@@ -147,18 +147,19 @@ func get_segments() -> Array[PackedVector3Array]:
 	if segment_source.is_valid():
 		segments.assign(segment_source.call())
 		return segments
-	var bladed := false
-	for visual in [weapon_visual, off_hand_visual]:
+	var data := weapon.get_active_weapon() if weapon != null else null
+	var visuals := [weapon_visual]
+	if data == null or (data.use_off_hand_attacks and not data.two_handed):
+		visuals.append(off_hand_visual)
+	for visual in visuals:
 		if visual == null:
 			continue
 		var blade := (visual as WeaponVisualComponent).get_blade_segment()
 		if blade.size() == 2:
 			segments.append(blade)
-			bladed = true
-	if bladed:
+	if not segments.is_empty():
 		return segments
 	# Bare hands (or a weapon without a model): the striking bones.
-	var data := weapon.get_active_weapon() if weapon != null else null
 	if data == null or data.model_scene != null or model == null:
 		return segments
 	var skeleton := model.get_simulation_skeleton()

@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="1_weapon"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_attack"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/iron_longsword/iron_longsword.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/iron_longsword/iron_longsword_sheath.glb" id="4_sheath"]
+
+[sub_resource type="Resource" id="Resource_light_a"]
+script = ExtResource("2_attack")
+clip = &"sword_swing_a"
+start_time = 0.12
+contact_time = 0.53
+strike_start_time = 0.40
+spine_weight = 1.0
+body_weight = 0.5
+
+[sub_resource type="Resource" id="Resource_light_b"]
+script = ExtResource("2_attack")
+clip = &"sword_swing_b"
+start_time = 0.10
+contact_time = 0.40
+end_time = 0.90
+strike_start_time = 0.30
+spine_weight = 1.0
+body_weight = 0.5
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_heavy"]
+script = ExtResource("2_attack")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.50
+body_weight = 0.80
+hit_height = 1
+
+[resource]
+script = ExtResource("1_weapon")
+base_damage = 17.0
+hit_radius = 1.35
+light_stamina_cost = 15.0
+heavy_stamina_cost = 32.0
+required_skill = &"swords"
+light_strike_time = 0.26
+heavy_release_time = 0.20
+blade_start = 0.10
+model_scene = ExtResource("3_model")
+sheath_scene = ExtResource("4_sheath")
+two_handed = true
+support_grip_offset = -0.095
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.065, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+armed_locomotion = true
+light_attacks = Array[ExtResource("2_attack")]([SubResource("Resource_light_a"), SubResource("Resource_light_b")])
+heavy_attack = SubResource("Resource_heavy")
+use_off_hand_attacks = false
+id = &"iron_longsword"
+display_name = "Iron Longsword"
+description = "A two-handed sword with a long blade and a heavy overhead cut."
+weight = 4.5

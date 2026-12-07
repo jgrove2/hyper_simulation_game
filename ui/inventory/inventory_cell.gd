@@ -21,6 +21,8 @@ var index: int = 0
 var source: InventoryComponent
 ## The item shown, or null.
 var item: ItemData
+## A reserved equipment slot may display an icon but cannot be used.
+var locked: bool = false
 
 var _icon: TextureRect
 var _count: Label
@@ -65,6 +67,8 @@ func _init() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if locked:
+		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
@@ -78,7 +82,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if item == null:
+	if locked or item == null:
 		return null
 	var preview := TextureRect.new()
 	preview.texture = _icon.texture
@@ -116,10 +120,23 @@ func get_count_text() -> String:
 	return _count.text
 
 
+func set_locked(value: bool) -> void:
+	locked = value
+	focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
+	_style.bg_color = Color(0.12, 0.12, 0.13, 0.95) if locked else Color(0.12, 0.11, 0.15, 0.95)
+	_icon.modulate = Color(0.82, 0.82, 0.82, 0.76) if locked else Color.WHITE
+	if locked:
+		set_selected(false)
+		tooltip_text = "%s occupies both hands" % item.display_name if item != null else ""
+
+
 func set_selected(selected: bool) -> void:
-	_style.border_color = Color(1.0, 0.85, 0.4) if selected else Color(0.3, 0.28, 0.36)
+	if locked:
+		_style.border_color = Color(0.27, 0.27, 0.28)
+	else:
+		_style.border_color = Color(1.0, 0.85, 0.4) if selected else Color(0.3, 0.28, 0.36)
 
 
 ## What dragging this cell hands over.
 func get_payload() -> InventoryDragData:
-	return InventoryDragData.new(kind, index, source)
+	return null if locked else InventoryDragData.new(kind, index, source)

@@ -9,6 +9,7 @@ extends Node
 ## the block drops and [signal stunned] asks for the shield's guard_break_stun.
 
 signal shield_changed(shield: ShieldData)
+signal availability_changed(available: bool)
 ## A weapon went into (or out of) the off hand: dual wielding.
 signal weapon_changed(weapon: WeaponData)
 signal blocking_changed(blocking: bool)
@@ -20,6 +21,7 @@ signal stunned(duration: float)
 
 @export var facing: FacingComponent
 @export var stamina: StaminaComponent
+@export var main_hand: WeaponComponent
 ## Where the protected arc is measured from.
 @export var wielder: Node3D
 
@@ -28,16 +30,43 @@ var shield: ShieldData
 ## It and the shield take turns: equipping one takes off the other.
 var weapon: WeaponData
 var blocking: bool = false
+var _available := true
+
+
+func _ready() -> void:
+	if main_hand != null:
+		_main_hand_changed(main_hand.get_active_weapon())
+		main_hand.weapon_changed.connect(_main_hand_changed)
+
+
+func is_available() -> bool:
+	return _available
+
+
+func has_usable_shield() -> bool:
+	return is_available() and shield != null
+
+
+func _main_hand_changed(data: WeaponData) -> void:
+	var available := data == null or not data.two_handed
+	if available == _available:
+		return
+	_available = available
+	if not available:
+		set_blocking(false)
+	availability_changed.emit(available)
 
 
 func equip(new_shield: ShieldData) -> void:
-	if new_shield == shield:
+	if new_shield == shield or (new_shield != null and not is_available()):
 		return
 	set_blocking(false)
-	if new_shield != null and weapon != null:
+	var clears_weapon := new_shield != null and weapon != null
+	if clears_weapon:
 		weapon = null
-		weapon_changed.emit(null)
 	shield = new_shield
+	if clears_weapon:
+		weapon_changed.emit(null)
 	shield_changed.emit(shield)
 
 
@@ -45,9 +74,15 @@ func equip(new_shield: ShieldData) -> void:
 func equip_weapon(new_weapon: WeaponData) -> void:
 	if new_weapon == weapon:
 		return
-	if new_weapon != null and shield != null:
-		equip(null)
+	if new_weapon != null and (new_weapon.two_handed or not is_available()):
+		return
+	var clears_shield := new_weapon != null and shield != null
+	if clears_shield:
+		set_blocking(false)
+		shield = null
 	weapon = new_weapon
+	if clears_shield:
+		shield_changed.emit(null)
 	weapon_changed.emit(weapon)
 
 
@@ -56,7 +91,7 @@ func unequip() -> void:
 
 
 func can_block() -> bool:
-	return shield != null and (stamina == null or not stamina.is_exhausted())
+	return has_usable_shield() and (stamina == null or not stamina.is_exhausted())
 
 
 func set_blocking(value: bool) -> void:

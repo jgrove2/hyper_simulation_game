@@ -97,8 +97,11 @@ enum ParryMode {
 @export var model_scene: PackedScene
 ## Scabbard that stays on the body while the weapon is drawn. Optional.
 @export var sheath_scene: PackedScene
-## Held in both hands: the left hand closes too.
+## Held in both hands, leaving the off hand unavailable for other equipment.
 @export var two_handed: bool = false
+## Metres along the model's +Y from the main grip to the left hand's grip.
+## A nonzero offset locks the left hand to that point on the grip.
+@export var support_grip_offset: float = 0.0
 ## Bone the weapon is held by (Godot humanoid bone name).
 @export var hand_bone: StringName = &"RightHand"
 ## Grip position in hand space, metres: x along the hand toward the fingers,
@@ -145,6 +148,8 @@ enum ParryMode {
 ## Optional second heavy, played in turn with heavy_attack (a left hook
 ## after a right one).
 @export var heavy_attack_alt: AttackAnimation
+## Whether an off-hand weapon or shield can supply attacks for this weapon.
+@export var use_off_hand_attacks: bool = true
 ## Dual wielding: the attacks played when this weapon is held in the off
 ## hand alongside a main-hand weapon (both hands strike). Data only for now:
 ## nothing equips an off-hand weapon or picks these yet.

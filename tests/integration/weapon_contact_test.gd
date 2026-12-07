@@ -6,7 +6,10 @@ extends GdUnitTestSuite
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
+const SPEAR := preload("res://items/weapons/generic_spear.tres")
+const HALBERD := preload("res://items/weapons/generic_halberd.tres")
 const SHIELD := preload("res://items/shields/wooden_shield.tres")
+const SupportGrip := preload("res://components/visuals/two_handed_grip_modifier.gd")
 
 var _hits: Array[HitData] = []
 ## Where the victim stood as each hit landed (knock-back moves it after).
@@ -26,8 +29,10 @@ func before_test() -> void:
 	add_child(_floor)
 
 
-## A void at [param at] aiming along [param aim], sword drawn.
-func _void(at: Vector3, aim: Vector3) -> VoidCreature:
+## A void at [param at] aiming along [param aim], with a weapon equipped.
+func _void(
+	at: Vector3, aim: Vector3, data: WeaponData = SWORD, draw_weapon: bool = true
+) -> VoidCreature:
 	var creature: VoidCreature = auto_free(VOID.instantiate())
 	# Placed before it enters the world: spawned on another body the physics
 	# would stand one on the other's head.
@@ -38,9 +43,10 @@ func _void(at: Vector3, aim: Vector3) -> VoidCreature:
 	creature.controller = brain
 	brain.aim_override = aim
 	add_child(creature)
-	creature.weapon.known_skills = [&"swords"]
-	creature.weapon.equip(SWORD)
-	creature.weapon_visual.draw(false)
+	creature.weapon.known_skills = [data.required_skill]
+	creature.weapon.equip(data)
+	if draw_weapon:
+		creature.weapon_visual.draw(false)
 	return creature
 
 
@@ -110,3 +116,86 @@ func test_out_of_the_blades_reach_nothing_is_hit() -> void:
 	await _frames(20)
 	await _swing(attacker)
 	assert_array(_hits).is_empty()
+
+
+func test_a_drawn_spear_thrusts_and_hits_at_polearm_range() -> void:
+	var attacker := _void(Vector3.ZERO, Vector3.RIGHT, SPEAR, false)
+	_victim(1.5)
+	await _frames(20)
+	# The first press draws an equipped weapon. The second gives a light attack.
+	attacker.controller.attack_override = true
+	await _frames(3)
+	attacker.controller.attack_override = false
+	await _frames(8)
+	assert_bool(attacker.weapon_visual.drawn).is_true()
+	assert_array(_hits).is_empty()
+	attacker.controller.attack_override = true
+	await _frames(3)
+	attacker.controller.attack_override = false
+	await _frames(3)
+	assert_str(String(attacker.visual.get_action_clip())).is_equal("polearm_thrust")
+	await _frames(45)
+	assert_int(_hits.size()).is_equal(1)
+	if not _hits.is_empty():
+		assert_bool(_hits[0].has_contact).is_true()
+		assert_int(_hits[0].damage_type).is_equal(DamageType.Kind.PIERCE)
+
+
+func test_a_shield_leaves_the_spears_charged_thrust_intact() -> void:
+	var attacker := _void(Vector3.ZERO, Vector3.RIGHT, SPEAR)
+	attacker.off_hand.equip(SHIELD)
+	_victim(1.5)
+	await _frames(20)
+	attacker.controller.attack_override = true
+	await _frames(60)
+	assert_str(String(attacker.visual.get_action_clip())).is_equal("spear_heavy_thrust")
+	assert_array(_hits).is_empty()
+	attacker.controller.attack_override = false
+	await _frames(65)
+	assert_int(_hits.size()).is_equal(1)
+	if not _hits.is_empty():
+		assert_bool(_hits[0].is_heavy).is_true()
+		assert_bool(_hits[0].has_contact).is_true()
+
+
+func test_halberd_thrust_hits_ahead_and_heavy_sweep_hits_to_the_side() -> void:
+	var attacker := _void(Vector3.ZERO, Vector3.RIGHT, HALBERD)
+	var skeleton := attacker.visual.get_simulation_skeleton()
+	var grip := skeleton.get_node("SupportGrip") as SupportGrip
+	var left_hand := skeleton.find_bone(&"LeftHand")
+	var grip_gaps: Array[float] = []
+	grip.modification_processed.connect(func() -> void:
+		var shaft := skeleton.get_bone_global_pose(grip.main_hand) * grip.weapon_node.transform
+		var expected := (shaft * grip.support_grip).origin
+		var hand := skeleton.get_bone_global_pose(left_hand) * grip.wrist_to_grip
+		grip_gaps.append(hand.origin.distance_to(expected))
+	)
+	var front := _victim(1.5)
+	var side := _void(Vector3(1.15, 0, -0.70), Vector3.LEFT)
+	var side_hits: Array[HitData] = []
+	side.hurtbox.hit_received.connect(func(hit: HitData, _d: float) -> void: side_hits.append(hit))
+	await _frames(20)
+	attacker.controller.attack_override = true
+	await _frames(3)
+	attacker.controller.attack_override = false
+	await _frames(3)
+	assert_str(String(attacker.visual.get_action_clip())).is_equal("halberd_thrust")
+	await _frames(55)
+	assert_int(_hits.size()).is_equal(1)
+	if not _hits.is_empty():
+		assert_bool(_hits[0].has_contact).is_true()
+	assert_array(side_hits).is_empty()
+	front.queue_free()
+	attacker.controller.attack_override = true
+	await _frames(66)
+	assert_str(String(attacker.visual.get_action_clip())).is_equal("halberd_heavy_sweep")
+	assert_array(side_hits).is_empty()
+	attacker.controller.attack_override = false
+	await _frames(70)
+	assert_int(side_hits.size()).is_equal(1)
+	if not side_hits.is_empty():
+		assert_bool(side_hits[0].is_heavy).is_true()
+		assert_bool(side_hits[0].has_contact).is_true()
+	assert_bool(grip_gaps.is_empty()).is_false()
+	if not grip_gaps.is_empty():
+		assert_float(grip_gaps.max()).is_less(0.02)

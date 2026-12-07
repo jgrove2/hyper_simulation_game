@@ -30,6 +30,8 @@ extends Node
 
 signal drawn_changed(drawn: bool)
 
+const TwoHandedGrip := preload("res://components/visuals/two_handed_grip_modifier.gd")
+
 enum Stage { IDLE, DRAWING, SHEATHING, RELEASING }
 
 ## Drawing: the hand this close to the hilt takes the weapon (metres).
@@ -44,7 +46,7 @@ const MAX_GRAB_WAIT := 0.25
 @export var weapon: WeaponComponent
 ## Shows the off hand's weapon (OffHandComponent.weapon) instead of the main one.
 @export var is_off_hand: bool = false
-## Off-hand instance only: where its weapon comes from.
+## Off-hand equipment and whether the main weapon leaves that hand free.
 @export var off_hand: OffHandComponent
 ## Main instance only: the off-hand instance, drawn after this one and
 ## sheathed before it.
@@ -96,6 +98,8 @@ func _ready() -> void:
 		weapon.weapon_changed.connect(func(_w: WeaponData) -> void: rebuild())
 	if off_hand != null and is_off_hand:
 		off_hand.weapon_changed.connect(func(_w: WeaponData) -> void: rebuild())
+	if off_hand != null and not is_off_hand:
+		off_hand.availability_changed.connect(_on_off_hand_availability_changed)
 	if attack != null:
 		attack.attack_started.connect(_on_attack_started)
 		attack.attack_finished.connect(_on_attack_finished)
@@ -127,6 +131,8 @@ func _process(delta: float) -> void:
 ## Takes the weapon in hand, playing the draw clip when [param animated].
 func draw(animated: bool = true) -> void:
 	_sheathe_left = 0.0
+	if is_off_hand and off_hand != null and not off_hand.is_available():
+		return
 	var data := get_shown_weapon()
 	if data == null:
 		return
@@ -182,7 +188,11 @@ func toggle() -> void:
 
 ## True when an attack may start: nothing to draw (fists), or fully drawn.
 func is_ready_to_attack() -> bool:
-	if off_hand_visual != null and off_hand_visual.get_shown_weapon() != null:
+	if (
+		off_hand_visual != null
+		and off_hand_visual.get_shown_weapon() != null
+		and (off_hand == null or off_hand.is_available())
+	):
 		if not off_hand_visual.drawn or off_hand_visual.stage != Stage.IDLE:
 			return false
 	return get_shown_weapon() == null or (drawn and stage == Stage.IDLE)
@@ -194,6 +204,11 @@ func is_drawing() -> bool:
 
 func is_sheathing() -> bool:
 	return stage == Stage.SHEATHING or stage == Stage.RELEASING
+
+
+func is_gripping_with_both_hands() -> bool:
+	var data := get_shown_weapon()
+	return drawn and not is_off_hand and data != null and data.two_handed
 
 
 ## The weapon whose model is shown: the equipped one only (fists show nothing).
@@ -275,6 +290,16 @@ func _off_hand_drawn() -> bool:
 	)
 
 
+func _on_off_hand_availability_changed(available: bool) -> void:
+	if off_hand_visual == null:
+		return
+	if not available:
+		off_hand_visual.sheathe(false)
+	elif drawn and stage == Stage.IDLE:
+		off_hand_visual.draw(false)
+	_update_armed_idle()
+
+
 func _update_stage(delta: float) -> void:
 	if stage == Stage.IDLE:
 		return
@@ -344,7 +369,7 @@ func _update_armed_idle() -> void:
 	if is_off_hand:
 		# The off hand only closes on its weapon; the armed idle is the main arm's.
 		model.has_off_hand_weapon_in_hand = drawn and data != null
-		if data != null or _gripping:
+		if (off_hand == null or off_hand.is_available()) and (data != null or _gripping):
 			model.set_fist(&"Left", drawn and data != null, true)
 		_gripping = drawn and data != null
 		return
@@ -423,6 +448,22 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 	var extent := mesh_extent(rig.weapon)
 	rig.blade_to = data.blade_end if data.blade_end > 0.0 else extent.end.y
 	rig.blade_from = minf(data.blade_start, rig.blade_to)
+	var support_hand := skeleton.find_bone(&"LeftHand")
+	if not is_off_hand and data.two_handed and not is_zero_approx(data.support_grip_offset) and support_hand >= 0:
+		var grip := TwoHandedGrip.new()
+		grip.name = "SupportGrip"
+		grip.model = model
+		grip.weapon_node = rig.weapon
+		grip.main_hand = hand_bone
+		grip.support_grip = Transform3D(
+			Basis(Vector3.UP, PI), Vector3.UP * data.support_grip_offset
+		)
+		var palm := BoneFrames.hand_target(
+			root, skeleton, support_hand, Vector3(0.079, 0, 0.024), Vector3.ZERO
+		)
+		grip.wrist_to_grip = BoneFrames.bone_offset(root, skeleton, support_hand, palm)
+		skeleton.add_child(grip)
+		rig.support_grip = grip
 	return rig
 
 
@@ -435,6 +476,11 @@ func get_blade_segment() -> PackedVector3Array:
 	for rig in _rigs:
 		if rig.in_world and is_instance_valid(rig.weapon) and rig.weapon.is_inside_tree():
 			var frame := rig.weapon.global_transform
+			var animation := animator.current if animator != null else null
+			if animation != null and animation.blade_segment.size() == 2:
+				return PackedVector3Array(
+					[frame * animation.blade_segment[0], frame * animation.blade_segment[1]]
+				)
 			return PackedVector3Array(
 				[frame * Vector3(0.0, rig.blade_from, 0.0), frame * Vector3(0.0, rig.blade_to, 0.0)]
 			)
@@ -470,6 +516,8 @@ func _place() -> void:
 		node.transform = (
 			rig.hand_offset * Transform3D(Basis(_grip)) if drawn else rig.sheathed_offset
 		)
+		if is_instance_valid(rig.support_grip):
+			rig.support_grip.active = drawn
 
 
 func _on_attack_animation(animation: AttackAnimation) -> void:
@@ -517,12 +565,12 @@ class Rig:
 	## weapon's +Y, in weapon space.
 	var blade_from: float = 0.0
 	var blade_to: float = 0.0
+	var support_grip: TwoHandedGrip
 
 	## Frees the attachments (and everything on them) unless the model's own
 	## rebuild already did.
 	func free_attachments() -> void:
-		for node: Variant in [hand, holster]:
+		for node: Node in [hand, holster, support_grip]:
 			if is_instance_valid(node):
-				var attachment := node as Node
-				attachment.get_parent().remove_child(attachment)
-				attachment.queue_free()
+				node.get_parent().remove_child(node)
+				node.queue_free()
