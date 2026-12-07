@@ -6,6 +6,10 @@ extends RefCounted
 ## possibly modified by item abilities, then handed to the target's
 ## HurtboxComponent, which resolves armor and applies it.
 
+## Where on the body the blow lands: the victim's flinch and recoil follow
+## it (a high blow snaps the head, a low one folds the gut).
+enum Height { MID, HIGH, LOW }
+
 ## Raw damage before armor.
 var amount: float = 0.0
 var damage_type: DamageType.Kind = DamageType.Kind.NORMAL
@@ -16,6 +20,8 @@ var stun_duration: float = 0.0
 ## Push strength applied to the target.
 var knockback: float = 0.0
 var is_heavy: bool = false
+## Where on the body it lands (the attack's AttackAnimation.hit_height).
+var height: Height = Height.MID
 ## The node that caused the hit (attacker entity), may be null.
 var source: Node = null
 ## Impact micro-freeze both bodies take when it connects (CombatHitStop):

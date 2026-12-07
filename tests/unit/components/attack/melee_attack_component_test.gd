@@ -72,9 +72,45 @@ func test_hold_is_a_heavy_attack_that_strikes_on_release() -> void:
 	_run(true, SWORD.heavy_charge_time * 0.5)
 	assert_array(_struck).is_empty()
 	assert_float(_attack.charge).is_between(0.3, 0.7)
-	_attack.update(false, STEP)
+	_release()
 	assert_array(_struck).contains_exactly([WeaponComponent.AttackKind.HEAVY])
 	assert_int(_attack.phase).is_equal(MeleeAttackComponent.Phase.RECOVERY)
+
+
+## Lets go of the button and runs through the heavy's release swing.
+func _release() -> void:
+	_attack.update(false, STEP)
+	_run(false, SWORD.heavy_release_time + STEP)
+
+
+func test_released_heavy_swings_before_it_strikes() -> void:
+	var strike_in: Array[float] = []
+	_attack.strike_in.connect(func(seconds: float) -> void: strike_in.append(seconds))
+	_run(true, _attack.hold_threshold + SWORD.heavy_charge_time * 0.5)
+	var charge := _attack.charge
+	_attack.update(false, STEP)
+	# The swing: committed, no longer charging, charge kept, no hit yet.
+	assert_bool(_attack.releasing).is_true()
+	assert_bool(_attack.is_charging_heavy()).is_false()
+	assert_bool(_attack.is_committed()).is_true()
+	assert_float(_attack.charge).is_equal_approx(charge, 0.05)
+	assert_array(_struck).is_empty()
+	assert_array(strike_in).has_size(1)
+	assert_float(strike_in[0]).is_equal_approx(SWORD.heavy_release_time, 0.001)
+	_run(false, SWORD.heavy_release_time * 0.5)
+	assert_array(_struck).is_empty()
+	_run(false, SWORD.heavy_release_time * 0.5 + STEP)
+	assert_array(_struck).contains_exactly([WeaponComponent.AttackKind.HEAVY])
+	assert_bool(_attack.releasing).is_false()
+
+
+func test_heavy_with_no_release_time_strikes_on_release() -> void:
+	var quick := SWORD.duplicate() as WeaponData
+	quick.heavy_release_time = 0.0
+	_weapon.equip(quick)
+	_run(true, _attack.hold_threshold + 3 * STEP)
+	_attack.update(false, STEP)
+	assert_array(_struck).contains_exactly([WeaponComponent.AttackKind.HEAVY])
 
 
 func test_heavy_can_be_held_forever_and_charge_caps() -> void:
@@ -84,7 +120,7 @@ func test_heavy_can_be_held_forever_and_charge_caps() -> void:
 	assert_bool(_attack.is_charging_heavy()).is_true()
 	assert_float(_attack.charge).is_equal(1.0)
 	assert_bool(_facing.locked).is_true()
-	_attack.update(false, STEP)
+	_release()
 	assert_int(_struck.size()).is_equal(1)
 
 
@@ -95,7 +131,7 @@ func test_heavy_released_at_once_still_strikes_with_low_charge() -> void:
 	)
 	_run(true, _attack.hold_threshold + 3 * STEP)
 	assert_bool(_attack.is_charging_heavy()).is_true()
-	_attack.update(false, STEP)
+	_release()
 	assert_int(hits.size()).is_equal(1)
 	assert_bool(hits[0].is_heavy).is_true()
 	assert_float(hits[0].amount).is_less(SWORD.base_damage * SWORD.heavy_damage_multiplier)
@@ -127,7 +163,7 @@ func test_facing_locked_from_start_to_recovery() -> void:
 func test_holding_through_a_swing_does_not_attack_again() -> void:
 	# One press held from the start: a heavy, struck on release...
 	_run(true, 1.0)
-	_attack.update(false, STEP)
+	_release()
 	assert_int(_struck.size()).is_equal(1)
 	# ...and nothing more while nothing new is pressed.
 	_run(false, 3.0)

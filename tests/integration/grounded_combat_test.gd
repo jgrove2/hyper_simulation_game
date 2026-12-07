@@ -385,6 +385,10 @@ func test_player_input_and_ai_play_the_same_swing() -> void:
 	npc_brain.stun = npc.stun
 	npc_brain.root_motion = npc.root_motion
 	npc_brain.aim_override = null
+	# The dummies stand their ground: a knock-back would carry the NPC's out
+	# of reach and its brain would walk after it, which the player doesn't.
+	player_dummy.receiver.movement = null
+	npc_dummy.receiver.movement = null
 	npc_dummy.add_to_group(&"parity_target")
 	npc_brain.target_group = &"parity_target"
 	npc_brain.attack_pause = 10.0
@@ -447,6 +451,18 @@ func test_npc_hands_the_body_to_root_motion_and_takes_it_back_smoothly() -> void
 	brain.stun = npc.stun
 	brain.root_motion = npc.root_motion
 	brain.aim_override = null
+	# Bare-handed jabs keep the feet planted: punch with hooks that step in
+	# (fist_hook carries root motion).
+	var hooks := (npc.weapon.unarmed as WeaponData).duplicate() as WeaponData
+	var hook := AttackAnimation.new()
+	hook.clip = &"fist_hook"
+	hook.start_time = 0.1
+	hook.strike_start_time = 0.32
+	hook.contact_time = 0.4
+	hook.end_time = 0.7
+	hook.body_weight = 0.5
+	hooks.light_attacks = [hook]
+	npc.weapon.unarmed = hooks
 	var target := _body(Vector3(0, 0, -0.75), Vector3.BACK)
 	target.add_to_group(&"yield_target")
 	brain.target_group = &"yield_target"

@@ -143,7 +143,7 @@ flowchart TB
     CharNode -- is a --> Void
     Nav["NavigationRegion3D<br/>(zoo_navigation_mesh.tres)"] -- paths --> AI
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
-    Grass["GrassField<br/>(one mesh, density + trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
+    Grass["GrassField<br/>(culled chunks + local trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
     Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
     GLB["void_male.glb / void_female.glb<br/>(tools/blender/build_void_mh.py)"] --> Model
 ```
@@ -1577,10 +1577,26 @@ Creature)
 
 - On the hurtbox's `hit_received`: freezes its body's CombatHitStop, then
   (not blocked, swinging, stunned or dead) plays a flinch picked by the side
-  the blow came from (`direction_of`) and its weight:
-  `hit_<front|back|left|right>_<light|heavy>` when the library has it, else
-  `hit_light` / `hit_heavy`, at `reaction_speed` (1.6). `flinched` signal.
-  Took over the hit reaction CombatAnimator used to play.
+  the blow came from (`direction_of`), where it lands (`HitData.height`) and
+  its weight: `hit_<side>_<high|low>_<light|heavy>`, else
+  `hit_<side>_<light|heavy>`, else `hit_light` / `hit_heavy`, at
+  `reaction_speed` (1.6). `flinched` signal. Took over the hit reaction
+  CombatAnimator used to play. The library has back/left/right for light
+  (Paragon Crunch) and heavy (Greystone); the front is Mixamo's.
+- Every hit (blocked or busy ones weaker) also calls
+  `PixelModel.recoil(push, height, strength)`: `HitRecoilModifier` (one per
+  model copy, after BodyMotion) springs the spine, head, hips and shoulder
+  turn along the exact attacker-to-victim line; high snaps the head, low
+  folds over the gut. It runs on the body's own clock, so the hit-stop holds
+  it.
+- On the hurtbox's `knocked_back(strength, source)`:
+  `MovementComponent.push(line * strength * knockback_speed)`. The push rides
+  on top of walking and root motion and decays by `knockback_decay` (9/s,
+  distance = speed / decay).
+- `HitData.height` (MID, HIGH, LOW) comes from the attack's
+  `AttackAnimation.hit_height`, set by CombatAnimator on
+  `WeaponComponent.attack_performed`. Hooks and the sword overhead are high,
+  the dual rising cut low, the rest mid.
 
 ### RootMotionComponent and RootMotionBaker
 
@@ -1777,43 +1793,29 @@ button so keyboard and gamepad work without a mouse.
 
 ### GrassField
 
-`world/grass/grass_field.gd` (`MeshInstance3D`) + `grass.gdshader`
+`worlds/shared/grass/grass_field.gd` (`Node3D`) streams foliage in camera-centred
+chunks. Each chunk instances a shared mesh of five opaque, curved blades.
+Seeded rotation and spatial height noise vary the silhouettes. Continuous
+gusts bend the tips and catch the light. Grass casts no shadows.
 
-Pixel-art grass over the whole zoo floor (40×40 m, about 9,600 tufts),
-after the Goblington devlog. The confirmed ideas are one mesh, a few data
-images and whole-pixel bending. The details are inferred and adjustable.
-
-- One mesh, four corners on one point: each tuft is a quad whose 4
-  vertices sit on its root. COLOR holds a density rank (r), an atlas variant
-  (g) and height jitter (b). The vertex shader spreads the corners
-  sideways along the camera's right vector and upward, so tufts always face
-  the camera at any camera rotation. Heights get the same 1/cos(pitch) stretch
-  as the characters.
-- Density map (R8, `map_resolution` 2 texels per metre): 6 levels (0,
-  1/5 ... 1) from `base_density` and noise `patchiness`. A tuft shows when
-  its rank is below the density; otherwise its quad collapses to nothing.
-  Nodes in the `grass_blocker` group (the crates) clear it under their box
-  shapes. `clear_area()` does it by hand.
-- Trample map (R8): every `trample_interval`, nodes in the
-  `grass_trampler` group (every Creature joins it) stamp a `trample_radius`
-  disc. Stamped grass is shorter and leans; it stands back up over
-  `trample_recovery_time` (1.5 s). `stamp_trample_sector(origin, aim,
-  radius, arc)` flattens a swing's hit area (called by
-  SlashEffectComponent); the field joins the `grass_field` group so effects
-  can find it. `map_to_world(pixel)` is the inverse of `world_to_map`.
-- Wind: a seamless noise texture scrolls across the field and sways the
-  tops. The root and every offset are rounded to the sprite pixel grid
-  (`pixel_size` 0.06, the characters' size), so blades move a whole pixel
-  at a time.
-- `custom_aabb` is set large: with every corner on the ground, the engine's
-  own bounds would be flat and the grass would be culled at screen edges
-  (the devlog's invisible grass bug).
-- Lit like the flat ground beneath it (normal straight up, both faces),
-  receives shadows, casts none. Tufts come from a generated 4-variant
-  placeholder atlas (8×10 px each) until there is real art in
-  `blade_atlas`.
-- Not built yet: the path map (long-term wear that ages daily), snow, tall
-  grass and hedges.
+- **Placement.** A seeded density image combines the field's base density,
+  noise, authored grass-free surfaces and the box or hull footprints of
+  nodes in the `grass_blocker` group. The field creates instances
+  only for accepted roots. Each `GrassSurface` resource defines a local XZ
+  polygon for a road, stone or bare dirt. That polygon supplies both the
+  rendered patch and the grass exclusion, with a margin for leaning blades.
+  In Game Zoo these patches sit over the existing ground collider.
+- **Interaction.** Nodes in the `grass_trampler` group stamp a disc.
+  `stamp_trample_sector(origin, aim, radius, arc)` handles sword swings
+  through the `grass_field` group. Each occupied chunk has an R8 trample
+  image. Only stamped texels decay, and only dirty chunk textures upload
+  on the trample tick. Stamps can cross a chunk boundary.
+- **Scale.** The camera neighbourhood determines which chunks exist. The field
+  builds one new chunk per frame, prioritizing the closest. Each
+  chunk submits a ranked subset of its tufts based on distance and the mesh
+  uses fewer ribbons at lower detail. The density image still covers the
+  whole field. Larger worlds can supply separate fields with their terrain
+  sections to keep that image bounded.
 
 ### InventoryScreen
 

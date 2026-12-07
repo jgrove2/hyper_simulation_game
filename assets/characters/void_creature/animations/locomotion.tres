@@ -1,16 +1,30 @@
 [gd_resource type="AnimationLibrary" format=3]
 
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/idle.res" id="1_m7xuw"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_backward.res" id="2_ntlmx"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_forward.res" id="3_vtbv7"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_left.res" id="4_awjpb"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_right.res" id="5_0w7r7"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_backward.res" id="2_jogb"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_forward.res" id="3_jogf"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_left.res" id="4_jogl"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/jog_right.res" id="5_jogr"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_idle.res" id="6_aidle"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/combat_idle.res" id="7_cidle"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_forward.res" id="8_ajogf"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_backward.res" id="9_ajogb"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_left.res" id="10_ajogl"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/locomotion/armed_jog_right.res" id="11_ajogr"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/fists_guard.res" id="12_fidle"]
 
 [resource]
 _data = {
+&"armed_idle": ExtResource("6_aidle"),
+&"armed_jog_backward": ExtResource("9_ajogb"),
+&"armed_jog_forward": ExtResource("8_ajogf"),
+&"armed_jog_left": ExtResource("10_ajogl"),
+&"armed_jog_right": ExtResource("11_ajogr"),
+&"combat_idle": ExtResource("7_cidle"),
+&"fists_combat_idle": ExtResource("12_fidle"),
 &"idle": ExtResource("1_m7xuw"),
-&"jog_backward": ExtResource("2_ntlmx"),
-&"jog_forward": ExtResource("3_vtbv7"),
-&"jog_left": ExtResource("4_awjpb"),
-&"jog_right": ExtResource("5_0w7r7")
+&"jog_backward": ExtResource("2_jogb"),
+&"jog_forward": ExtResource("3_jogf"),
+&"jog_left": ExtResource("4_jogl"),
+&"jog_right": ExtResource("5_jogr")
 }

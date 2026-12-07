@@ -25,6 +25,8 @@ var hood_up: bool = false
 var back: bool = false
 
 var _camera_offset: Vector3 = CAMERA_OFFSET
+## Bone the camera looks at instead of the body ("" = the body).
+var _track_bone: String = ""
 var _world: Node3D
 var _camera: Camera3D
 var _void: CharacterBody3D
@@ -83,6 +85,16 @@ func _run() -> void:
 		"draw_dagger": _draw_sheathe_with.bind("dagger"),
 		"draw_shield": _draw_sheathe_with.bind("shield"),
 		"draw_dual": _draw_sheathe_with.bind("dual"),
+		"sword_idle": _sword_idle,
+		"sword_jog": _sword_jog,
+		"grip_closeup": _grip_closeup,
+		"block_look_around": _block_look_around,
+		"jabs": _jabs,
+		"fist_parry": _fist_parry,
+		"fists_stance": _fists_stance,
+		"fists_holster": _fists_holster,
+		"side_idle": _side_idle,
+		"heavies": _heavies,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -91,6 +103,14 @@ func _run() -> void:
 			scenarios[arg] = _probe_gait.bind(StringName(arg.trim_prefix("gait_")), false)
 		if arg.begins_with("gaitraw_"):
 			scenarios[arg] = _probe_gait.bind(StringName(arg.trim_prefix("gaitraw_")), true)
+		if arg.begins_with("jogwith_"):
+			scenarios[arg] = _jog_with.bind(arg.trim_prefix("jogwith_"), false)
+		if arg.begins_with("jogsword_"):
+			scenarios[arg] = _jog_with.bind(arg.trim_prefix("jogsword_"), true)
+		if arg.begins_with("idlesword_"):
+			scenarios[arg] = _idle_with.bind(arg.trim_prefix("idlesword_"))
+		if arg.begins_with("shieldprobe_"):
+			scenarios[arg] = _shield_probe.bind(StringName(arg.trim_prefix("shieldprobe_")))
 		if arg.begins_with("raw_"):
 			scenarios[arg] = _raw.bind(arg.trim_prefix("raw_").replace("~", "/"))
 	for scenario_name: String in scenarios:
@@ -186,6 +206,15 @@ func _process(_delta: float) -> void:
 		var offset := _camera_offset
 		if back:
 			offset.x = -offset.x
+		if _track_bone != "":
+			var m: PixelModel = _void.get(&"visual")
+			var skeleton := m.get_simulation_skeleton()
+			var bone := skeleton.find_bone(_track_bone)
+			if bone >= 0:
+				at = skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+				_camera.global_position = at + offset
+				_camera.look_at(at)
+				return
 		_camera.global_position = at + offset - Vector3.UP * LOOK_HEIGHT
 		_camera.look_at(at)
 
@@ -410,6 +439,115 @@ func _equip_dual(drawn: bool = true) -> void:
 	await _wait(0.4)
 
 
+## The sword drawn, standing at ease, then after a swing (combat stance).
+func _sword_idle() -> void:
+	await _equip_sword(true)
+	await _wait(2.5)
+
+
+## Jogging straight on with the sword in hand, then stopping.
+func _sword_jog() -> void:
+	await _equip_sword(true)
+	_move(Vector3.RIGHT)
+	await _wait(2.2)
+	_move(Vector3.ZERO)
+	await _wait(0.8)
+
+
+## Close on the sword hand: the fingers around the grip.
+func _grip_closeup() -> void:
+	_camera_offset = Vector3(0.05, -0.15, 0.4)
+	_track_bone = "RightHand"
+	await _equip_sword(true)
+	# A pale skin so the fingers read against the hilt.
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.85, 0.75, 0.7)
+	for node in _void.get(&"visual").find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.get_parent() is Skeleton3D and mesh.skin != null:
+			mesh.material_override = skin
+	await _wait(1.0)
+	await _tap_attack()
+	await _wait(0.8)
+	_track_bone = ""
+	_camera_offset = CAMERA_OFFSET
+
+
+## Shield up, then the aim sweeps left and right (the player looking around
+## with block held): the guard must stay square to the facing.
+func _block_look_around() -> void:
+	await _equip_sword(true, true)
+	_controller.block_override = true
+	await _wait(0.6)
+	for degrees: float in [60.0, 120.0, 60.0, 0.0, -60.0, 0.0]:
+		_controller.aim_override = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(degrees))
+		await _wait(0.6)
+	_controller.block_override = false
+	await _wait(0.5)
+
+
+## Bare hands: a block press (the swat, then the guard held), twice.
+func _fist_parry() -> void:
+	await _wait(0.5)
+	for i in 2:
+		_controller.block_override = true
+		await _wait(0.9)
+		_controller.block_override = false
+		await _wait(0.7)
+
+
+## Bare hands: two held heavy punches (a right hook, then a left).
+func _heavies() -> void:
+	await _wait(0.4)
+	for i in 2:
+		await _tap_attack(0.7)
+		await _wait(1.1)
+
+
+## Side-on, close: loose idle, then the fists raised, then holstered.
+func _side_idle() -> void:
+	_camera_offset = Vector3(0.0, 0.0, 2.4)
+	await _wait(1.2)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(2.0)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(1.5)
+	_camera_offset = CAMERA_OFFSET
+
+
+## Bare hands: the weapon key raises the fists, then holsters them again.
+func _fists_holster() -> void:
+	await _wait(0.8)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(2.0)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(1.5)
+
+
+## Bare hands: loose idle, a jab (the guard comes up), then the guard
+## relaxing back to the loose idle after the combat stance time.
+func _fists_stance() -> void:
+	await _wait(1.0)
+	await _tap_attack()
+	await _wait(6.5)
+
+
+## Unarmed light attacks only, tapped in a row.
+func _jabs() -> void:
+	for i in 4:
+		await _tap_attack()
+		await _wait(0.5)
+	await _wait(0.5)
+
+
 ## Close on the hands: the off-hand dagger's grip, idle then one swing.
 func _dual_closeup() -> void:
 	_camera_offset = Vector3(0.0, -0.25, 1.1)
@@ -474,12 +612,71 @@ func _stun() -> void:
 	await _wait(2.0)
 
 
+## Jogs straight on with a candidate clip (paragon/source/built/<clip>.res)
+## as the forward jog, side-on to the camera, with the sword in hand if
+## [param sword] (its armed idle off, so the arm is the clip's own).
+func _jog_with(clip: String, sword: bool) -> void:
+	var m: PixelModel = _void.get(&"visual")
+	var library := m.locomotion.duplicate() as AnimationLibrary
+	var anim := load(
+		"res://assets/characters/void_creature/animations/paragon/source/built/%s.res" % clip
+	) as Animation
+	library.remove_animation(&"jog_forward")
+	library.add_animation(&"jog_forward", anim)
+	m.locomotion = library
+	if sword:
+		await _equip_sword(true)
+		m.set_armed_idle(&"")
+	_camera_offset = Vector3(0.0, 0.0, 3.0)
+	_controller.aim_override = Vector3.RIGHT
+	_move(Vector3.RIGHT)
+	await _wait(2.4)
+	_move(Vector3.ZERO)
+	await _wait(0.5)
+	_camera_offset = CAMERA_OFFSET
+
+
+## Stands with the sword drawn on a candidate idle (source/built/<clip>.res),
+## the armed idle off so the whole body is the clip's.
+func _idle_with(clip: String) -> void:
+	var m: PixelModel = _void.get(&"visual")
+	var library := m.locomotion.duplicate() as AnimationLibrary
+	library.remove_animation(&"idle")
+	library.add_animation(&"idle", load(
+		"res://assets/characters/void_creature/animations/paragon/source/built/%s.res" % clip
+	) as Animation)
+	m.locomotion = library
+	await _equip_sword(true)
+	m.set_armed_idle(&"")
+	await _wait(3.0)
+
+
+## Raises the shield with [param clip] as the guard and prints the shield's
+## basis in the skeleton's space (to work out a clip's LEFT_HAND_TURN in
+## build_paragon_clips.gd).
+func _shield_probe(clip: StringName) -> void:
+	await _equip_sword(true, true)
+	var shield: ShieldData = (_void.get(&"off_hand") as OffHandComponent).shield.duplicate()
+	shield.block_idle_clip = clip
+	_void.get(&"off_hand").equip(shield)
+	await _wait(0.3)
+	_void.get(&"weapon_visual").draw(false)
+	await _wait(0.3)
+	_controller.block_override = true
+	await _wait(1.0)
+	var node: Node3D = (_void.get_node("ShieldVisualComponent") as ShieldVisualComponent).get_shield_nodes()[0]
+	var skeleton := node.get_parent().get_parent() as Skeleton3D
+	var basis := (skeleton.global_basis.inverse() * node.global_basis).orthonormalized()
+	print("SHIELD %s %s" % [clip, var_to_str(basis.get_rotation_quaternion())])
+	_controller.block_override = false
+
+
 ## Plays one action clip straight on the model, no tree (checks the clip).
 func _raw(clip: String) -> void:
 	# Sword blows are shown with the sword in hand.
 	if "dagger" in clip:
 		await _equip_dagger()
-	elif "slash" in clip or "sword" in clip or "shield" in clip:
+	elif "slash" in clip or "sword" in clip or "shield" in clip or "heavy" in clip or "block" in clip:
 		await _equip_sword(true, "terra" in clip or "shield" in clip or "sword" in clip)
 	var m: PixelModel = _void.get(&"visual")
 	for tree in m.get_locomotion_trees():

@@ -102,21 +102,30 @@ be for the attack's phase and plays it there:
 
 `CombatReceiver` (on the hurtbox's `hit_received`) works out which side the
 blow came from (`direction_of`, from the source's position against the
-facing) and plays `hit_<front|back|left|right>_<light|heavy>` if the shared
-library has it, else `hit_light` / `hit_heavy`. No flinch while blocked,
-swinging, stunned or dead. `hit_light` and `hit_heavy` now carry root motion,
-so a heavy blow staggers the body back on its own feet.
+facing) and plays `hit_<side>_<high|low>_<light|heavy>`, then
+`hit_<side>_<light|heavy>`, then `hit_light` / `hit_heavy`, whichever the
+shared library has first. No flinch while blocked, swinging, stunned or
+dead. On top of the flinch, `HitRecoilModifier` jolts the spine and head
+along the exact line of the blow (and at its height) on every hit, and the
+hurtbox's knock-back pushes the body along the same line
+(`MovementComponent.push`). `hit_light` and `hit_heavy` carry root motion;
+the side and back clips don't (their hips sway out and back), the push moves
+the body. `tools/godot/build_hit_react_clips.gd` builds them; review captures
+come from `tools/godot/capture_hit_directions.gd`.
 
 ## Clips in the library now
 
 | Clip | Root motion | Source |
 | --- | --- | --- |
 | `hook_punch`, `hook_punch_left` | baked from the hips | UAL2 (CC0) |
+| `hook_right`, `hook_left`, `jab_right`, `jab_left`, `fists_guard` | none | authored on the Void rig |
 | `sword_heavy` | baked from the hips | UAL2 (CC0) |
 | `hit_light`, `hit_heavy` | baked from the hips | Mixamo |
+| `hit_<back|left|right>_<light|heavy>` | none | Paragon Crunch (light), Greystone (heavy) (Epic, Unreal EULA) |
 | `swipe_*`, `thrust` (no weapon uses them now) | none (`body_weight` 0, feet planted) | hand built |
 | draw, sheathe, idles, blocks, `hit_knockback` | none | Mixamo / UAL2 |
 | `sword_swing_a/b/c`, `sword_shield_heavy`, `shield_guard`, `shield_impact`, `dual_slash/rising/cross`, `stun_wobble` | none | Paragon (Epic, Unreal EULA; see `animations/paragon/license.txt`) |
+| `shield_brace`, `shield_brace_impact` | none | Paragon (Greystone); recoil starts and ends in the held brace |
 | `sword_overhead`, `fist_hook`, `fist_hook_left` (forward only), `fist_bash` | baked from the hips | Paragon (Epic, Unreal EULA; see `animations/paragon/license.txt`) |
 
 No clip in the repo is from the mocap sets below yet: they need the steps in

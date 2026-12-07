@@ -9,8 +9,8 @@ extends Node
 ## clip's contact_time lands on the strike:
 ##   light wind-up  anticipation (with a short hold) then the strike crushed
 ##                  into 1-3 frames, over light_strike_time
-##   heavy charge   start..hold over heavy_charge_time, then holds; on release
-##                  hold..contact in the strike's 1-3 frames
+##   heavy charge   start..hold over heavy_charge_time, then holds; a timed
+##                  release runs from the current pose to contact
 ##   recovery       contact..end over the recovery, quick then settling
 ## Exhaustion slows all of it the way it slows the attack, and a hit-stop
 ## freezes it with the body (the model's local_time_scale). Hit reactions
@@ -62,6 +62,8 @@ const ACTION_FADE_OUT := 0.2
 
 ## The attack clip playing now (null when none).
 var current: AttackAnimation
+## The next heavy plays WeaponData.heavy_attack_alt (they take turns).
+var _heavy_flip: bool = true
 ## Index of the next light attack.
 var light_index: int = 0
 
@@ -74,14 +76,20 @@ var _contact_phase_time: float = -1.0
 ## Playback speed of the strike into contact after the attack has struck
 ## (-1 = not set yet).
 var _strike_speed: float = -1.0
+## Clip time when the player let go of this heavy attack.
+var _release_clip_time: float = -1.0
 ## The swing ending now is cut short by the next one (a buffered press).
 var _chaining: bool = false
 ## Length of the last frame (seconds of the body's own time).
 var _frame_delta: float = 1.0 / 60.0
 ## The hands were closed for a punch and must open when it ends.
 var _bare_fists: bool = false
+## The free hands are clenched by _update_fists.
+var _fists_clenched: bool = false
 ## The model's own action_spine_weight while an attack overrides it (NAN = none).
 var _model_spine_weight: float = NAN
+## Seconds into the playing parry clip where its guard is up (see _on_parry_started).
+var _guard_time: float = 0.15
 ## The parry guard clip's play id (0 = none); whether it holds the guard.
 var _parry_serial: int = 0
 var _parry_holding: bool = false
@@ -103,6 +111,8 @@ func _ready() -> void:
 		attack.struck.connect(_on_struck)
 		attack.attack_finished.connect(_on_attack_finished)
 		attack.chained.connect(func() -> void: _chaining = true)
+	if weapon != null:
+		weapon.attack_performed.connect(_on_attack_performed)
 	if parry != null:
 		parry.parry_started.connect(_on_parry_started)
 		parry.recovery_started.connect(_on_parry_recovery)
@@ -123,6 +133,7 @@ func _process(delta: float) -> void:
 	if attack == null or not attack.is_busy():
 		_idle_time += delta
 	_update_spine_weight(delta)
+	_update_fists()
 	_update_parry_guard()
 	_update_stagger()
 	if not is_playing():
@@ -148,6 +159,14 @@ func get_clip_speed() -> float:
 	var heavy := _kind == WeaponComponent.AttackKind.HEAVY
 	match attack.phase:
 		MeleeAttackComponent.Phase.WINDUP:
+			if heavy and attack.releasing:
+				if _release_clip_time < 0.0:
+					_release_clip_time = time
+				# Advance the pose through the frame that the model is about to draw.
+				var elapsed := attack.phase_time + _frame_delta * pace
+				var p := clampf(elapsed / maxf(attack.phase_length, 0.001), 0.0, 1.0)
+				var target := lerpf(_release_clip_time, current.contact_time, p)
+				return AttackTimingWarper.speed_to(time, target, _frame_delta)
 			if heavy:
 				var hold := get_hold_time(current)
 				if time >= hold:
@@ -212,6 +231,7 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	_set_bare_fists(true)
 	_contact_phase_time = -1.0
 	_strike_speed = -1.0
+	_release_clip_time = -1.0
 	current = null
 	var data := weapon.get_active_weapon() if weapon != null else null
 	# Dual wielding: a weapon in the off hand brings its two-handed set.
@@ -228,6 +248,10 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
 			current = heavy_attack
+			if data.heavy_attack_alt != null:
+				_heavy_flip = not _heavy_flip
+				if _heavy_flip:
+					current = data.heavy_attack_alt
 			# A shield on the arm can bring its own heavy (one that keeps the
 			# shield tucked in).
 			var shield := off_hand.shield if off_hand != null else null
@@ -245,13 +269,20 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 		return
 	if current.spine_weight >= 0.0 and is_nan(_model_spine_weight):
 		_model_spine_weight = model.action_spine_weight
+	var fade_in := current.fade_in if current.fade_in >= 0.0 else ACTION_FADE_IN
 	_serial = model.play_action(
-		current.clip, current.start_time, 0.0, false, ACTION_FADE_IN, ACTION_FADE_OUT
+		current.clip, current.start_time, 0.0, false, fade_in, ACTION_FADE_OUT
 	)
 	if current.body_weight >= 0.0:
 		model.set_action_body_weight(current.body_weight)
 	model.set_action_speed(get_clip_speed())
 	animation_changed.emit(current)
+
+
+## The blow lands where the playing attack aims it (high, mid or low).
+func _on_attack_performed(_kind: WeaponComponent.AttackKind, hit: HitData) -> void:
+	if hit != null and current != null:
+		hit.height = current.hit_height
 
 
 func _on_struck(_kind: WeaponComponent.AttackKind, _targets: Array[HurtboxComponent]) -> void:
@@ -278,6 +309,38 @@ func _stop() -> void:
 	animation_changed.emit(null)
 
 
+## Hands clenched for all melee: a swing, a guard, and the combat stance
+## after them. Bare hands close both; with a weapon the other hand closes
+## too when nothing is in it (no shield, off-hand weapon or two-hander), the
+## weapon hand being WeaponVisualComponent's.
+func _update_fists() -> void:
+	if model == null or weapon == null:
+		return
+	var data := weapon.get_active_weapon()
+	var fighting := (
+		(attack != null and attack.is_busy())
+		or (parry != null and parry.is_busy())
+		or (off_hand != null and off_hand.blocking)
+		or model.combat_stance > 0.05
+	)
+	var armed := data != null and data.model_scene != null
+	var free_hand := (
+		not armed
+		or not (
+			data.two_handed
+			or model.has_shield_in_hand
+			or (off_hand != null and (off_hand.shield != null or off_hand.weapon != null))
+		)
+	)
+	var clench := fighting and free_hand
+	if clench == _fists_clenched:
+		return
+	_fists_clenched = clench
+	model.set_fist(&"Left", clench)
+	if not armed:
+		model.set_fist(&"Right", clench)
+
+
 ## Punching with no weapon model: both hands close for the attack.
 func _set_bare_fists(closed: bool) -> void:
 	if model == null or weapon == null:
@@ -285,6 +348,9 @@ func _set_bare_fists(closed: bool) -> void:
 	if not closed and not _bare_fists:
 		return
 	_bare_fists = false
+	# The swing let go of the hands: _update_fists clenches them again if the
+	# fight goes on.
+	_fists_clenched = false
 	# With a weapon model equipped, even mid-punch, WeaponVisualComponent
 	# decides whether the hands are closed.
 	var data := weapon.get_active_weapon()
@@ -305,8 +371,13 @@ func _on_parry_started() -> void:
 		return
 	var data := weapon.get_active_weapon() if weapon != null else null
 	var rise := data.perfect_parry_window if data != null else 0.1
+	var clip := parry_clip
+	_guard_time = parry_guard_time
+	if data != null and data.parry_clip != &"" and model.has_action(data.parry_clip):
+		clip = data.parry_clip
+		_guard_time = data.parry_guard_time
 	_parry_serial = model.play_action(
-		parry_clip, 0.0, parry_guard_time / maxf(rise, 0.01), false, 0.05, 0.2
+		clip, 0.0, _guard_time / maxf(rise, 0.01), false, 0.05, 0.2
 	)
 	_parry_holding = true
 
@@ -315,7 +386,7 @@ func _on_parry_started() -> void:
 func _update_parry_guard() -> void:
 	if not _parry_holding or not is_parry_guard_playing():
 		return
-	if model.get_action_time() >= parry_guard_time:
+	if model.get_action_time() >= _guard_time:
 		model.set_action_speed(0.0)
 
 
