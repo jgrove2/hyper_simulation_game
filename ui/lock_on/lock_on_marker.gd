@@ -1,17 +1,17 @@
 class_name LockOnMarker
 extends CanvasLayer
-## The lock-on dot: a small red dot with a dark rim, drawn over the centre of
+## The lock-on dot: a small white dot with a dark rim, drawn over the centre of
 ## the creature a LockOnComponent is locked onto. It pops in a little larger
 ## when the lock lands on someone new. Hidden when nothing is locked or the
 ## target is behind the camera.
 
 @export var lock_on: LockOnComponent
-@export var color: Color = Color(1.0, 0.27, 0.22)
+@export var color: Color = Color(1.0, 1.0, 1.0)
 @export var rim_color: Color = Color(0.05, 0.02, 0.02, 0.85)
 ## Dot radius in pixels.
-@export var radius: float = 4.0
+@export var radius: float = 2.5
 ## Rim width in pixels.
-@export var rim: float = 1.5
+@export var rim: float = 1.0
 ## Seconds the pop-in takes.
 @export var pop_time: float = 0.18
 
