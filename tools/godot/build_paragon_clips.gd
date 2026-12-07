@@ -94,10 +94,10 @@ const CLIPS := {
 	"armed_jog_backward": [["aurora_jog_bwd", 0.0, -1.0]],
 	"armed_jog_left": [["aurora_jog_left", 0.0, -1.0]],
 	"armed_jog_right": [["aurora_jog_right", 0.0, -1.0]],
-	# Sword drawn, at ease (Aurora: blade pointed down at the side) and in
-	# combat (Greystone: wide braced stance, blade low and ready).
-	# AuroraManny/Idle, GreystoneManny/IdleAO/Idle
-	"armed_idle": [["aurora_idle", 0.0, -1.0]],
+	# Sword drawn: Greystone's wide, braced stance with the blade low and
+	# ready, both at ease and in combat (Justin picked it over Aurora's).
+	# GreystoneManny/IdleAO/Idle
+	"armed_idle": [["greystone_idle", 0.0, -1.0]],
 	"combat_idle": [["greystone_idle", 0.0, -1.0]],
 }
 ## Clips that are one frame held: the piece's [from] pose for HOLD seconds.

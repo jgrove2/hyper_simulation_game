@@ -36,7 +36,7 @@ uses are committed, built by tools/godot/build_paragon_clips.gd:
   locomotion/ (assets/characters/void_creature/animations/locomotion.tres):
   jog_forward/backward/left/right.res        Kwang  Jog/Jog_{Fwd,Bwd,Left,Right}_noWep
   armed_jog_forward/backward/left/right.res  Aurora Jog/Jog_{Fwd,Bwd,Left,Right}
-  armed_idle.res                             Aurora Idle
+  armed_idle.res                             Greystone IdleAO/Idle
   combat_idle.res                            Greystone IdleAO/Idle
 
 The pack's FBX are staged for the build with tools/paragon/stage_paragon.py.
