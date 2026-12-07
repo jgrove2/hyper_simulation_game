@@ -158,7 +158,7 @@ func _on_hit_received(hit: HitData, damage: float) -> void:
 	var contact := get_contact_point(hit)
 	var direction := get_hit_direction(hit)
 	if hit.blocked:
-		var spark_at := _shield_point(contact)
+		var spark_at := _centre_point(contact)
 		var strength := get_strength(hit, hit.amount)
 		_sparks(spark_at, -direction, strength, false)
 		_finish(Kind.BLOCK, spark_at, strength * 0.5, block_sound)
@@ -171,8 +171,7 @@ func _on_hit_received(hit: HitData, damage: float) -> void:
 
 func _on_hit_parried(hit: HitData) -> void:
 	var direction := get_hit_direction(hit)
-	# The blades meet in front of the body, towards the attacker.
-	var contact := get_contact_point(hit) - direction * 0.35
+	var contact := _centre_point(get_contact_point(hit))
 	var strength := get_strength(hit, hit.amount)
 	var kind := Kind.PERFECT_PARRY if hit.perfect_parry else Kind.PARRY
 	_sparks(contact, -direction, strength, hit.perfect_parry)
@@ -324,16 +323,14 @@ func _sparks(at: Vector3, toward_attacker: Vector3, strength: float, bright: boo
 		tween.tween_callback(light.queue_free)
 
 
-## Where block sparks start: the drawn shield, or in front of the contact.
-func _shield_point(contact: Vector3) -> Vector3:
-	if shield_visual != null:
-		var nodes := shield_visual.get_shield_nodes()
-		for node in nodes:
-			if node.is_inside_tree() and node.get_viewport() == get_viewport():
-				return node.global_position
-	var centre := body.global_position if body != null else global_position
-	var out := contact - Vector3(centre.x, contact.y, centre.z)
-	return contact + out.normalized() * 0.25 if out.length_squared() > 0.0001 else contact
+## The middle of the creature at the height of [param contact]: where
+## block and parry sparks start.
+func _centre_point(contact: Vector3) -> Vector3:
+	var shape := _hurtbox_shape()
+	var centre := shape.global_position if shape != null else (
+		body.global_position if body != null else global_position
+	)
+	return Vector3(centre.x, contact.y, centre.z)
 
 
 func _play_sound(stream: AudioStream, at: Vector3) -> void:

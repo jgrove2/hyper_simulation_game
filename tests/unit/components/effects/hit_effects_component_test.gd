@@ -210,6 +210,9 @@ func test_shield_block_throws_sparks_and_no_blood() -> void:
 	# Sparks fly back at the attacker.
 	assert_float((bursts[0] as ImpactParticles).direction.x).is_greater(0.0)
 	assert_array(_effects(creature).get_body_stains()).is_empty()
+	assert_vector(bursts[0].global_position * Vector3(1, 0, 1)).is_equal_approx(
+		Vector3.ZERO, Vector3.ONE * 0.05
+	)
 	assert_int(_spawned(OmniLight3D).size()).is_equal(1)
 	creature.free()
 
@@ -232,8 +235,9 @@ func test_parry_throws_sparks_brighter_when_perfect() -> void:
 	)
 	var amounts := _spawned(ImpactParticles).map(func(p: ImpactParticles) -> int: return p.amount)
 	assert_int(amounts.max()).is_greater(normal)
-	# Where the blades meet: between the body and the attacker.
-	assert_float(effects.last_contact.x).is_greater(0.4)
+	# Sparks start on the middle of the creature.
+	assert_float(effects.last_contact.x).is_equal_approx(0.0, 0.05)
+	assert_float(effects.last_contact.z).is_equal_approx(0.0, 0.05)
 	assert_array(effects.get_body_stains()).is_empty()
 	creature.free()
 
