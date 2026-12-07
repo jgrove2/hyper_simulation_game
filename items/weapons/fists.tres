@@ -1,65 +1,66 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://cw1knfaga4q7f"]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_36cf2"]
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_ayruf"]
-[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="3_attack_anim"]
-
-[sub_resource type="Resource" id="Resource_punch_right"]
-script = ExtResource("3_attack_anim")
-clip = &"jab_right"
-hit_height = 1
-strike_start_time = 0.22
-contact_time = 0.3
-end_time = 0.62
-strike_frames = 3
-anticipation_hold = 0.1
-body_weight = 0.0
-spine_weight = 1.0
-
-[sub_resource type="Resource" id="Resource_punch_left"]
-script = ExtResource("3_attack_anim")
-clip = &"jab_left"
-hit_height = 1
-strike_start_time = 0.22
-contact_time = 0.3
-end_time = 0.62
-strike_frames = 3
-anticipation_hold = 0.1
-body_weight = 0.0
-spine_weight = 1.0
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_36cf2"]
+[ext_resource type="Script" uid="uid://bovabayaae4s6" path="res://items/weapons/weapon_data.gd" id="2_ayruf"]
+[ext_resource type="Script" uid="uid://dkhbl3b4bimlh" path="res://items/weapons/attack_animation.gd" id="3_attack_anim"]
 
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
 clip = &"hook_right"
-hit_height = 1
 hold_time = 0.24
-strike_start_time = 0.36
 contact_time = 0.44
 end_time = 0.93
-release_speed = 2.0
+strike_start_time = 0.36
 recovery_weight = 1.3
-body_weight = 1.0
+release_speed = 2.0
 spine_weight = 1.0
+body_weight = 1.0
+hit_height = 1
 
 [sub_resource type="Resource" id="Resource_hook_left"]
 script = ExtResource("3_attack_anim")
 clip = &"hook_left"
-hit_height = 1
 hold_time = 0.24
-strike_start_time = 0.36
 contact_time = 0.44
 end_time = 0.93
-release_speed = 2.0
+strike_start_time = 0.36
 recovery_weight = 1.3
-body_weight = 1.0
+release_speed = 2.0
 spine_weight = 1.0
+body_weight = 1.0
+hit_height = 1
 mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_punch_left"]
+script = ExtResource("3_attack_anim")
+clip = &"jab_left"
+contact_time = 0.3
+end_time = 0.62
+strike_start_time = 0.22
+strike_frames = 3
+anticipation_hold = 0.1
+spine_weight = 1.0
+body_weight = 0.0
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_punch_right"]
+script = ExtResource("3_attack_anim")
+clip = &"jab_right"
+contact_time = 0.3
+end_time = 0.62
+strike_start_time = 0.22
+strike_frames = 3
+anticipation_hold = 0.1
+spine_weight = 1.0
+body_weight = 0.0
+hit_height = 1
 
 [resource]
 script = ExtResource("2_ayruf")
 base_damage = 4.0
 hit_radius = 0.9
 hit_arc_degrees = 90.0
+strike_bones = Array[StringName]([&"RightHand", &"LeftHand"])
 light_stamina_cost = 6.0
 heavy_stamina_cost = 15.0
 light_strike_time = 0.2
@@ -67,17 +68,12 @@ light_recovery = 0.38
 heavy_charge_time = 0.45
 heavy_release_time = 0.14
 heavy_recovery = 0.56
-strike_bones = Array[StringName]([&"RightHand", &"LeftHand"])
 light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_left"), SubResource("Resource_punch_right")])
 heavy_attack = SubResource("Resource_hook")
 heavy_attack_alt = SubResource("Resource_hook_left")
 parry_mode = 0
 parry_clip = &"fists_guard"
 parry_guard_time = 0.1
-parry_window = 0.25
 perfect_parry_window = 0.08
-parry_recovery = 0.35
-parry_arc_degrees = 120.0
-perfect_parry_stun_duration = 1.5
 id = &"fists"
 display_name = "Fists"

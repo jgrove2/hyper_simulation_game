@@ -343,6 +343,7 @@ func _update_armed_idle() -> void:
 	var data := get_shown_weapon()
 	if is_off_hand:
 		# The off hand only closes on its weapon; the armed idle is the main arm's.
+		model.has_off_hand_weapon_in_hand = drawn and data != null
 		if data != null or _gripping:
 			model.set_fist(&"Left", drawn and data != null, true)
 		_gripping = drawn and data != null

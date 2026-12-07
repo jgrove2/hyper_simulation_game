@@ -348,6 +348,11 @@ and `pixel_display.gdshader`
   tips the spine forward `armed_run_lean_degrees` (11°) through the
   BodyMotionModifier lean, scaled by the forward part of the blend; the
   clip on its own runs upright to leaning back.
+- On an armed backpedal, the locomotion library's shield and dual-wield
+  carry poses blend onto the left arm. The shield and off-hand weapon
+  visuals report when their item is in hand. The blend follows the
+  backward component of movement, and the usual action layers play over
+  it for blocks, swings, draw and sheathe.
 - Turning on the spot shuffles: `update_turn` keeps `turn_rate` (rad/s,
   + = left, capped at `shuffle_full_turn`, falling to 0 over
   `shuffle_hold` once the turn stops). Standing still, `get_shuffle()`

@@ -277,6 +277,31 @@ func test_armed_run_plays_its_longer_strides_slower() -> void:
 	armed.free()
 
 
+func test_armed_backpedal_uses_the_drawn_off_hand_item_on_both_model_copies() -> void:
+	var creature := _spawn()
+	_draw_sword(creature)
+	var model := creature.visual
+	var trees := model.get_locomotion_trees()
+	var shield := &"parameters/shield_backpedal/blend_amount"
+	var dual := &"parameters/dual_backpedal/blend_amount"
+	model.set_state(&"walk")
+	model.move_velocity = -model.get_forward() * 3.5
+	_run(model, 60)
+	for tree in trees:
+		assert_float(tree.get(shield)).is_greater(0.85)
+		assert_float(tree.get(dual)).is_equal(0.0)
+	creature.off_hand.equip_weapon(load("res://items/weapons/generic_dagger.tres"))
+	creature.weapon_visual.draw(false)
+	_run(model, 60)
+	for tree in trees:
+		assert_float(tree.get(dual)).is_greater(0.85)
+		assert_float(tree.get(shield)).is_equal(0.0)
+	_run_forward(creature, 60)
+	for tree in trees:
+		assert_float(tree.get(dual)).is_equal(0.0)
+	creature.free()
+
+
 func test_armed_run_leans_forward_and_the_bare_jog_does_not() -> void:
 	var bare := _spawn()
 	assert_float(absf(_run_forward(bare, 240).body_lean.x)).is_less(deg_to_rad(0.5))

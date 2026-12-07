@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="CreatureData" format=3]
+[gd_resource type="Resource" script_class="CreatureData" format=3 uid="uid://bitebdpbpwcfy"]
 
-[ext_resource type="Script" path="res://entities/creatures/creature_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://dhd5dj1lq7qi5" path="res://entities/creatures/creature_data.gd" id="1_data"]
 
 [resource]
 script = ExtResource("1_data")
@@ -8,7 +8,6 @@ display_name = "Wolf"
 walk_speed = 5.0
 max_health = 90.0
 max_stamina = 80.0
-stamina_regen_per_second = 20.0
 sprite_pixel_size = 0.01875
 idle_animation_speed = 1.0
 hurt_duration = 0.67
