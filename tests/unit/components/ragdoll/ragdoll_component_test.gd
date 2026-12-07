@@ -278,6 +278,22 @@ func test_animals_fall_limp_and_keep_their_size() -> void:
 				skeleton.find_bone(bone.bone_name)
 			)
 			assert_float(pose.basis.get_scale().x).is_equal_approx(rest.basis.get_scale().x, 0.01)
+		# The paws hang off IK root bones, not the legs: they must come along.
+		for pair in [["FF.L", "FrontLowerLeg.L"], ["FFB.R", "BackLowerLeg.R"]]:
+			var paw := skeleton.find_bone(pair[0])
+			var leg := skeleton.find_bone(pair[1])
+			var reach := (
+				skeleton.get_bone_global_rest(paw).origin.distance_to(
+					skeleton.get_bone_global_rest(leg).origin
+				)
+			)
+			var now := (
+				skeleton.get_bone_global_pose(paw).origin.distance_to(
+					skeleton.get_bone_global_pose(leg).origin
+				)
+			)
+			assert_float(now).is_equal_approx(reach, reach * 0.35)
+		assert_array(creature.find_children("RagdollCarry", "", true, false)).is_empty()
 		_creature.free()
 		_creature = null
 

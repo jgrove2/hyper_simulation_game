@@ -9,6 +9,9 @@ enum Joint { PIN, CONE, HINGE }
 
 @export var bone_name: StringName = &""
 @export var mass: float = 1.0
+## Bones outside this one's chain that move with it as they lay when it
+## died: the animal rigs' IK foot roots, which carry the paws.
+@export var carries: Array[StringName] = []
 
 @export_group("Shape")
 @export var shape: Shape = Shape.CAPSULE

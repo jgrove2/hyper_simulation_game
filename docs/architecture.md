@@ -477,6 +477,9 @@ and `pixel_display.gdshader`
   Quaternius quadruped rig: boxes on `Back` (hips) and `Torso2` (chest), then
   neck, head, upper and lower legs and the tail. Elbows, stifles and hocks are
   hinges about the rig's x (positive = the paw swings back), the rest cones.
+  The paws hang off IK root bones (`IKFrontLeg.*`, `IKBackLeg.*`), not the
+  legs, so each lower leg `carries` its IK root: a `RagdollCarryModifier`
+  after the simulator keeps them where they were on the leg at death.
 - Sizes and offsets in a profile are metres. The animal armatures are scaled
   32x; bodies are never scaled, so each body offset carries the inverse of the
   bone's scale and the bone gets its scale back when physics moves it.
