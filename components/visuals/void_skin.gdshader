@@ -1,7 +1,7 @@
 // A void's skin: a body that reflects no light. Flat unshaded black (no
 // toon bands, no highlights, no shadows on it), not even tinted by fog.
 // rim_strength above 0 adds a violet rim glow on the silhouette that pulses
-// slowly. A strength of 0 leaves the skin flat black.
+// slowly; the game leaves it at 0 (pure black).
 //
 // Skin under worn clothes is not drawn, so it can't poke through them as the
 // body moves: the body's vertex colours hold one bit per garment

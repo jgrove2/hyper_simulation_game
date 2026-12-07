@@ -38,7 +38,7 @@ func test_author_npc_from_main_menu_and_return_from_zoo() -> void:
 	_choose_item(main_hand, SWORD)
 	assert_object(appearance.preview.body.weapon.weapon).is_same(SWORD)
 	var preview_rim := appearance.preview.body.visual.void_rim_strength
-	assert_float(preview_rim).is_greater(0.0)
+	assert_float(preview_rim).is_equal(0.0)
 	creator.get_node("%AddBag").pressed.emit()
 	var bag_row := creator.get_node("%BagRows").get_child(0)
 	_choose_item(bag_row.get_child(0), BREAD)
