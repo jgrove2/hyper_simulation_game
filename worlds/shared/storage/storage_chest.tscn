@@ -1,0 +1,231 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://worlds/shared/storage/storage_chest.gd" id="visual"]
+[ext_resource type="Script" path="res://components/inventory/inventory_component.gd" id="inventory"]
+[ext_resource type="Script" path="res://components/loot/lootable_component.gd" id="lootable"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.33, 0.19, 0.095, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="WoodLight"]
+albedo_color = Color(0.40, 0.24, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+metallic = 0.45
+albedo_color = Color(0.105, 0.10, 0.09, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Interior"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_color = Color(0.075, 0.039, 0.018, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Base"]
+material = SubResource("Wood")
+size = Vector3(1.13, 0.11, 0.66)
+
+[sub_resource type="BoxMesh" id="LongPlank"]
+material = SubResource("Wood")
+size = Vector3(1.1, 0.137, 0.065)
+
+[sub_resource type="BoxMesh" id="LongPlankLight"]
+material = SubResource("WoodLight")
+size = Vector3(1.1, 0.137, 0.065)
+
+[sub_resource type="BoxMesh" id="Side"]
+material = SubResource("Wood")
+size = Vector3(0.075, 0.428, 0.52)
+
+[sub_resource type="BoxMesh" id="InteriorFloor"]
+size = Vector3(0.95, 0.025, 0.51)
+
+[sub_resource type="BoxMesh" id="InteriorLongWall"]
+size = Vector3(0.96, 0.414, 0.023)
+
+[sub_resource type="BoxMesh" id="InteriorShortWall"]
+size = Vector3(0.023, 0.414, 0.50)
+
+[sub_resource type="BoxMesh" id="LidPlank"]
+material = SubResource("WoodLight")
+size = Vector3(1.12, 0.085, 0.211)
+
+[sub_resource type="BoxMesh" id="LidBand"]
+material = SubResource("Iron")
+size = Vector3(0.079, 0.018, 0.65)
+
+[sub_resource type="BoxMesh" id="CornerBand"]
+material = SubResource("Iron")
+size = Vector3(0.079, 0.428, 0.018)
+
+[sub_resource type="BoxMesh" id="HingePlate"]
+material = SubResource("Iron")
+size = Vector3(0.09, 0.14, 0.024)
+
+[sub_resource type="BoxMesh" id="HingeLeaf"]
+material = SubResource("Iron")
+size = Vector3(0.09, 0.022, 0.12)
+
+[sub_resource type="BoxMesh" id="LidBrace"]
+material = SubResource("Wood")
+size = Vector3(0.082, 0.025, 0.62)
+
+[sub_resource type="BoxMesh" id="Latch"]
+material = SubResource("Iron")
+size = Vector3(0.1, 0.13, 0.045)
+
+[sub_resource type="BoxShape3D" id="Collision"]
+size = Vector3(1.13, 0.56, 0.66)
+
+[node name="StorageChest" type="StaticBody3D"]
+script = ExtResource("visual")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.28, 0)
+shape = SubResource("Collision")
+
+[node name="Interact" type="Marker3D" parent="."]
+position = Vector3(0, 0.35, 0.37)
+
+[node name="Base" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.055, 0)
+mesh = SubResource("Base")
+
+[node name="FrontPlank1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.18, 0.293)
+mesh = SubResource("LongPlank")
+
+[node name="FrontPlank2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.324, 0.293)
+mesh = SubResource("LongPlankLight")
+
+[node name="FrontPlank3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.468, 0.293)
+mesh = SubResource("LongPlank")
+
+[node name="FrontLeftBand" type="MeshInstance3D" parent="."]
+position = Vector3(-0.43, 0.325, 0.33109)
+mesh = SubResource("CornerBand")
+
+[node name="FrontRightBand" type="MeshInstance3D" parent="."]
+position = Vector3(0.43, 0.325, 0.33109)
+mesh = SubResource("CornerBand")
+
+[node name="BackPlank1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.18, -0.293)
+mesh = SubResource("LongPlank")
+
+[node name="BackPlank2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.324, -0.293)
+mesh = SubResource("LongPlankLight")
+
+[node name="BackPlank3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.468, -0.293)
+mesh = SubResource("LongPlank")
+
+[node name="BackLeftBand" type="MeshInstance3D" parent="."]
+position = Vector3(-0.43, 0.325, -0.33109)
+mesh = SubResource("CornerBand")
+
+[node name="BackRightBand" type="MeshInstance3D" parent="."]
+position = Vector3(0.43, 0.325, -0.33109)
+mesh = SubResource("CornerBand")
+
+[node name="LeftWall" type="MeshInstance3D" parent="."]
+position = Vector3(-0.512, 0.325, 0)
+mesh = SubResource("Side")
+
+[node name="RightWall" type="MeshInstance3D" parent="."]
+position = Vector3(0.512, 0.325, 0)
+mesh = SubResource("Side")
+
+[node name="Interior" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.122, 0)
+mesh = SubResource("InteriorFloor")
+material_override = SubResource("Interior")
+
+[node name="InteriorFront" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.33, 0.255)
+mesh = SubResource("InteriorLongWall")
+material_override = SubResource("Interior")
+
+[node name="InteriorBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.33, -0.255)
+mesh = SubResource("InteriorLongWall")
+material_override = SubResource("Interior")
+
+[node name="InteriorLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-0.474, 0.33, 0)
+mesh = SubResource("InteriorShortWall")
+material_override = SubResource("Interior")
+
+[node name="InteriorRight" type="MeshInstance3D" parent="."]
+position = Vector3(0.474, 0.33, 0)
+mesh = SubResource("InteriorShortWall")
+material_override = SubResource("Interior")
+
+[node name="LeftHingePlate" type="MeshInstance3D" parent="."]
+position = Vector3(-0.36, 0.48, -0.334)
+mesh = SubResource("HingePlate")
+
+[node name="RightHingePlate" type="MeshInstance3D" parent="."]
+position = Vector3(0.36, 0.48, -0.334)
+mesh = SubResource("HingePlate")
+
+[node name="Lid" type="Node3D" parent="."]
+position = Vector3(0, 0.552, -0.33)
+
+[node name="Plank1" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0, 0.037, 0.11)
+mesh = SubResource("LidPlank")
+
+[node name="Plank2" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0, 0.037, 0.33)
+mesh = SubResource("LidPlank")
+
+[node name="Plank3" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0, 0.037, 0.55)
+mesh = SubResource("LidPlank")
+
+[node name="LeftBand" type="MeshInstance3D" parent="Lid"]
+position = Vector3(-0.43, 0.084, 0.33)
+mesh = SubResource("LidBand")
+
+[node name="RightBand" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0.43, 0.084, 0.33)
+mesh = SubResource("LidBand")
+
+[node name="LeftBrace" type="MeshInstance3D" parent="Lid"]
+position = Vector3(-0.36, -0.013, 0.324)
+mesh = SubResource("LidBrace")
+
+[node name="RightBrace" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0.36, -0.013, 0.324)
+mesh = SubResource("LidBrace")
+
+[node name="LeftHingeLeaf" type="MeshInstance3D" parent="Lid"]
+position = Vector3(-0.36, 0, 0.036)
+mesh = SubResource("HingeLeaf")
+
+[node name="RightHingeLeaf" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0.36, 0, 0.036)
+mesh = SubResource("HingeLeaf")
+
+[node name="Latch" type="MeshInstance3D" parent="Lid"]
+position = Vector3(0, -0.003, 0.665)
+mesh = SubResource("Latch")
+
+[node name="InventoryComponent" type="Node" parent="."]
+script = ExtResource("inventory")
+grid_size = 12
+grid_columns = 4
+fixed_size = true
+
+[node name="LootableComponent" type="Node" parent="." node_paths=PackedStringArray("inventory", "anchor")]
+script = ExtResource("lootable")
+inventory = NodePath("../InventoryComponent")
+anchor = NodePath("../Interact")
+display_name = "Chest"
+verb = "Open"

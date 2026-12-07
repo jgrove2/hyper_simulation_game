@@ -14,6 +14,10 @@
 [ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="wolf"]
 [ext_resource type="PackedScene" path="res://entities/creatures/deer/deer.tscn" id="deer"]
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="pickup"]
+[ext_resource type="PackedScene" path="res://worlds/shared/storage/supply_box.tscn" id="supply_box"]
+[ext_resource type="PackedScene" path="res://worlds/shared/storage/storage_chest.tscn" id="storage_chest"]
+[ext_resource type="PackedScene" path="res://worlds/shared/storage/weapon_rack.tscn" id="weapon_rack"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="weapon_data"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="sword"]
 [ext_resource type="Resource" path="res://items/weapons/generic_dagger.tres" id="dagger"]
 [ext_resource type="Resource" path="res://items/weapons/generic_spear.tres" id="spear"]
@@ -115,7 +119,7 @@ size = Vector3(3.4, 0.08, 0.08)
 
 [node name="Zoo" type="Node3D"]
 script = ExtResource("world")
-hint = "The central training ground has a practice dummy, weapons, supplies, and clothing. Arena 1 to the north holds a void camp. Arena 2 to the northeast has territorial wolves. Look for deer in the southeast meadow."
+hint = "The central training ground has a practice dummy, loose gear, a chest, a supply box, and a weapon rack. Arena 1 to the north holds a void camp. Arena 2 to the northeast has territorial wolves. Look for deer in the southeast meadow."
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -310,6 +314,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.59, 0)
 
 [node name="IronHalberd" parent="TrainingGround/Display/IronRack" instance=ExtResource("iron_halberd")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.6, 0)
+
+[node name="StorageChest" parent="TrainingGround/Display" instance=ExtResource("storage_chest")]
+position = Vector3(3, 0, 4.5)
+
+[node name="WeaponRack" parent="TrainingGround/Display" instance=ExtResource("weapon_rack")]
+position = Vector3(-2.4, 0, -7.2)
+starting_weapons = Array[ExtResource("weapon_data")]([ExtResource("sword"), ExtResource("dagger"), ExtResource("spear")])
+
+[node name="SupplyBox" parent="TrainingGround/Display" instance=ExtResource("supply_box")]
+position = Vector3(7.2, 0, -3.35)
 
 [node name="Arenas" type="Node3D" parent="."]
 

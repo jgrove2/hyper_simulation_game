@@ -229,3 +229,99 @@ func test_training_ground_shows_every_item() -> void:
 			assert_bool(shown.has(path)).override_failure_message(
 				"%s is not on the training ground" % path
 			).is_true()
+
+
+func test_chest_opens_through_loot_and_keeps_deposits() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var chest := game.world.get_node("TrainingGround/Display/StorageChest") as Node3D
+	var target := chest.get_node("LootableComponent") as LootableComponent
+	var controller := game.player.controller
+	var screen := game.container_screen
+	var stash := target.inventory
+	var bread := preload("res://items/consumables/bread.tres")
+
+	game.player.global_position = chest.global_position + Vector3.BACK * 1.3
+	controller.aim_override = Vector3.FORWARD
+	await get_tree().physics_frame
+	controller.interact_override = true
+	controller.interact_held_override = true
+	await get_tree().physics_frame
+	controller.interact_override = false
+	controller.interact_held_override = false
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_object(screen.lootable).is_same(target)
+	assert_bool(get_tree().paused).is_true()
+	assert_bool(stash.is_empty()).is_true()
+	assert_int(stash.get_slot_count()).is_equal(12)
+	assert_int(screen.container_grid.columns).is_equal(4)
+	var bag := game.player.inventory
+	bag.add_item_at(10, bread)
+	assert_bool(screen.send_to_other_side(screen.get_player_cell(10))).is_true()
+
+	await get_tree().create_timer(0.34).timeout
+	var lid := chest.get_node("Lid") as Node3D
+	var interior := chest.get_node("Interior") as MeshInstance3D
+	assert_float(lid.rotation.x).is_equal_approx(deg_to_rad(-105.0), 0.02)
+	var interior_material := interior.material_override as StandardMaterial3D
+	assert_bool(interior_material.albedo_color == Color.BLACK).is_true()
+
+	screen.close()
+	assert_bool(get_tree().paused).is_false()
+	await get_tree().create_timer(0.34).timeout
+	assert_float(lid.rotation.x).is_equal_approx(0.0, 0.02)
+	assert_bool(screen.open_container(target)).is_true()
+	assert_int(stash.count_of(bread)).is_equal(1)
+	assert_int(screen.take_all()).is_equal(1)
+	assert_bool(stash.is_empty()).is_true()
+
+
+func test_weapon_rack_models_follow_items_while_looting() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var rack := game.world.get_node("TrainingGround/Display/WeaponRack")
+	var target := rack.get_node("LootableComponent") as LootableComponent
+	var mount := rack.get_node("Mounts/Slot3") as Marker3D
+	var bag := game.player.inventory
+	var screen := game.container_screen
+	var spear := preload("res://items/weapons/generic_spear.tres")
+	var shield := preload("res://items/shields/wooden_shield.tres")
+
+	assert_object(target.inventory.get_slot(2).item).is_same(spear)
+	assert_str((mount.get_child(0).get_child(0) as Node3D).scene_file_path).is_equal(
+		spear.get_world_model().resource_path
+	)
+	assert_bool(screen.open_container(target)).is_true()
+	assert_bool(screen.send_to_other_side(screen.get_container_cell(2))).is_true()
+	await get_tree().process_frame
+	assert_int(mount.get_child_count()).is_equal(0)
+
+	bag.add_item_at(10, shield)
+	assert_bool(screen.send_to_other_side(screen.get_player_cell(10))).is_false()
+	assert_bool(screen.can_drop(
+		screen.get_player_cell(10).get_payload(), screen.get_container_cell(2)
+	)).is_false()
+	for index in bag.get_slot_count():
+		var stack := bag.get_slot(index)
+		if stack != null and stack.item == spear:
+			assert_bool(screen.send_to_other_side(screen.get_player_cell(index))).is_true()
+			break
+	await get_tree().process_frame
+	assert_int(mount.get_child_count()).is_equal(1)
+	assert_object(target.inventory.get_slot(2).item).is_same(spear)
+
+
+func test_supply_box_preserves_its_remaining_stack_between_opens() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var box := game.world.get_node(
+		"TrainingGround/Display/SupplyBox/LootableComponent"
+	) as LootableComponent
+	var screen := game.container_screen
+	var potion := preload("res://items/consumables/health_potion.tres")
+
+	assert_bool(screen.open_container(box)).is_true()
+	assert_int(box.inventory.get_slot_count()).is_equal(4)
+	assert_bool(screen.send_to_other_side(screen.get_container_cell(0))).is_true()
+	screen.close()
+	assert_bool(screen.open_container(box)).is_true()
+	assert_object(screen.get_container_cell(1).item).is_same(potion)
+	assert_int(screen.take_all()).is_equal(1)

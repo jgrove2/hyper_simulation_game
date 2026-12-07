@@ -1343,9 +1343,8 @@ flowchart LR
 - `LootableComponent` (`Node`, group `lootable`): makes an
   `inventory` (an InventoryComponent) something the player can open. With
   `health` set it opens only once that creature is dead (a corpse); without,
-  whenever `enabled` (a chest: give it an InventoryComponent and this, nothing
-  else). `is_lootable()`, `is_empty()`, `get_display_name()` (`display_name`,
-  else the body's `get_display_name()`, else "Container"), `verb` ("Loot",
+  whenever `enabled` (used by world storage). `is_lootable()`, `is_empty()`,
+  `get_display_name()` (`display_name`, else the body's `get_display_name()`, else "Container"), `verb` ("Loot",
   "Open"), `get_world_position()` (`anchor` if set, else the creature
   model's root bone, since a ragdoll lands away from the body's origin, else
   the body). `notify_opened/closed()`, `is_open`, `opened`, `closed`,
@@ -1368,6 +1367,10 @@ flowchart LR
   bags (into an empty cell, merge onto the same stackable item leaving the
   rest, otherwise swap; within one bag it is `move_slot`), `quick_move(from,
   i, to)` (anywhere, topping up stacks) and `move_all(from, to)`.
+  `can_move` checks both inventories before a drop can swap stacks.
+  `InventoryComponent.fixed_size` keeps the authored slot count, and
+  `weapons_only` accepts physical weapons with one per cell. Adds and bulk
+  transfers return the count actually placed. Creature bags grow by default.
 - `ContainerScreen` (`ui/container/container_screen.tscn`, `CanvasLayer`
   layer 15, process mode Always): the loot menu. `bind(player)` reads the
   bag and connects the LootComponent's `loot_requested` to
@@ -1379,7 +1382,12 @@ flowchart LR
   InventoryScreen (both extend `ItemScreen`: pause menu blocked; not over
   another menu or for a dead owner); Esc, I or F close it (read in `_input`, before the inventory
   screen and pause menu see them). No dropping into the world from here.
-  It takes any LootableComponent, so a chest needs no change here.
+- `worlds/shared/storage/` provides the Game Zoo chest, supply box and weapon rack.
+  The chest starts empty on each world load and uses the lootable's signals
+  to animate its lid and black interior during the paused screen. The box
+  starts with bread and a potion. The Zoo rack starts with a sword, dagger
+  and spear. Its mounts show the current inventory models and update when
+  a stack moves. The rack uses weapon item data and excludes unarmed fists.
 - `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `character.tscn` (player brain)):
   "[F] Loot Void Brute" (" (empty)" when empty) over the LootComponent's
   target.
@@ -2065,7 +2073,7 @@ so a failing test never hides the tests after it in its suite.
 5. ~~Inventory and equipment slots, consumables (potions, food).~~ Done (basic):
    see Inventory and equipment. Later: clothing visuals from
    `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and
-   containers); chests next, using LootableComponent and the ContainerScreen.
+   containers). The Game Zoo includes an empty stash chest, a supply box and a weapon rack.
 6. Vision, hearing and AI components for enemies.
 
 ### NPC authoring and playtests

@@ -102,3 +102,33 @@ func test_weight_follows_the_items() -> void:
 	ItemTransfer.move(_chest, 0, _player, 0)
 	assert_float(_player.get_bag_weight()).is_equal_approx(weight, 0.001)
 	assert_float(_chest.get_bag_weight()).is_equal_approx(0.0, 0.001)
+
+
+func test_fixed_inventory_reports_partial_bulk_move() -> void:
+	var box: InventoryComponent = auto_free(InventoryComponent.new())
+	box.fixed_size = true
+	box.grid_size = 1
+	add_child(box)
+	box.add_item(POTION, POTION.max_stack - 1)
+	_player.add_item(POTION, 3)
+	_player.add_item(VEST)
+	assert_int(ItemTransfer.move_all(_player, box)).is_equal(1)
+	assert_int(box.get_slot_count()).is_equal(1)
+	assert_int(box.count_of(POTION)).is_equal(POTION.max_stack)
+	assert_int(_player.count_of(POTION)).is_equal(2)
+	assert_int(_player.count_of(VEST)).is_equal(1)
+
+
+func test_rack_rejects_both_directions_of_an_invalid_swap() -> void:
+	var rack: InventoryComponent = auto_free(InventoryComponent.new())
+	rack.fixed_size = true
+	rack.weapons_only = true
+	rack.grid_size = 1
+	add_child(rack)
+	rack.add_item(SWORD)
+	_player.add_item(POTION, 2)
+	assert_bool(ItemTransfer.move(_player, 0, rack, 0)).is_false()
+	assert_bool(ItemTransfer.move(rack, 0, _player, 0)).is_false()
+	assert_bool(ItemTransfer.quick_move(_player, 0, rack)).is_false()
+	assert_int(rack.count_of(SWORD)).is_equal(1)
+	assert_int(_player.count_of(POTION)).is_equal(2)

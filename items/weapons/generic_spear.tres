@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_44jcb"]
 [ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="3_31ihu"]
 
+[ext_resource type="PackedScene" path="res://assets/items/weapons/iron_spear/iron_spear.glb" id="spear_model"]
+
 [sub_resource type="Resource" id="Resource_63iww"]
 script = ExtResource("3_31ihu")
 color = Color(0.96, 0.84, 0.58, 0.85)
@@ -35,3 +37,4 @@ id = &"generic_spear"
 display_name = "Spear"
 description = "Long reach. Pierces armor."
 weight = 4.0
+model = ExtResource("spear_model")

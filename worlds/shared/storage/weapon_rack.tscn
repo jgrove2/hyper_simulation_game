@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://worlds/shared/storage/weapon_rack.gd" id="visual"]
+[ext_resource type="Script" path="res://components/inventory/inventory_component.gd" id="inventory"]
+[ext_resource type="Script" path="res://components/loot/lootable_component.gd" id="lootable"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.36, 0.25, 0.15, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Iron"]
+metallic = 0.45
+albedo_color = Color(0.105, 0.10, 0.09, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Post"]
+material = SubResource("Wood")
+size = Vector3(0.1, 1.48, 0.1)
+
+[sub_resource type="BoxMesh" id="Foot"]
+material = SubResource("Wood")
+size = Vector3(0.17, 0.1, 0.61)
+
+[sub_resource type="BoxMesh" id="Bar"]
+material = SubResource("Wood")
+size = Vector3(2.28, 0.12, 0.1)
+
+[sub_resource type="BoxMesh" id="Rest"]
+material = SubResource("Iron")
+size = Vector3(0.11, 0.045, 0.18)
+
+[sub_resource type="BoxShape3D" id="Collision"]
+size = Vector3(2.28, 1.4, 0.48)
+
+[node name="WeaponRack" type="StaticBody3D"]
+script = ExtResource("visual")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.7, 0)
+shape = SubResource("Collision")
+
+[node name="Interact" type="Marker3D" parent="."]
+position = Vector3(0, 0.83, 0.33)
+
+[node name="LeftPost" type="MeshInstance3D" parent="."]
+position = Vector3(-1.07, 0.74, 0)
+mesh = SubResource("Post")
+
+[node name="LeftFoot" type="MeshInstance3D" parent="."]
+position = Vector3(-1.07, 0.05, 0)
+mesh = SubResource("Foot")
+
+[node name="RightPost" type="MeshInstance3D" parent="."]
+position = Vector3(1.07, 0.74, 0)
+mesh = SubResource("Post")
+
+[node name="RightFoot" type="MeshInstance3D" parent="."]
+position = Vector3(1.07, 0.05, 0)
+mesh = SubResource("Foot")
+
+[node name="Crossbar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.04, 0)
+mesh = SubResource("Bar")
+
+[node name="LowerBar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.19, 0)
+mesh = SubResource("Bar")
+
+[node name="Mounts" type="Node3D" parent="."]
+
+[node name="Slot1" type="Marker3D" parent="Mounts"]
+position = Vector3(-0.69, 1.04, 0.13)
+
+[node name="Rest1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.69, 0.97, 0.097)
+mesh = SubResource("Rest")
+
+[node name="Slot2" type="Marker3D" parent="Mounts"]
+position = Vector3(0, 1.04, 0.13)
+
+[node name="Rest2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.97, 0.097)
+mesh = SubResource("Rest")
+
+[node name="Slot3" type="Marker3D" parent="Mounts"]
+position = Vector3(0.69, 1.04, 0.13)
+
+[node name="Rest3" type="MeshInstance3D" parent="."]
+position = Vector3(0.69, 0.97, 0.097)
+mesh = SubResource("Rest")
+
+[node name="InventoryComponent" type="Node" parent="."]
+script = ExtResource("inventory")
+grid_size = 3
+grid_columns = 3
+fixed_size = true
+weapons_only = true
+
+[node name="LootableComponent" type="Node" parent="." node_paths=PackedStringArray("inventory", "anchor")]
+script = ExtResource("lootable")
+inventory = NodePath("../InventoryComponent")
+anchor = NodePath("../Interact")
+display_name = "Weapon Rack"
+verb = "Open"

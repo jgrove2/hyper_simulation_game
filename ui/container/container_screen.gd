@@ -1,7 +1,7 @@
 class_name ContainerScreen
 extends ItemScreen
 ## The looting menu: the player's bag on the left, a container's bag on the
-## right (a corpse today, a chest later), both as BagGrids of InventoryCells.
+## right (a corpse or world prop), both as BagGrids of InventoryCells.
 ## It works with any LootableComponent and knows nothing of what holds it.
 ##
 ## Drag and drop moves items: within a bag (move, merge or swap, like the
@@ -152,7 +152,7 @@ func can_drop(data: Variant, target: InventoryCell) -> bool:
 	var drag := data as InventoryDragData
 	if not _is_shown(drag.source) or not _is_shown(target.source):
 		return false
-	return drag.source.get_slot(drag.index) != null
+	return ItemTransfer.can_move(drag.source, drag.index, target.source, target.index)
 
 
 func handle_drop(data: Variant, target: InventoryCell) -> bool:
@@ -178,11 +178,12 @@ func refresh() -> void:
 	if not is_node_ready():
 		return
 	player_grid.bag = inventory
+	container_grid.columns = maxi(container.grid_columns, 1) if container != null else 8
 	container_grid.bag = container
 	weight_label.text = _weight_text(inventory, "overloaded")
 	container_title.text = lootable.get_display_name() if lootable != null else ""
 	var empty := container == null or container.is_empty()
-	empty_label.visible = empty and container != null
+	empty_label.visible = empty and container != null and not container.fixed_size
 	take_all_button.disabled = empty
 	if not is_instance_valid(selected):
 		selected = null
@@ -190,6 +191,8 @@ func refresh() -> void:
 
 
 func _get_hint() -> String:
+	if container != null and container.weapons_only:
+		return "Weapons only. Drag or double-click to move items."
 	return "Drag items between the bags. Double-click sends one to the other side."
 
 
