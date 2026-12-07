@@ -69,7 +69,10 @@ func _face_spawn() -> void:
 
 
 func _spawn_player() -> void:
-	player = player_data.instantiate() as Character
+	var profile := player_data
+	if SceneRouter.player_look != null and SceneRouter.current_map != null:
+		profile = SceneRouter.player_look.apply_to(player_data)
+	player = profile.instantiate() as Character
 	player.name = "Player"
 	add_child(player)
 	death_screen.ragdoll = player.ragdoll

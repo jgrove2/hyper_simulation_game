@@ -17,6 +17,6 @@ func _ready() -> void:
 	start_button.pressed.connect(start_game_pressed.emit)
 	exit_button.pressed.connect(exit_game_pressed.emit)
 	if use_router:
-		start_game_pressed.connect(SceneRouter.goto_map_select)
+		start_game_pressed.connect(SceneRouter.goto_character_customization)
 		exit_game_pressed.connect(SceneRouter.quit_game)
 	start_button.grab_focus.call_deferred()

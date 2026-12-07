@@ -1,0 +1,260 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/character_customization/character_customization.gd" id="1_editor"]
+[ext_resource type="Script" path="res://ui/inventory/player_preview.gd" id="2_preview"]
+[ext_resource type="Script" path="res://entities/characters/character_race.gd" id="3_race"]
+[ext_resource type="Resource" path="res://entities/characters/races/void.tres" id="4_void"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
+bg_color = Color(0.09, 0.093, 0.12, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.24, 0.29, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_confirm"]
+bg_color = Color(0.22, 0.18, 0.36, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.50, 0.39, 0.72, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_confirm_hover"]
+bg_color = Color(0.30, 0.23, 0.47, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.66, 0.54, 0.86, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_confirm_pressed"]
+bg_color = Color(0.17, 0.14, 0.28, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.50, 0.39, 0.72, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[node name="CharacterCustomization" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_editor")
+races = Array[ExtResource("3_race")]([ExtResource("4_void")])
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.045, 0.047, 0.068, 1)
+
+[node name="ScreenMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 24
+
+[node name="Screen" type="VBoxContainer" parent="ScreenMargin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="ScreenMargin/Screen"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "Character Appearance"
+
+[node name="Content" type="HBoxContainer" parent="ScreenMargin/Screen"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Settings" type="PanelContainer" parent="ScreenMargin/Screen/Content"]
+custom_minimum_size = Vector2(292, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Inset" type="MarginContainer" parent="ScreenMargin/Screen/Content/Settings"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="Fields" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Race" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Label" type="Label" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Race"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Race"
+
+[node name="RaceOption" type="OptionButton" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Race"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+fit_to_longest_item = false
+
+[node name="Body" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Label" type="Label" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Body"
+
+[node name="BodyOption" type="OptionButton" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+fit_to_longest_item = false
+
+[node name="Hair" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Label" type="Label" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Hair"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Hair"
+
+[node name="HairOption" type="OptionButton" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Hair"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+fit_to_longest_item = false
+
+[node name="FacialHair" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Label" type="Label" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/FacialHair"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Facial Hair"
+
+[node name="FacialHairOption" type="OptionButton" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/FacialHair"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+fit_to_longest_item = false
+
+[node name="Eyes" type="VBoxContainer" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Label" type="Label" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Eyes"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Eye Color"
+
+[node name="EyeColor" type="ColorPickerButton" parent="ScreenMargin/Screen/Content/Settings/Inset/Fields/Eyes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+edit_alpha = false
+tooltip_text = "Choose eye color"
+
+[node name="Stage" type="VBoxContainer" parent="ScreenMargin/Screen/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Preview" type="SubViewportContainer" parent="ScreenMargin/Screen/Content/Stage"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 290)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_preview")
+background = Color(0.18, 0.19, 0.27, 1)
+start_yaw = -0.28
+drag_requires_ctrl = false
+
+[node name="ViewControls" type="HBoxContainer" parent="ScreenMargin/Screen/Content/Stage"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DragHint" type="Label" parent="ScreenMargin/Screen/Content/Stage/ViewControls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.67, 0.69, 0.76, 1)
+text = "Drag to rotate"
+
+[node name="RotateLeft" type="Button" parent="ScreenMargin/Screen/Content/Stage/ViewControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 34)
+layout_mode = 2
+text = "Turn Left"
+
+[node name="RotateRight" type="Button" parent="ScreenMargin/Screen/Content/Stage/ViewControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 34)
+layout_mode = 2
+text = "Turn Right"
+
+[node name="CloseUp" type="Button" parent="ScreenMargin/Screen/Content/Stage/ViewControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 34)
+layout_mode = 2
+text = "Close-up"
+toggle_mode = true
+
+[node name="Actions" type="HBoxContainer" parent="ScreenMargin/Screen"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BackButton" type="Button" parent="ScreenMargin/Screen/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 42)
+layout_mode = 2
+text = "Back"
+
+[node name="Spacer" type="Control" parent="ScreenMargin/Screen/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="ConfirmButton" type="Button" parent="ScreenMargin/Screen/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(166, 42)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBox_confirm")
+theme_override_styles/hover = SubResource("StyleBox_confirm_hover")
+theme_override_styles/pressed = SubResource("StyleBox_confirm_pressed")
+text = "Confirm"
