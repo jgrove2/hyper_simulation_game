@@ -25,12 +25,13 @@ func test_zoo_world_holds_spawners_not_characters() -> void:
 	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
 	# Not in the tree yet: the only bodies are the spawners' placeholders.
 	var bodies := world.find_children("*", "CharacterBody3D", true, false)
-	assert_int(bodies.size()).is_equal(5)
+	assert_int(bodies.size()).is_equal(6)
 	for body in bodies:
 		assert_object(body.get_parent()).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%PlayerSpawn")).is_not_null()
 	assert_object(world.get_node_or_null("%VoidBruteSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%WolfSpawner")).is_instanceof(Spawner)
+	assert_object(world.get_node_or_null("%DeerSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%VoidPackSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%FemaleDummySpawner")).is_instanceof(Spawner)
 
@@ -55,10 +56,10 @@ func test_game_wiring() -> void:
 	assert_object(game.inventory_screen.drop_parent).is_same(game.world)
 	assert_bool(game.pause_menu.is_open()).is_false()
 	assert_str(game.help_label.text).contains(game.world.hint)
-	# The spawners made the brute, the wolf pack, the first of the void
+	# The spawners made the brute, the wolves, the deer, the first of the void
 	# camp (the camp staggers its two) and the female dummy inside the world.
 	var spawners := game.world.get_spawners()
-	assert_int(spawners.size()).is_equal(4)
+	assert_int(spawners.size()).is_equal(5)
 	for spawner in spawners:
 		assert_object(spawner.get_creature()).is_not_null()
 		# The placeholders are gone; only what it spawned is under it.
@@ -68,12 +69,78 @@ func test_game_wiring() -> void:
 	var world := game.world
 	assert_int((world.get_node("%VoidBruteSpawner") as Spawner).get_alive().size()).is_equal(1)
 	assert_int((world.get_node("%WolfSpawner") as Spawner).get_alive().size()).is_equal(3)
+	assert_int((world.get_node("%DeerSpawner") as Spawner).get_alive().size()).is_equal(2)
 	assert_int((world.get_node("%FemaleDummySpawner") as Spawner).get_alive().size()).is_equal(1)
 	var camp := world.get_node("%VoidPackSpawner") as Spawner
 	assert_int(camp.get_template_count()).is_equal(2)
 	assert_int(camp.get_alive().size()).is_equal(1)
 	assert_int(camp.get_pending_count()).is_equal(1)
 	assert_int(get_tree().get_nodes_in_group(&"player").size()).is_equal(1)
+
+
+func test_deer_flees_the_player_and_resumes_grazing() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var deer := (game.world.get_node("%DeerSpawner") as Spawner).get_creature()
+	var brain := deer.controller as SkittishAnimalController
+	var states := SkittishAnimalController.State
+	var origin := deer.global_position
+	assert_object(deer.visual.get_simulation_skeleton()).is_instanceof(Skeleton3D)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_int(brain.state).is_equal(states.GRAZING)
+	assert_str(String(deer.visual.state)).is_equal("graze")
+
+	game.player.global_position = origin + Vector3(-2.0, 0.0, 0.0)
+	for frame in 60:
+		await get_tree().physics_frame
+	assert_int(brain.state).is_equal(states.FLEEING)
+	assert_float(deer.global_position.distance_to(game.player.global_position)).is_greater(3.0)
+	assert_str(String(deer.visual.state)).is_equal("gallop")
+	assert_bool(brain.is_attack_held()).is_false()
+
+	brain.alert_time = 0.1
+	game.player.global_position = game.world.player_spawn.global_position
+	for frame in 15:
+		await get_tree().physics_frame
+	assert_int(brain.state).is_equal(states.GRAZING)
+	assert_str(String(deer.visual.state)).is_equal("graze")
+
+
+func test_wolf_warns_chases_bites_and_returns_home() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var pack := game.world.get_node("%WolfSpawner") as Spawner
+	var wolf := pack.get_creature()
+	var brain := wolf.controller as WolfController
+	for other in pack.get_alive():
+		if other != wolf:
+			other.queue_free()
+	var home := pack.global_position
+	brain.home_position = home
+	wolf.global_position = home
+	var health_before := game.player.health.current_health
+	game.player.global_position = home + Vector3(0, 0, 3)
+	var saw_alert := false
+	var saw_gallop := false
+	var saw_bite := false
+	for frame in 240:
+		await get_tree().physics_frame
+		saw_alert = saw_alert or brain.state == WolfController.State.ALERT
+		saw_gallop = saw_gallop or wolf.visual.state == &"gallop"
+		saw_bite = saw_bite or wolf.visual.state == &"attack"
+		if game.player.health.current_health < health_before:
+			break
+	assert_bool(saw_alert).is_true()
+	assert_bool(saw_gallop).is_true()
+	assert_bool(saw_bite).is_true()
+	assert_float(game.player.health.current_health).is_less(health_before)
+
+	game.player.global_position = game.world.player_spawn.global_position
+	for frame in 300:
+		await get_tree().physics_frame
+		if brain.state == WolfController.State.IDLE:
+			break
+	assert_int(brain.state).is_equal(WolfController.State.IDLE)
+	assert_float(wolf.global_position.distance_to(home)).is_less(0.7)
 
 
 func test_swapping_worlds_keeps_the_player() -> void:

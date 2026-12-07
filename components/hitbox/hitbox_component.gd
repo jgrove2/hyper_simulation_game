@@ -17,6 +17,8 @@ const HURTBOX_LAYER_MASK := 1 << 2
 @export_flags_3d_physics var hurtbox_mask: int = HURTBOX_LAYER_MASK
 ## The attacker's own hurtbox, never hit.
 @export var own_hurtbox: HurtboxComponent
+## When set, only hurtboxes whose parent belongs to this group can be struck.
+@export var target_group: StringName
 ## Most targets one strike can find.
 @export var max_targets: int = 16
 
@@ -55,6 +57,8 @@ func find_targets(direction: Vector3, radius: float, arc_degrees: float) -> Arra
 	for result in get_world_3d().direct_space_state.intersect_shape(query, max_targets):
 		var hurtbox := result.collider as HurtboxComponent
 		if hurtbox == null or hurtbox == own_hurtbox or found.has(hurtbox):
+			continue
+		if target_group != &"" and not hurtbox.get_parent().is_in_group(target_group):
 			continue
 		if is_in_arc(origin, direction, hurtbox.global_position, arc_degrees):
 			found.append(hurtbox)

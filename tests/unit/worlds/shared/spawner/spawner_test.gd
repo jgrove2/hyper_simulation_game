@@ -57,7 +57,9 @@ func test_spawner_sets_facing_and_can_wait_to_be_called() -> void:
 	var wolf := spawner.spawn()
 	assert_object(wolf).is_not_instanceof(Character)
 	assert_bool(wolf.is_in_group(&"animal")).is_true()
-	assert_object(wolf.controller).is_null()
+	var brain := wolf.controller as WolfController
+	assert_object(brain).is_not_null()
+	assert_vector(brain.home_position).is_equal(wolf.global_position)
 	assert_int(wolf.facing.facing).is_equal(FacingComponent.Direction.EAST)
 	assert_array(spawner.spawned_creatures).contains_exactly([wolf])
 

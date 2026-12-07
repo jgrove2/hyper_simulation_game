@@ -1,0 +1,51 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://entities/creatures/creature.tscn" id="1_creature"]
+[ext_resource type="Script" path="res://entities/creatures/deer/deer.gd" id="2_deer"]
+[ext_resource type="Resource" path="res://entities/creatures/deer/deer_data.tres" id="3_data"]
+[ext_resource type="PackedScene" path="res://assets/characters/deer/deer.glb" id="4_model"]
+[ext_resource type="Script" path="res://components/control/skittish_animal_controller.gd" id="5_controller"]
+[ext_resource type="Script" path="res://entities/characters/character_preview.gd" id="6_preview"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.29
+height = 1.08
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurt"]
+radius = 0.29
+height = 1.42
+
+[node name="Deer" node_paths=PackedStringArray("controller") groups=["animal"] instance=ExtResource("1_creature")]
+script = ExtResource("2_deer")
+data = ExtResource("3_data")
+controller = NodePath("SkittishAnimalController")
+
+[node name="Collision" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.54, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Shape" parent="HurtboxComponent" index="0"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.82, 0.10)
+shape = SubResource("CapsuleShape3D_hurt")
+
+[node name="Model" parent="." index="6"]
+model_scene = ExtResource("4_model")
+capture_center_height = 0.7
+
+[node name="StunIndicator" parent="." index="9"]
+height = 1.5
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." index="11"]
+path_desired_distance = 0.5
+target_desired_distance = 0.7
+path_height_offset = 0.5
+
+[node name="SkittishAnimalController" type="Node" parent="." index="12" node_paths=PackedStringArray("body", "agent")]
+process_physics_priority = -1
+script = ExtResource("5_controller")
+body = NodePath("..")
+agent = NodePath("../NavigationAgent3D")
+
+[node name="EditorPreview" type="Node3D" parent="." index="13"]
+script = ExtResource("6_preview")
+label_height = 1.5

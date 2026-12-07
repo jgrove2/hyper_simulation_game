@@ -10,3 +10,5 @@ max_health = 90.0
 max_stamina = 80.0
 stamina_regen_per_second = 20.0
 sprite_pixel_size = 0.01875
+idle_animation_speed = 1.0
+hurt_duration = 0.67

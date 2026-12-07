@@ -1,6 +1,5 @@
 extends GdUnitTestSuite
-## The wolf: a Creature drawn by a PixelModel (vertex-coloured low-poly
-## model, no rig yet) with no brain.
+## The wolf: a Creature with a rigged PixelModel and a territorial controller.
 
 const WOLF := preload("res://entities/creatures/wolf/wolf.tscn")
 
@@ -17,7 +16,7 @@ func test_is_a_creature_with_data_applied() -> void:
 	assert_object(wolf).is_not_instanceof(VoidCreature)
 	assert_float(wolf.health.max_health).is_equal(90.0)
 	assert_float(wolf.movement.walk_speed).is_equal(5.0)
-	assert_object(wolf.controller).is_null()
+	assert_object(wolf.controller).is_instanceof(WolfController)
 	assert_bool(wolf.is_in_group(&"animal")).is_true()
 	wolf.free()
 
@@ -31,13 +30,18 @@ func test_drawn_as_128_px_pixel_model() -> void:
 	wolf.free()
 
 
-func test_fur_uses_vertex_colours_and_eyes_glow() -> void:
+func test_rigged_model_plays_idle_and_has_walk_and_hurt_clips() -> void:
 	var wolf := _spawn()
 	var model := wolf.visual as PixelModel
-	var materials := model.get_toon_materials()
-	assert_int(materials.size()).is_equal(2)
-	for material in materials:
-		assert_bool(material.get_shader_parameter(&"use_vertex_color")).is_true()
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	var player := model.get_model().find_child("AnimationPlayer", true, false) as AnimationPlayer
+	assert_object(model.get_simulation_skeleton()).is_instanceof(Skeleton3D)
+	assert_str(String(player.current_animation)).is_equal("idle")
+	assert_int(player.get_animation(&"idle").loop_mode).is_equal(Animation.LOOP_LINEAR)
+	assert_bool(model.has_state(&"walk")).is_true()
+	assert_int(player.get_animation(&"walk").loop_mode).is_equal(Animation.LOOP_LINEAR)
+	assert_bool(model.has_state(&"hurt")).is_true()
 	wolf.free()
 
 

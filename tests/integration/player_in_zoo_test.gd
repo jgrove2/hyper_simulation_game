@@ -24,10 +24,13 @@ func after_test() -> void:
 	get_tree().paused = false
 
 
-## The zoo with its hostile NPC switched off, so it leaves the player alone.
+## Disable nearby hostile controllers for tests of player behavior.
 func _calm(runner: GdUnitSceneRunner) -> Game:
 	var zoo := runner.scene() as Game
 	_npc(zoo).controller = null
+	var pack := zoo.world.get_node("%WolfSpawner") as Spawner
+	for wolf in pack.get_alive():
+		wolf.controller = null
 	return zoo
 
 
