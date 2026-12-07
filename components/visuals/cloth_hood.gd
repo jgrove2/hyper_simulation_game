@@ -1,30 +1,36 @@
 class_name ClothHood
 extends RefCounted
-## The hood of a cloth cape (ClothCloakData.hood): a linen shell round the
-## head, open at the face, down to a ring round the neck. The cape is one
-## sheet from that ring down (ClothCloak: its top rows lie over the
-## shoulders out to [method mantle_edge]), so hood and cape read as one
-## cloak. A cord tied between two leather tabs closes it at the throat
-## ([method create_clasp]). Built in code from the skeleton's rest pose like
-## ClothCloak, so it fits every body, and skinned to it:
-## - hood up: the neck ring rides on the upper chest with the cape, and the
-##   shell follows the Head bone above it, so the head turns inside it
-##   without poking out; its crown is loose and flops back and down;
-## - hood down: the shell lies flat on the upper back as a rounded pouch and
-##   rides on the upper chest.
+## The hood of a cloth cape (ClothCloakData.hood): a leather hood round the
+## head, open at the face, over a mantle of three layered leather tiers on
+## the shoulders, closed at the throat by a buckle, with rivets on the
+## shoulders ([method create_clasp]). The cape hangs from under the mantle
+## at the back ([method cape_anchor]), so the tiers hide where it is fixed.
+## Built in code from the skeleton's rest pose like ClothCloak, so it fits
+## every body, and skinned to it:
+## - the shell follows the Head bone above the neck, so the head turns
+##   inside it without poking out; its crown flops back a little;
+## - the tiers ride on the upper chest, their outer parts partly on the
+##   collarbones, so they shrug with the shoulders;
+## - hood down (not on the linen cloak, whose hood is always up), the shell
+##   lies flat on the upper back as a rounded pouch.
 ## It is not simulated: ClothingVisualComponent puts it on every model copy
 ## like any skinned garment, and swaps it when the hood goes up or down.
 
 ## Skin binds, in this order (ARRAY_BONES indices).
-const BONES: Array[StringName] = [&"Head", &"UpperChest"]
+const BONES: Array[StringName] = [&"Head", &"UpperChest", &"LeftShoulder", &"RightShoulder"]
 ## Points round the head (face opening excluded) and from crown to neck.
 const AROUND := 17
 const DOWN := 9
 ## The lowest row of the shell, in degrees below the skull's middle.
 const LOWEST_DEGREES := -38.0
-## Cord and leather tab colours of the clasp.
-const CORD_COLOR := Color("6a4a30")
-const TAB_COLOR := Color("5b3a22")
+## The mantle's tiers, top first, and the points round each one (a narrow
+## split at the front, where the buckle is).
+const TIERS := 3
+const MANTLE_AROUND := 25
+const MANTLE_SPLIT := 0.012
+## Rows down each tier, as a share of the way from its top to its edge;
+## past 1 is the turned-under lip that gives the leather its thickness.
+const TIER_LEVELS: Array[float] = [0.0, 0.5, 0.97, 1.0, 1.2]
 
 
 ## A skinned MeshInstance3D of the hood for [param on_skeleton], up or down.
@@ -49,7 +55,7 @@ static func fits(on_skeleton: Skeleton3D) -> bool:
 	return true
 
 
-## The hood's points in [param on_skeleton]'s rest space, crown row first:
+## The hood shell's points in [param on_skeleton]'s rest space, crown row first:
 ## [constant AROUND] across, [constant DOWN] rows.
 static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) -> PackedVector3Array:
 	var head := _rest(on_skeleton, &"Head")
@@ -106,27 +112,76 @@ static func neck_ring_point(data: ClothCloakData, on_skeleton: Skeleton3D, azimu
 	)
 
 
-## Where the cape's shoulder part ends, [param azimuth] radians round from
-## the middle of the back (+ towards the body's left): out past the
-## shoulders, over a tunic's sleeves, and lower towards the front where the
-## edges fall down the chest. ClothCloak pins its top rows from the neck ring
-## out to here and lets the rest hang.
-static func mantle_edge(data: ClothCloakData, on_skeleton: Skeleton3D, azimuth: float) -> Vector3:
+## A point on mantle tier [param tier] (0 = the top one round the neck),
+## [param level] of the way from its top (0) to its edge (1; a little past
+## is the lip turned under), [param azimuth] radians round from the middle
+## of the back (+ towards the body's left). Each tier starts under the one
+## above and reaches further out and down over the shoulders, and sags a
+## little at the front.
+static func mantle_point(
+	data: ClothCloakData, on_skeleton: Skeleton3D, tier: int, level: float, azimuth: float
+) -> Vector3:
 	var neck := _rest(on_skeleton, &"Neck")
 	var left_arm := _rest(on_skeleton, &"LeftUpperArm")
 	var right_arm := _rest(on_skeleton, &"RightUpperArm")
 	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
 	var shoulder_y := lerpf((left_arm.y + right_arm.y) * 0.5, neck.y, 0.7)
 	var shoulder_x := absf(left_arm.x - right_arm.x) * 0.5
+	var reach := data.mantle_reach * scale
 	var front := maxf(0.0, -cos(azimuth))
-	return Vector3(
-		sin(azimuth) * (shoulder_x + 0.09 * scale) * (1.0 - 0.5 * front * front),
-		shoulder_y - (0.015 + data.hood_cowl * front * front) * scale,
-		neck.z - cos(azimuth) * (0.18 * scale) - 0.01 * scale
+	# Each tier runs from a top point to an edge point; tier 0 starts just
+	# outside the hood's neck ring, the others under the tier above.
+	var top: Vector3
+	var edge_y: float
+	var edge: Vector2
+	match tier:
+		0:
+			var ring := neck_ring_point(data, on_skeleton, azimuth)
+			var centre := (neck_ring_point(data, on_skeleton, 0.0) + neck_ring_point(data, on_skeleton, PI)) * 0.5
+			top = centre + (ring - centre) * 1.1 - Vector3(0.0, 0.006 * scale, 0.0)
+			edge_y = shoulder_y + 0.035 * scale
+			edge = Vector2(shoulder_x * 0.78 + reach * 0.3, 0.135 * scale + 0.03 * scale * front)
+		1:
+			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.6, 0.115 * scale), shoulder_y + 0.065 * scale)
+			edge_y = shoulder_y - 0.03 * scale
+			edge = Vector2(shoulder_x + 0.03 * scale + reach * 0.6, 0.165 * scale + 0.02 * scale * front)
+		_:
+			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.85, 0.14 * scale), shoulder_y + 0.025 * scale)
+			edge_y = shoulder_y - 0.095 * scale
+			edge = Vector2(shoulder_x + 0.085 * scale + reach, 0.195 * scale + 0.01 * scale * front)
+	var bottom := _ellipse(azimuth, neck.z, edge, edge_y - 0.045 * scale * front)
+	var t := minf(level, 1.0)
+	var point := top.lerp(bottom, t)
+	# Domed a little between top and edge, out from the neck.
+	var out := Vector3(point.x, 0.0, point.z - neck.z)
+	point += out * 0.05 * sin(t * PI) + Vector3.UP * sin(t * PI) * 0.012 * scale
+	if level > 1.0:
+		# The lip: turned under, a little in and down from the edge.
+		point -= out * (level - 1.0) * 0.25
+		point.y -= (level - 1.0) * 0.1 * scale
+	return point
+
+
+static func _ellipse(azimuth: float, centre_z: float, radius: Vector2, y: float) -> Vector3:
+	return Vector3(sin(azimuth) * radius.x, y, centre_z - cos(azimuth) * radius.y)
+
+
+## Where the cape is fixed under the mantle, [param azimuth] radians round
+## from the middle of the back: row 0 under the middle tier, row 1 just
+## inside the bottom tier's edge, so both are out of sight.
+static func cape_anchor(data: ClothCloakData, on_skeleton: Skeleton3D, row: int, azimuth: float) -> Vector3:
+	var neck := _rest(on_skeleton, &"Neck")
+	var point := (
+		mantle_point(data, on_skeleton, 1, 0.6, azimuth)
+		if row == 0
+		else mantle_point(data, on_skeleton, 2, 0.9, azimuth)
 	)
+	var inward := 0.97 if row == 0 else 0.95
+	return Vector3(point.x * inward, point.y, neck.z + (point.z - neck.z) * inward)
 
 
-## The hood's mesh: double-sided linen, skinned to [constant BONES].
+## The hood's mesh with the mantle: double-sided leather, skinned to
+## [constant BONES].
 static func build_mesh(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) -> ArrayMesh:
 	var points := rest_points(data, on_skeleton, up)
 	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
@@ -141,14 +196,15 @@ static func build_mesh(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) 
 		var head := 0.0
 		if up:
 			head = smoothstep(ring_y + 0.005 * scale, ring_y + 0.08 * scale, points[i].y)
-		bones.append_array([0, 1, 0, 0])
+		bones.append_array([0, 1, 2, 3])
 		weights.append_array([head, 1.0 - head, 0.0, 0.0])
 	var indices := PackedInt32Array()
 	for row in DOWN - 1:
 		for column in AROUND - 1:
 			var a := row * AROUND + column
 			var c := a + AROUND
-			indices.append_array([a, c, a + 1, a + 1, c, c + 1])
+			indices.append_array([a, a + 1, c, a + 1, c + 1, c])
+	_add_mantle(data, on_skeleton, points, colors, bones, weights, indices)
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	for i in range(0, indices.size(), 3):
@@ -170,11 +226,51 @@ static func build_mesh(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) 
 	var hood := ArrayMesh.new()
 	hood.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()
-	material.resource_name = "cloak_hood_linen"
+	material.resource_name = "cloak_hood_leather"
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hood.surface_set_material(0, material)
 	return hood
+
+
+## Appends the mantle's tiers to the hood mesh's arrays.
+static func _add_mantle(
+	data: ClothCloakData,
+	on_skeleton: Skeleton3D,
+	points: PackedVector3Array,
+	colors: PackedColorArray,
+	bones: PackedInt32Array,
+	weights: PackedFloat32Array,
+	indices: PackedInt32Array
+) -> void:
+	var left_arm := _rest(on_skeleton, &"LeftUpperArm")
+	var shoulder_x := absf(left_arm.x)
+	var rows := TIER_LEVELS.size()
+	for tier in TIERS:
+		var first := points.size()
+		for level in TIER_LEVELS:
+			# The last strip down to the edge is a darker band, the cut edge
+			# of the leather, and so is the lip turned under.
+			var color := data.mantle_edge_color if level >= 1.0 else data.mantle_color
+			# Alternate shades, so the layers read apart.
+			if level < 1.0:
+				color = color.lightened(0.1) if tier == 1 else color.darkened(0.04 * tier)
+			for column in MANTLE_AROUND:
+				var azimuth := lerpf(
+					-PI + MANTLE_SPLIT, PI - MANTLE_SPLIT, float(column) / float(MANTLE_AROUND - 1)
+				)
+				var point := mantle_point(data, on_skeleton, tier, level, azimuth)
+				points.append(point)
+				colors.append(color.srgb_to_linear())
+				# Out over the shoulders it partly rides on the collarbone.
+				var side := 0.5 * smoothstep(shoulder_x * 0.5, shoulder_x + 0.08, absf(point.x))
+				bones.append_array([1, 2 if point.x > 0.0 else 3, 0, 0])
+				weights.append_array([1.0 - side, side, 0.0, 0.0])
+		for row in rows - 1:
+			for column in MANTLE_AROUND - 1:
+				var a := first + row * MANTLE_AROUND + column
+				var c := a + MANTLE_AROUND
+				indices.append_array([a, a + 1, c, a + 1, c + 1, c])
 
 
 ## Hood down: the shell lies on the upper back as a flat, rounded pouch,
@@ -200,10 +296,10 @@ static func _lowered(data: ClothCloakData, neck: Vector3, scale: float) -> Packe
 	return points
 
 
-## The clasp at the throat for [param on_skeleton]: a leather tab on each
-## front edge of the cloak and a cord tied between them, its ends hanging.
-## A skinned MeshInstance3D riding on the upper chest; add it as a child of
-## that skeleton.
+## The metalwork for [param on_skeleton]: a buckle closing the top tier at
+## the throat on two short straps, and rivets on the tiers over the
+## shoulders. A skinned MeshInstance3D riding on the upper chest; add it as
+## a child of that skeleton.
 static func create_clasp(data: ClothCloakData, on_skeleton: Skeleton3D) -> MeshInstance3D:
 	var clasp := MeshInstance3D.new()
 	clasp.name = "ClothClasp"
@@ -215,48 +311,42 @@ static func create_clasp(data: ClothCloakData, on_skeleton: Skeleton3D) -> MeshI
 	return clasp
 
 
-## Where the clasp's tabs sit in rest space, [left, right]: on the cloak's
-## front edges just under the neck ring, a little proud of the cloth.
-static func clasp_points(data: ClothCloakData, on_skeleton: Skeleton3D) -> PackedVector3Array:
-	var wrap := deg_to_rad(data.top_wrap_degrees)
+## Where the buckle sits in rest space: the front of the top tier.
+static func buckle_point(data: ClothCloakData, on_skeleton: Skeleton3D) -> Vector3:
 	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
-	var points := PackedVector3Array()
-	for side: float in [1.0, -1.0]:
-		var ring := neck_ring_point(data, on_skeleton, wrap * side)
-		var edge := mantle_edge(data, on_skeleton, wrap * side)
-		points.append(ring.lerp(edge, 0.3) + Vector3(0.0, 0.0, 0.01 * scale))
-	return points
+	return mantle_point(data, on_skeleton, 0, 0.35, PI) + Vector3(0.0, 0.0, 0.008 * scale)
 
 
-## The clasp's mesh in rest space: two flat tabs and a sagging cord between
-## them with two loose ends, vertex coloured, skinned to UpperChest.
+## The metalwork's mesh in rest space: a square buckle frame with its
+## tongue, two leather straps into it, and rivet heads; vertex coloured,
+## skinned to UpperChest.
 static func build_clasp_mesh(data: ClothCloakData, on_skeleton: Skeleton3D) -> ArrayMesh:
 	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
-	var ends := clasp_points(data, on_skeleton)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var knot := (ends[0] + ends[1]) * 0.5 + Vector3(0.0, -0.012, 0.012) * scale
-	for side in 2:
-		var inward := (knot - ends[side]).normalized()
-		_box(surface, ends[side] + inward * 0.01 * scale, inward,
-			Vector3(0.034, 0.02, 0.006) * scale, TAB_COLOR)
-	# The cord: from tab to tab, sagging through the knot.
-	var cord := PackedVector3Array()
-	for i in 9:
-		var t := float(i) / 8.0
-		var point := ends[0].lerp(ends[1], t) + Vector3(0.0, 0.0, 0.006 * scale)
-		point += (knot - (ends[0] + ends[1]) * 0.5) * sin(t * PI)
-		cord.append(point)
-	_tube(surface, cord, 0.0035 * scale, CORD_COLOR)
-	# Two loose ends hanging from the knot, one a little longer.
+	var at := buckle_point(data, on_skeleton)
+	var metal := data.metal_color
+	var size := 0.04 * scale
+	var bar := 0.007 * scale
+	# The frame: four bars round a square, and the tongue across it.
+	_box(surface, at + Vector3(0.0, size * 0.5, 0.0), Vector3.RIGHT, Vector3(size, bar, bar), metal)
+	_box(surface, at - Vector3(0.0, size * 0.5, 0.0), Vector3.RIGHT, Vector3(size, bar, bar), metal)
+	_box(surface, at + Vector3(size * 0.5, 0.0, 0.0), Vector3.UP, Vector3(size, bar, bar), metal)
+	_box(surface, at - Vector3(size * 0.5, 0.0, 0.0), Vector3.UP, Vector3(size, bar, bar), metal)
+	_box(surface, at + Vector3(0.0, 0.0, bar * 0.6), Vector3.RIGHT, Vector3(size * 1.1, bar * 0.6, bar * 0.6), metal)
+	# The straps, either side into the frame.
 	for side: float in [1.0, -1.0]:
-		var strand := PackedVector3Array()
-		for i in 5:
-			var t := float(i) / 4.0
-			strand.append(knot + Vector3(
-				side * 0.01 * t, -t * (0.075 if side > 0.0 else 0.06), 0.005 * sin(t * PI)
-			) * scale)
-		_tube(surface, strand, 0.003 * scale, CORD_COLOR)
+		var from := mantle_point(data, on_skeleton, 0, 0.35, PI - side * 0.35)
+		var to := at + Vector3(side * size * 0.3, 0.0, -0.002 * scale)
+		_box(surface, (from + to) * 0.5 + Vector3(0.0, 0.0, 0.003 * scale), to - from,
+			Vector3(from.distance_to(to), size * 0.7, 0.004 * scale), data.mantle_edge_color)
+	# Rivets on the shoulders of the top two tiers.
+	for tier in 2:
+		for side: float in [1.0, -1.0]:
+			var azimuth := side * deg_to_rad(88.0 if tier == 0 else 100.0)
+			var stud := mantle_point(data, on_skeleton, tier, 0.78, azimuth)
+			_box(surface, stud + Vector3(0.0, 0.004, 0.0) * scale, Vector3.RIGHT,
+				Vector3(0.015, 0.015, 0.012) * scale, metal)
 	surface.generate_normals()
 	var arrays := surface.commit_to_arrays()
 	var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -270,8 +360,9 @@ static func build_clasp_mesh(data: ClothCloakData, on_skeleton: Skeleton3D) -> A
 	var clasp := ArrayMesh.new()
 	clasp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()
-	material.resource_name = "cloak_clasp"
+	material.resource_name = "cloak_buckle"
 	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.3
 	clasp.surface_set_material(0, material)
 	return clasp
 
@@ -297,32 +388,6 @@ static func _box(
 	for face: Array in faces:
 		for index: int in [0, 1, 2, 0, 2, 3]:
 			surface.add_vertex(corners[face[index]])
-
-
-## A six-sided tube of [param radius] along [param path].
-static func _tube(surface: SurfaceTool, path: PackedVector3Array, radius: float, color: Color) -> void:
-	surface.set_color(color.srgb_to_linear())
-	var rings: Array[PackedVector3Array] = []
-	for i in path.size():
-		var tangent := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
-		var side := tangent.cross(Vector3.BACK)
-		if side.length() < 0.1:
-			side = tangent.cross(Vector3.UP)
-		side = side.normalized()
-		var up := side.cross(tangent).normalized()
-		var ring := PackedVector3Array()
-		for k in 6:
-			var angle := TAU * k / 6.0
-			ring.append(path[i] + (side * cos(angle) + up * sin(angle)) * radius)
-		rings.append(ring)
-	for i in path.size() - 1:
-		for k in 6:
-			var a := rings[i][k]
-			var b := rings[i][(k + 1) % 6]
-			var c := rings[i + 1][k]
-			var d := rings[i + 1][(k + 1) % 6]
-			for corner: Vector3 in [a, c, b, b, c, d]:
-				surface.add_vertex(corner)
 
 
 static func _rest(on_skeleton: Skeleton3D, bone: StringName) -> Vector3:

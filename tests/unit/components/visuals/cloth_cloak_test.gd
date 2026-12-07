@@ -50,27 +50,33 @@ func test_cape_is_cut_to_each_body() -> void:
 		var skeleton := cloak.rig
 		var rest := ClothCloak.rest_points(CAPE.cloth, skeleton)
 		var columns := CAPE.cloth.columns
-		# Under the hood: the neck ring, halfway over the shoulders, then the
-		# hanging cut from the mantle edge down.
+		# Under the hood: fixed under the mantle's middle tier, then the
+		# hanging cut from just inside the bottom tier's edge; both pinned.
 		assert_int(ClothCloak.pinned_rows(CAPE.cloth, skeleton)).is_equal(2)
-		assert_int(rest.size()).is_equal(columns * (CAPE.cloth.rows + 2))
+		assert_int(rest.size()).is_equal(columns * (CAPE.cloth.rows + 1))
 		assert_int(cloak.get_pinned_count()).is_equal(columns * 2)
 		var hips := skeleton.get_bone_global_rest(skeleton.find_bone(&"Hips")).origin
 		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin
+		var neck := skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin
 		var wrap := deg_to_rad(CAPE.cloth.top_wrap_degrees)
 		for column in columns:
 			var angle := lerpf(-wrap, wrap, float(column) / float(columns - 1))
-			var ring := ClothHood.neck_ring_point(CAPE.cloth, skeleton, angle)
-			var edge := ClothHood.mantle_edge(CAPE.cloth, skeleton, angle)
-			assert_float(rest[column].distance_to(ring)).is_less(0.0001)
-			assert_float(rest[columns * 2 + column].distance_to(edge)).is_less(0.0001)
+			for row in 2:
+				var anchor := ClothHood.cape_anchor(CAPE.cloth, skeleton, row, angle)
+				assert_float(rest[row * columns + column].distance_to(anchor)).is_less(0.0001)
 			assert_float(rest[column].y).is_between(hips.y, head.y)
+			# Out of sight: inside the tier over it.
+			var tier := ClothHood.mantle_point(CAPE.cloth, skeleton, 2, 0.9, angle)
+			var under := rest[columns + column]
+			assert_float(Vector2(under.x, under.z - neck.z).length()).is_less(
+				Vector2(tier.x, tier.z - neck.z).length()
+			)
 		# The hem hangs below the hips and further back than the shoulders.
 		var hem := rest[rest.size() - columns / 2 - 1]
-		var back := rest[columns * 2 + columns / 2]
+		var back := rest[columns + columns / 2]
 		assert_float(hem.y).is_less(hips.y)
 		assert_float(hem.z).is_less(back.z)
-		widths.append(back.distance_to(rest[columns * 2]))
+		widths.append(back.distance_to(rest[columns]))
 		worn[0].free()
 	# The female body's narrower shoulders make a narrower cape.
 	assert_float(widths[1]).is_less(widths[0])
@@ -168,13 +174,21 @@ func test_hood_is_cut_round_the_head_and_follows_it() -> void:
 		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin
 		var top := skeleton.get_bone_global_rest(skeleton.find_bone(&"mixamorig_HeadTop_End")).origin
 		var up := ClothHood.rest_points(CAPE.cloth, skeleton, true)
-		# The hood's lowest row is the cape's neck ring.
-		var wrap := deg_to_rad(CAPE.cloth.top_wrap_degrees)
-		var cape := ClothCloak.rest_points(CAPE.cloth, skeleton)
+		# The hood's lowest row is its neck ring, and the top tier starts
+		# just outside it.
 		var last := up.slice((ClothHood.DOWN - 1) * ClothHood.AROUND, ClothHood.DOWN * ClothHood.AROUND)
-		var on_ring := ClothHood.neck_ring_point(CAPE.cloth, skeleton, wrap * 0.5)
-		assert_float(cape[CAPE.cloth.columns * 3 / 4].distance_to(on_ring)).is_less(0.0001)
+		var on_ring := ClothHood.neck_ring_point(CAPE.cloth, skeleton, 0.0)
 		assert_float(absf(last[0].y - on_ring.y)).is_less(0.0001)
+		assert_float(ClothHood.mantle_point(CAPE.cloth, skeleton, 0, 0.0, 0.0).z).is_less(on_ring.z)
+		# The tiers step out and down over the shoulders, one under the next.
+		var side := PI * 0.5
+		for tier in range(1, ClothHood.TIERS):
+			var edge := ClothHood.mantle_point(CAPE.cloth, skeleton, tier, 1.0, side)
+			var above := ClothHood.mantle_point(CAPE.cloth, skeleton, tier - 1, 1.0, side)
+			assert_float(edge.x).is_greater(above.x)
+			assert_float(edge.y).is_less(above.y)
+			var start := ClothHood.mantle_point(CAPE.cloth, skeleton, tier, 0.0, side)
+			assert_float(start.y).is_greater(above.y)
 		# The crown is above the top of the skull, and nothing of the shell
 		# crosses the face, from the chin up to the brow.
 		var brow := lerpf(head.y, top.y, 0.5)
@@ -190,27 +204,36 @@ func test_hood_is_cut_round_the_head_and_follows_it() -> void:
 		for i in down.size():
 			assert_float(down[i].z).is_less(neck.z - 0.1)
 			assert_float(down[i].y).is_less(head.y)
-		# Raised, the shell is weighted to the head, the mantle to the chest.
+		# Raised, the shell is weighted to the head down to its neck ring,
+		# the mantle to the chest and collarbones.
 		var mesh := ClothHood.build_mesh(CAPE.cloth, skeleton, true)
-		var weights: PackedFloat32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
+		var arrays := mesh.surface_get_arrays(0)
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		assert_float(weights[0]).is_equal_approx(1.0, 0.001)
 		assert_float(weights[(up.size() - 1) * 4]).is_equal_approx(0.0, 0.001)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		assert_int(vertices.size()).is_equal(
+			up.size() + ClothHood.TIERS * ClothHood.TIER_LEVELS.size() * ClothHood.MANTLE_AROUND
+		)
+		for i in range(up.size(), vertices.size()):
+			assert_int(bones[i * 4]).is_not_equal(0)
+			assert_float(weights[i * 4] + weights[i * 4 + 1]).is_equal_approx(1.0, 0.001)
 		worn[0].free()
 
 
-func test_clasp_ties_the_front_edges_at_the_throat() -> void:
+func test_buckle_closes_the_mantle_at_the_throat() -> void:
 	for female in [false, true]:
 		var worn := _wear(female)
 		var skeleton: Skeleton3D = (worn[1] as ClothCloak).rig
-		var tabs := ClothHood.clasp_points(CAPE.cloth, skeleton)
+		var buckle := ClothHood.buckle_point(CAPE.cloth, skeleton)
 		var neck := skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin
 		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin
-		# Either side of the throat, in front of the neck, under the chin.
-		assert_float(tabs[0].x).is_greater(0.0)
-		assert_float(tabs[1].x).is_less(0.0)
-		for tab in tabs:
-			assert_float(tab.z).is_greater(neck.z + 0.03)
-			assert_float(tab.y).is_less(head.y)
+		# In the middle of the throat, on the front of the top tier.
+		assert_float(absf(buckle.x)).is_less(0.005)
+		assert_float(buckle.z).is_greater(neck.z + 0.1)
+		assert_float(buckle.y).is_less(head.y)
+		assert_float(buckle.z).is_greater(ClothHood.mantle_point(CAPE.cloth, skeleton, 0, 0.35, PI).z)
 		var mesh := ClothHood.build_clasp_mesh(CAPE.cloth, skeleton)
 		var arrays := mesh.surface_get_arrays(0)
 		assert_int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()).is_greater(0)
@@ -220,19 +243,16 @@ func test_clasp_ties_the_front_edges_at_the_throat() -> void:
 		worn[0].free()
 
 
-func test_parted_cut_sweeps_the_front_edges_back_but_stays_tied() -> void:
+func test_parted_cut_sweeps_the_front_edges_back() -> void:
 	var worn := _wear()
 	var skeleton: Skeleton3D = (worn[1] as ClothCloak).rig
 	var columns := CAPE.cloth.columns
 	var closed := ClothCloak.rest_points(CAPE.cloth, skeleton)
 	var parted := ClothCloak.rest_points(CAPE.cloth, skeleton, 1.0)
 	assert_int(parted.size()).is_equal(closed.size())
-	# Still tied at the throat: the neck ring doesn't move.
-	for column in columns:
-		assert_float(parted[column].distance_to(closed[column])).is_less(0.0001)
-	# Below it the front edges go back round the shoulders, behind the arms.
+	# The front edges go back round the shoulders, behind the arms.
 	var arm := skeleton.get_bone_global_rest(skeleton.find_bone(&"LeftUpperArm")).origin
-	for row in range(2, closed.size() / columns):
+	for row in closed.size() / columns:
 		var edge := row * columns
 		assert_float(parted[edge].z).is_less(closed[edge].z)
 	assert_float(parted[columns * 4].z).is_less(arm.z + 0.05)

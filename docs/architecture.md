@@ -1181,39 +1181,35 @@ past-tense signals.
   along unsolved (`simulate_off_screen` for tests). The old
   baked cloak meshes are gone, though `build_linen_clothing.py` can still
   build them and `hides_clothes_under` / `bake_cloak_cover.py` still work
-  for a meshed cloak. `ClothCloakData.hood` adds a `ClothHood`: a skinned,
-  unsimulated shell round the head (Head-weighted, blended to UpperChest up
-  the neck) or, hood down, a flat pouch on the upper back, plus a short
-  mantle over the shoulders that covers the cape's top edge. It goes on both
-  model copies like a garment. With `hood_always_up` (the linen cloak, a
-  dark charcoal cloak wrapped 125° round the shoulders with a deep hood whose
-  front edges fall down the chest, after Justin's reference images) the hood
-  is up whenever it is worn: `has_hood()` is false (H does nothing),
-  `EquipmentData.wears_hood_up()` and `covers_hair()` are true, and
-  `set_worn` sends `hood_changed` so hair hides. Otherwise `has_hood()` counts
-  it and the `hood_up` setter swaps only the hood nodes (meta `cloth_hood`),
-  so the cape keeps its motion. With a hood the cape is one sheet from the
-  hood's neck ring down (`ClothHood.neck_ring_point`), over the shoulders
-  (rising halfway) to `ClothHood.mantle_edge`, then hanging: its first two
-  rows are pinned (`ClothCloak.pinned_rows`), all on UpperChest like the
-  hood's ring (weighted to UpperChest there, to Head above), so hood and
-  cape never part; the shoulder-tip row is free so a raised arm lifts it.
-  The cloak wraps 150° so its front edges meet under the chin, where
-  `ClothHood.create_clasp` adds two leather tabs and a tied cord (skinned
-  to UpperChest, on both copies, meta `cloth_hood`). While a weapon or shield
-  is equipped (`ClothingVisualComponent.is_armed`, on MAIN_HAND/OFF_HAND
-  changes) `ClothCloak.set_parted` eases it (`part_seconds`) into a second
-  cut, `rest_points(..., parted)`: the neck ring stays closed and tied, the
-  rows below sweep back to `parted_wrap_degrees` (80°) behind the arms; pin
-  offsets and link lengths are blended between the two cuts. Closed, the
-  arm capsules (forearms reaching 45% past the wrist over the hand) keep
-  the cloth on their outside: cloth within an arm's radius sideways and up
-  to 0.3 m on the torso side is put on the far side of the arm, level and
-  across it, away from the torso's axis. An arm reaching forward (out the
-  open front) or held out sideways only collides normally. The hood is close on the skull
-  (`hood_size` 0.92), its face opening closes above the brow and its crown
-  sags back and down (`hood_droop`). At 13 x 11 points the cape costs 2-4 ms per
-  visible cloak per physics step here.
+  for a meshed cloak. `ClothCloakData.hood` adds a `ClothHood`, after
+  Justin's reference of a leather hood with a layered shoulder mantle: a
+  skinned, unsimulated leather shell round the head (Head-weighted down to
+  its neck ring, close on the skull, `hood_size` 0.92, its face opening
+  closing above the brow, crown sagging back, `hood_droop`) over three
+  stepped leather tiers (`ClothHood.mantle_point`; UpperChest, outer parts
+  half on the collarbones; dark cut edges and lips) split only at the
+  throat, where `ClothHood.create_clasp` adds a brass buckle on two straps
+  plus rivets on the shoulders (UpperChest, both copies, meta `cloth_hood`).
+  Hood down (not on the linen cloak) the shell is a flat pouch on the back.
+  The cape hangs from under the mantle at the back: its two pinned rows
+  (`ClothCloak.pinned_rows`) are `ClothHood.cape_anchor` points inside the
+  middle and bottom tiers, on UpperChest, so where it is fixed is out of
+  sight; it wraps 105° round the shoulders. With `hood_always_up` (the
+  linen cloak) the hood is up whenever it is worn: `has_hood()` is false
+  (H does nothing), `EquipmentData.wears_hood_up()` and `covers_hair()` are
+  true, and `set_worn` sends `hood_changed` so hair hides. Otherwise
+  `has_hood()` counts it and the `hood_up` setter swaps only the hood nodes
+  (meta `cloth_hood`), so the cape keeps its motion. While a weapon or
+  shield is equipped (`ClothingVisualComponent.is_armed`, on MAIN_HAND/
+  OFF_HAND changes) `ClothCloak.set_parted` eases it (`part_seconds`) into a
+  second cut, `rest_points(..., parted)`, swept back to `parted_wrap_degrees`
+  (80°) behind the arms; pin offsets and link lengths are blended between
+  the two cuts. Unparted, the arm capsules (forearms reaching 45% past the
+  wrist over the hand) keep the cloth on their outside: cloth within an
+  arm's radius sideways and up to 0.3 m on the torso side is put on the far
+  side of the arm, level, away from the torso's axis. An arm reaching
+  forward or held out sideways only collides normally. At 13 x 11 points
+  the cape costs 2-4 ms per visible cloak per physics step here.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

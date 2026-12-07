@@ -9,9 +9,8 @@ extends MeshInstance3D
 ## from the skeleton's rest pose, so one ClothCloakData fits every body:
 ## - the top row is pinned to UpperChest (the middle of the back) and
 ##   Left/RightShoulder (the ends over the shoulders), so the cape turns,
-##   leans and shrugs with the torso; with a hood the sheet starts at the
-##   hood's neck ring and its rows over the shoulders are pinned too, all
-##   riding on UpperChest like the hood's ring;
+##   leans and shrugs with the torso; with a hood its top two rows are
+##   pinned under the hood's leather mantle, on UpperChest, out of sight;
 ## - capsules round the spine, hips, legs and arms push the cloth out of the
 ##   body, so a swinging arm or a stride moves the cape instead of passing
 ##   through it; the hem also stays above the wearer's feet.
@@ -241,9 +240,9 @@ func get_colliders() -> Array:
 ## The cape's points in [param on_skeleton]'s rest space, top row first: a
 ## sheet whose top edge curves round the back of the neck between the
 ## shoulders and which widens and stands off the back towards the hem. With
-## a hood it starts two rows higher, at the hood's neck ring, and lies over
-## the shoulders out to ClothHood.mantle_edge before it hangs (the first
-## [method pinned_rows] rows are pinned). [param parted] 0 to 1 sweeps it
+## a hood it is fixed under the hood's mantle (ClothHood.cape_anchor): a
+## row under its middle tier, then the cut from just inside the bottom
+## tier's edge (the first [method pinned_rows] rows are pinned). [param parted] 0 to 1 sweeps it
 ## back from [member ClothCloakData.top_wrap_degrees] to
 ## [member ClothCloakData.parted_wrap_degrees], a cape behind the arms.
 static func rest_points(
@@ -262,21 +261,15 @@ static func rest_points(
 	var top_depth := 0.14 * body_scale
 	var closed := deg_to_rad(cloak_data.top_wrap_degrees)
 	var hooded := cloak_data.hood and ClothHood.fits(on_skeleton)
-	# Parted, everything below the throat is swept back round the shoulders;
-	# a hooded cloak stays closed at the neck ring, where it is tied.
+	# Parted, it is swept back round the shoulders.
 	var wrap := lerpf(closed, deg_to_rad(cloak_data.parted_wrap_degrees), parted)
 	var points := PackedVector3Array()
 	if hooded:
-		# One sheet with the hood: it starts at the hood's neck ring and lies
-		# over the shoulders (rising over them halfway) out to the mantle
-		# edge, where the hanging part begins.
-		for t: float in [0.0, 0.5]:
-			var row_wrap := closed if t == 0.0 else wrap
-			for column in cloak_data.columns:
-				var angle := lerpf(-row_wrap, row_wrap, float(column) / float(cloak_data.columns - 1))
-				var ring := ClothHood.neck_ring_point(cloak_data, on_skeleton, angle)
-				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
-				points.append(ring.lerp(edge, t) + Vector3(0.0, sin(t * PI) * 0.04 * body_scale, 0.0))
+		# Fixed under the hood's mantle: a row under its middle tier, then
+		# the hanging cut starts just inside the bottom tier's edge.
+		for column in cloak_data.columns:
+			var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
+			points.append(ClothHood.cape_anchor(cloak_data, on_skeleton, 0, angle))
 	for row in cloak_data.rows:
 		var v := float(row) / float(cloak_data.rows - 1)
 		var spread := pow(v, 0.8)
@@ -287,18 +280,16 @@ static func rest_points(
 			var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
 			var point := Vector3(sin(angle) * radius_x, y, neck.z - cos(angle) * radius_z)
 			if hooded:
-				# Hang from the mantle edge, easing into the cut below.
+				# Hang from under the mantle, easing into the cut below.
 				var top := Vector3(sin(angle) * half_width, top_y, neck.z - cos(angle) * top_depth)
-				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
+				var edge := ClothHood.cape_anchor(cloak_data, on_skeleton, 1, angle)
 				point += (edge - top) * pow(1.0 - v, 2.0)
 			points.append(point)
 	return points
 
 
 ## How many rows of the cut for [param on_skeleton] are pinned: the top
-## edge, or with a hood the neck ring and the row halfway over the
-## shoulders. The row at the shoulder tips is free, so a raised arm lifts it
-## instead of poking through.
+## edge, or with a hood both rows fixed under the mantle.
 static func pinned_rows(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> int:
 	return 2 if cloak_data.hood and ClothHood.fits(on_skeleton) else 1
 

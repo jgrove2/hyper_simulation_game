@@ -4,8 +4,9 @@ extends Resource
 ##
 ## The cape is a single sheet hung behind the shoulders: its top edge curves
 ## round the back of the neck from one shoulder to the other, it widens and
-## stands off the back towards the hem. An optional hood (not simulated)
-## covers the top edge with a mantle. Sizes are fractions of the wearer's
+## stands off the back towards the hem. An optional leather hood with a
+## layered mantle on the shoulders (ClothHood, not simulated) covers where
+## it is fixed. Sizes are fractions of the wearer's
 ## own skeleton, so the same data fits void_male and void_female.
 
 @export_group("Cut")
@@ -19,7 +20,7 @@ extends Resource
 @export_range(0.3, 1.5) var top_width: float = 1.35
 ## How far round the shoulders the top edge reaches, in degrees from the
 ## middle of the back (90 = the top of the shoulders).
-@export_range(20.0, 170.0) var top_wrap_degrees: float = 150.0
+@export_range(20.0, 170.0) var top_wrap_degrees: float = 105.0
 ## Thrown back while a weapon or shield is equipped: how far round the
 ## shoulders it then reaches below the throat, in degrees (a cape behind
 ## the arms, so they swing free of it).
@@ -35,14 +36,22 @@ extends Resource
 @export_range(3, 40) var rows: int = 11
 
 @export_group("Hood")
-## A hood (ClothHood) with a short mantle over the shoulders, worn up or down
-## (ClothingVisualComponent.hood_up).
+## A leather hood (ClothHood) over a mantle of layered tiers on the
+## shoulders, worn up or down (ClothingVisualComponent.hood_up).
 @export var hood: bool = true
 ## The hood is always up while the cape is worn (the toggle does nothing).
 @export var hood_always_up: bool = true
-## A cord tied between two leather tabs at the throat (ClothHood.create_clasp).
+## A buckle at the throat and rivets on the shoulders (ClothHood.create_clasp).
 @export var clasp: bool = true
-@export var hood_color: Color = Color("363940")
+@export var hood_color: Color = Color("74472a")
+## The mantle's leather, the darker colour of its edges and straps, and the
+## buckle's and rivets' brass.
+@export var mantle_color: Color = Color("7a4b2b")
+@export var mantle_edge_color: Color = Color("4a2c18")
+@export var metal_color: Color = Color("b08a3e")
+## How much further out over the shoulders the mantle's lowest tier reaches,
+## in metres.
+@export_range(-0.05, 0.15) var mantle_reach: float = 0.0
 ## Scales the hood round the head (1 = loose on void_male's skull).
 @export_range(0.8, 1.5) var hood_size: float = 0.92
 ## Half the face opening, in degrees round the head from straight ahead.
@@ -53,9 +62,7 @@ extends Resource
 ## How far the front of the crown is drawn forward over the brow, in metres.
 @export_range(0.0, 0.15) var hood_overhang: float = 0.07
 ## How far the loose crown flops back and down behind the head, in metres.
-@export_range(0.0, 0.2) var hood_droop: float = 0.06
-## How far the hood's front edges fall down the chest, in metres.
-@export_range(0.0, 0.3) var hood_cowl: float = 0.14
+@export_range(0.0, 0.2) var hood_droop: float = 0.035
 
 @export_group("Cloth")
 ## Constraint passes per physics step: more = stiffer, less stretchy linen.
