@@ -1271,7 +1271,9 @@ layer 4 `items`, mask world + items)
   `give_to(inventory)`, which takes exactly one item.
 - Look: `ItemData.get_world_model()` (`model`; weapons and shields fall back
   to their `model_scene`), else placeholder boxes, built by `PickupModel`; centred on the body with a collision box fitted to it (at
-  least 0.05 m thick for models, 0.08 m for boxes).
+  least 0.05 m thick for models, 0.08 m for boxes). Worn clothing uses a
+  folded pile as its `model` (`assets/items/clothing/<id>_folded.glb`, built
+  by `tools/blender/build_folded_clothing.py`), not the skinned garment.
 - Drawn straight into the 3D scene at full resolution with the model's own
   imported materials (no pixel capture); it casts its own shadow.
 - `set_highlighted(on)`: an `ItemOutline`, an inverted hull

@@ -163,6 +163,25 @@ func test_consumables_show_their_models() -> void:
 		assert_float(pickup.get_box_size().y).is_between(0.1, 0.35)
 
 
+func test_clothes_lie_folded_on_the_ground() -> void:
+	for id: String in [
+		"linen_shirt", "linen_tunic", "linen_trousers", "linen_breeches", "linen_shorts",
+		"linen_hooded_cape",
+	]:
+		var item := load("res://items/equipment/%s.tres" % id) as EquipmentData
+		assert_str(item.get_world_model().resource_path).is_equal(
+			"res://assets/items/clothing/%s_folded.glb" % id
+		)
+		var pickup := _spawn(item, 1, Vector3(10, 0, 0))
+		var meshes := pickup.get_model().find_children("*", "MeshInstance3D", true, false)
+		assert_object((meshes[0] as MeshInstance3D).mesh).is_instanceof(ArrayMesh)
+		# A flat folded pile, not a standing garment: wider than it is tall.
+		var size := pickup.get_box_size()
+		assert_float(size.y).is_between(ItemPickup.MIN_MODEL_THICKNESS, 0.12)
+		assert_float(maxf(size.x, size.z)).is_between(0.15, 0.35)
+		pickup.free()
+
+
 func test_weapons_show_their_model_scene_and_others_a_placeholder() -> void:
 	assert_object(SWORD.get_world_model()).is_same(SWORD.model_scene)
 	var sword := _spawn(SWORD, 1, Vector3(10, 0, 0))
