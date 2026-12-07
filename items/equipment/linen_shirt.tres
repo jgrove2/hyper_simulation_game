@@ -1,17 +1,17 @@
-[gd_resource type="Resource" script_class="EquipmentData" format=3]
+[gd_resource type="Resource" script_class="EquipmentData" format=3 uid="uid://bobwn80w5ifyl"]
 
-[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
-[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/male/linen_shirt.glb" id="2_male"]
-[ext_resource type="PackedScene" path="res://assets/characters/void_creature/clothing/female/linen_shirt.glb" id="3_female"]
-[ext_resource type="PackedScene" path="res://assets/items/clothing/linen_shirt_folded.glb" id="9_folded"]
+[ext_resource type="Script" uid="uid://c7qa4nx1afrdp" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_xnwr8"]
+[ext_resource type="PackedScene" uid="uid://js8rawur2g" path="res://assets/characters/void_creature/clothing/male/linen_shirt.glb" id="2_male"]
+[ext_resource type="PackedScene" uid="uid://c1pj4snt5kt1x" path="res://assets/characters/void_creature/clothing/female/linen_shirt.glb" id="3_female"]
+[ext_resource type="PackedScene" uid="uid://v3styhjn0pd3" path="res://assets/items/clothing/linen_shirt_folded.glb" id="9_folded"]
 
 [resource]
 script = ExtResource("1_equipment")
-slot = 3
 armor = 1.0
-hides_body = 2
 mesh_scene = ExtResource("2_male")
 female_mesh_scene = ExtResource("3_female")
+hides_body = 2
 id = &"linen_shirt"
 display_name = "Linen Shirt"
 description = "Loose long-sleeved linen shirt with a drawstring neck."

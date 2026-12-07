@@ -1,17 +1,18 @@
-[gd_resource type="Resource" script_class="CharacterData" format=3]
+[gd_resource type="Resource" script_class="CharacterData" format=3 uid="uid://c0to4fxk3541q"]
 
-[ext_resource type="Script" path="res://entities/characters/character_data.gd" id="1_profile"]
+[ext_resource type="Script" uid="uid://lp4wi8d66paa" path="res://entities/characters/character_data.gd" id="1_profile"]
 [ext_resource type="Resource" path="res://entities/characters/void_npc/void_npc_body.tres" id="2_body"]
-[ext_resource type="Script" path="res://entities/void_creature/void_appearance.gd" id="3_appearance"]
+[ext_resource type="Script" uid="uid://diq7o0e4fspmp" path="res://entities/void_creature/void_appearance.gd" id="3_appearance"]
 [ext_resource type="Resource" path="res://entities/void_creature/body_shapes/full_beard.tres" id="4_beard"]
-[ext_resource type="Script" path="res://items/loadout/loadout.gd" id="5_loadout"]
-[ext_resource type="Script" path="res://items/item_data.gd" id="6_item"]
-[ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="7_sword"]
+[ext_resource type="Script" uid="uid://detlmv4j5eqmn" path="res://items/loadout/loadout.gd" id="5_loadout"]
+[ext_resource type="Script" uid="uid://b3xkkpx7jg5ay" path="res://items/item_data.gd" id="6_item"]
+[ext_resource type="Resource" uid="uid://bcpsva4007udr" path="res://items/weapons/generic_sword.tres" id="7_sword"]
 [ext_resource type="Resource" path="res://items/equipment/leather_vest.tres" id="8_vest"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="9_cap"]
-[ext_resource type="Script" path="res://items/loadout/loadout_entry.gd" id="10_entry"]
-[ext_resource type="Resource" path="res://items/consumables/health_potion.tres" id="11_potion"]
-[ext_resource type="Resource" path="res://items/consumables/bread.tres" id="12_bread"]
+[ext_resource type="Script" uid="uid://bjh0y405hgvxx" path="res://items/loadout/loadout_entry.gd" id="10_entry"]
+[ext_resource type="Resource" uid="uid://82h7x3b4oo1k" path="res://items/consumables/health_potion.tres" id="11_potion"]
+[ext_resource type="Script" uid="uid://b11q8xx2njy5o" path="res://items/loadout/loot_pool_entry.gd" id="11_yjinp"]
+[ext_resource type="Resource" uid="uid://dtbnakmq301jr" path="res://items/consumables/bread.tres" id="12_bread"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="13_scene"]
 
 [sub_resource type="Resource" id="Resource_look"]
@@ -28,7 +29,6 @@ count = 2
 [sub_resource type="Resource" id="Entry_bread"]
 script = ExtResource("10_entry")
 item = ExtResource("12_bread")
-count = 1
 
 [sub_resource type="Resource" id="Resource_gear"]
 script = ExtResource("5_loadout")

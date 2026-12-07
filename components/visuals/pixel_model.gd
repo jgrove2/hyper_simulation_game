@@ -399,6 +399,10 @@ var _fist_target := {&"Left": 0.0, &"Right": 0.0}
 ## ShieldVisualComponent holds a shield in the left hand now, so nothing
 ## else should open it.
 var has_shield_in_hand: bool = false
+## The off-hand weapon visual has drawn a weapon into the left hand.
+var has_off_hand_weapon_in_hand: bool = false
+var _shield_backpedal_blend: float = 0.0
+var _dual_backpedal_blend: float = 0.0
 ## Side -> the fist is round a handle (see FistModifier.gripping).
 var _fist_grip: Dictionary = {&"Left": false, &"Right": false}
 var _fist := {&"Left": 0.0, &"Right": 0.0}
@@ -909,6 +913,15 @@ func _update_locomotion(delta: float) -> void:
 		delta / maxf(combat_stance_blend_time, 0.001)
 	)
 	var armed_body := smoothstep(0.0, 1.0, _armed_body_blend)
+	var off_hand_step := delta / maxf(armed_blend_time, 0.001)
+	_shield_backpedal_blend = move_toward(
+		_shield_backpedal_blend, 1.0 if has_shield_in_hand else 0.0, off_hand_step
+	)
+	_dual_backpedal_blend = move_toward(
+		_dual_backpedal_blend, 1.0 if has_off_hand_weapon_in_hand else 0.0, off_hand_step
+	)
+	# Let some arm swing through the carry pose. Diagonal steps blend into the strafe.
+	var backpedal := 0.9 * maxf(-locomotion_blend.y, 0.0) * armed_body
 	# The whole-body set already holds the weapon: the arm layer gives way.
 	var armed := smoothstep(0.0, 1.0, _armed_blend) * (1.0 - armed_body)
 	_update_body_blend(delta)
@@ -917,6 +930,10 @@ func _update_locomotion(delta: float) -> void:
 	for tree in _locomotion_trees:
 		_set_move(tree, "move", armed_body, stance)
 		tree.set(&"parameters/speed/scale", time_scale)
+		if _locomotion_clips.has_animation(&"shield_backpedal"):
+			tree.set(&"parameters/shield_backpedal/blend_amount", backpedal * _shield_backpedal_blend)
+		if _locomotion_clips.has_animation(&"dual_backpedal"):
+			tree.set(&"parameters/dual_backpedal/blend_amount", backpedal * _dual_backpedal_blend)
 		if _action_clips != null:
 			tree.set(&"parameters/armed/blend_amount", armed)
 			tree.set(&"parameters/armed_upper/blend_amount", armed * armed_upper_arm_weight)
@@ -1296,6 +1313,19 @@ func _make_locomotion_tree_root() -> AnimationNodeBlendTree:
 	root.add_node(&"speed", AnimationNodeTimeScale.new())
 	root.connect_node(&"speed", 0, move)
 	var last := &"speed"
+	for pose: StringName in [&"shield_backpedal", &"dual_backpedal"]:
+		if not _locomotion_clips.has_animation(pose):
+			continue
+		var clip_name := StringName(String(pose) + "_clip")
+		var clip := AnimationNodeAnimation.new()
+		clip.animation = pose
+		root.add_node(clip_name, clip)
+		var carry := AnimationNodeBlend2.new()
+		_filter(carry, _is_left_arm_bone)
+		root.add_node(pose, carry)
+		root.connect_node(pose, 0, last)
+		root.connect_node(pose, 1, clip_name)
+		last = pose
 	if _action_clips != null and not _action_clips.get_animation_list().is_empty():
 		last = _add_action_nodes(root, last)
 	root.connect_node(&"output", 0, last)
@@ -1448,6 +1478,10 @@ static func _is_spine_bone(bone: String) -> bool:
 ## The right arm (weapons are held right-handed), in two halves.
 static func _is_weapon_upper_arm_bone(bone: String) -> bool:
 	return bone == "RightShoulder" or bone == "RightUpperArm"
+
+
+static func _is_left_arm_bone(bone: String) -> bool:
+	return bone.begins_with("Left") and _is_upper_body_bone(bone)
 
 
 static func _is_weapon_forearm_bone(bone: String) -> bool:

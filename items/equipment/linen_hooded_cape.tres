@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="EquipmentData" format=3]
+[gd_resource type="Resource" script_class="EquipmentData" format=3 uid="uid://bf37gjou2am8j"]
 
-[ext_resource type="Script" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
-[ext_resource type="Script" path="res://items/equipment/cloth_cloak_data.gd" id="2_cloth"]
-[ext_resource type="PackedScene" path="res://assets/items/clothing/linen_hooded_cape_folded.glb" id="9_folded"]
+[ext_resource type="Script" uid="uid://c7qa4nx1afrdp" path="res://items/equipment/equipment_data.gd" id="1_equipment"]
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_re44d"]
+[ext_resource type="Script" uid="uid://rwem7ksdpjwq" path="res://items/equipment/cloth_cloak_data.gd" id="2_cloth"]
+[ext_resource type="PackedScene" uid="uid://bi7eci4bgo55j" path="res://assets/items/clothing/linen_hooded_cape_folded.glb" id="9_folded"]
 
 [sub_resource type="Resource" id="Resource_cloth"]
 script = ExtResource("2_cloth")

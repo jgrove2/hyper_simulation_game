@@ -1,23 +1,23 @@
-[gd_resource type="AnimationLibrary" format=3]
+[gd_resource type="AnimationLibrary" format=3 uid="uid://csasbhjsrookn"]
 
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_draw.res" id="1_sword_draw"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_sheathe.res" id="2_sword_sheathe"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_idle.res" id="3_sword_idle"]
+[ext_resource type="Animation" uid="uid://cpduvp3h486bt" path="res://assets/characters/void_creature/animations/sword_draw.res" id="1_sword_draw"]
+[ext_resource type="Animation" uid="uid://dc3ytnlr8qxdg" path="res://assets/characters/void_creature/animations/sword_sheathe.res" id="2_sword_sheathe"]
+[ext_resource type="Animation" uid="uid://uij4h8euuw4c" path="res://assets/characters/void_creature/animations/sword_idle.res" id="3_sword_idle"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_light_a.res" id="4_sword_light_a"]
+[ext_resource type="Animation" uid="uid://de1fspbke4dfq" path="res://assets/characters/void_creature/animations/ual2/sword_heavy.res" id="5_sword_heavy"]
+[ext_resource type="Animation" uid="uid://clc0vt1x64mnt" path="res://assets/characters/void_creature/animations/ual2/hook_punch_left.res" id="6_hook_punch_left"]
+[ext_resource type="Animation" uid="uid://dpew1n7ek4dhw" path="res://assets/characters/void_creature/animations/ual2/hook_punch.res" id="8_hook_punch"]
+[ext_resource type="Animation" uid="uid://dh06ilw6kwylu" path="res://assets/characters/void_creature/animations/hit_light.res" id="9_hit_light"]
+[ext_resource type="Animation" uid="uid://ckyvgxbv7km30" path="res://assets/characters/void_creature/animations/hit_heavy.res" id="10_hit_heavy"]
+[ext_resource type="Animation" uid="uid://b235ya0td6rf7" path="res://assets/characters/void_creature/animations/dagger_stab.res" id="11_dagger_stab"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_light_b.res" id="11_sword_light_b"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_heavy.res" id="5_sword_heavy"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hook_punch_left.res" id="6_hook_punch_left"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hook_punch.res" id="8_hook_punch"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/hit_light.res" id="9_hit_light"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/hit_heavy.res" id="10_hit_heavy"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/dagger_stab.res" id="11_dagger_stab"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block.res" id="12_shield_block"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/shield_block_idle.res" id="13_shield_block_idle"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/sword_block.res" id="14_sword_block"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/ual2/hit_knockback.res" id="15_hit_knockback"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/swipe_left_to_right.res" id="16_swipe_left_to_right"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/swipe_right_to_left.res" id="17_swipe_right_to_left"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/thrust.res" id="18_thrust"]
+[ext_resource type="Animation" uid="uid://jsuxrcmuoep7" path="res://assets/characters/void_creature/animations/shield_block.res" id="12_shield_block"]
+[ext_resource type="Animation" uid="uid://cdbb15axlyhww" path="res://assets/characters/void_creature/animations/shield_block_idle.res" id="13_shield_block_idle"]
+[ext_resource type="Animation" uid="uid://dbats6gdx0cmj" path="res://assets/characters/void_creature/animations/ual2/sword_block.res" id="14_sword_block"]
+[ext_resource type="Animation" uid="uid://bkmmbg23gputy" path="res://assets/characters/void_creature/animations/ual2/hit_knockback.res" id="15_hit_knockback"]
+[ext_resource type="Animation" uid="uid://daos5i0i2mwn8" path="res://assets/characters/void_creature/animations/strikes/swipe_left_to_right.res" id="16_swipe_left_to_right"]
+[ext_resource type="Animation" uid="uid://lwh2k5xeu22e" path="res://assets/characters/void_creature/animations/strikes/swipe_right_to_left.res" id="17_swipe_right_to_left"]
+[ext_resource type="Animation" uid="uid://bq6yg6twwl2j8" path="res://assets/characters/void_creature/animations/strikes/thrust.res" id="18_thrust"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_a.res" id="19_sword_swing_a"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_b.res" id="20_sword_swing_b"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_swing_c.res" id="21_sword_swing_c"]
@@ -34,69 +34,69 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_impact.res" id="41_shield_impact"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_draw_left.res" id="50_sword_draw_left"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_sheathe_left.res" id="51_sword_sheathe_left"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_heavy_chop.res" id="60_sword_heavy_chop"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_light.res" id="60_hit_back_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_brace.res" id="60_shield_brace"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_brace_impact.res" id="60_shield_brace_impact"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/sword_heavy_chop.res" id="60_sword_heavy_chop"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_light.res" id="61_hit_left_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/jab_left.res" id="61_jab_left"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/jab_right.res" id="61_jab_right"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_right.res" id="63_hook_right"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_left.res" id="63_hook_left"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/fists_guard.res" id="63_fists_guard"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_light.res" id="60_hit_back_light"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_light.res" id="61_hit_left_light"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_light.res" id="62_hit_right_light"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/fists_guard.res" id="63_fists_guard"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_heavy.res" id="63_hit_back_heavy"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_left.res" id="63_hook_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/hook_right.res" id="63_hook_right"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_heavy.res" id="64_hit_left_heavy"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_heavy.res" id="65_hit_right_heavy"]
 
 [resource]
 _data = {
+&"dagger_stab": ExtResource("11_dagger_stab"),
+&"dual_cross": ExtResource("32_dual_cross"),
+&"dual_rising": ExtResource("30_dual_rising"),
+&"dual_slash": ExtResource("29_dual_slash"),
+&"fist_bash": ExtResource("35_fist_bash"),
+&"fist_hook": ExtResource("33_fist_hook"),
+&"fist_hook_left": ExtResource("34_fist_hook_left"),
+&"fists_guard": ExtResource("63_fists_guard"),
+&"hit_back_heavy": ExtResource("63_hit_back_heavy"),
+&"hit_back_light": ExtResource("60_hit_back_light"),
+&"hit_heavy": ExtResource("10_hit_heavy"),
+&"hit_knockback": ExtResource("15_hit_knockback"),
+&"hit_left_heavy": ExtResource("64_hit_left_heavy"),
+&"hit_left_light": ExtResource("61_hit_left_light"),
+&"hit_light": ExtResource("9_hit_light"),
+&"hit_right_heavy": ExtResource("65_hit_right_heavy"),
+&"hit_right_light": ExtResource("62_hit_right_light"),
+&"hook_left": ExtResource("63_hook_left"),
+&"hook_punch": ExtResource("8_hook_punch"),
+&"hook_punch_left": ExtResource("6_hook_punch_left"),
+&"hook_right": ExtResource("63_hook_right"),
+&"jab_left": ExtResource("61_jab_left"),
+&"jab_right": ExtResource("61_jab_right"),
+&"shield_block": ExtResource("12_shield_block"),
+&"shield_block_idle": ExtResource("13_shield_block_idle"),
+&"shield_brace": ExtResource("60_shield_brace"),
+&"shield_brace_impact": ExtResource("60_shield_brace_impact"),
+&"shield_guard": ExtResource("23_shield_guard"),
+&"shield_impact": ExtResource("41_shield_impact"),
+&"stun_wobble": ExtResource("28_stun_wobble"),
+&"swipe_left_to_right": ExtResource("16_swipe_left_to_right"),
+&"swipe_right_to_left": ExtResource("17_swipe_right_to_left"),
+&"sword_block": ExtResource("14_sword_block"),
 &"sword_draw": ExtResource("1_sword_draw"),
-&"sword_sheathe": ExtResource("2_sword_sheathe"),
+&"sword_draw_left": ExtResource("50_sword_draw_left"),
+&"sword_heavy": ExtResource("5_sword_heavy"),
+&"sword_heavy_chop": ExtResource("60_sword_heavy_chop"),
 &"sword_idle": ExtResource("3_sword_idle"),
 &"sword_light_a": ExtResource("4_sword_light_a"),
 &"sword_light_b": ExtResource("11_sword_light_b"),
-&"sword_heavy": ExtResource("5_sword_heavy"),
-&"hook_punch": ExtResource("8_hook_punch"),
-&"hook_punch_left": ExtResource("6_hook_punch_left"),
-&"hit_light": ExtResource("9_hit_light"),
-&"hit_heavy": ExtResource("10_hit_heavy"),
-&"hit_back_light": ExtResource("60_hit_back_light"),
-&"hit_left_light": ExtResource("61_hit_left_light"),
-&"hit_right_light": ExtResource("62_hit_right_light"),
-&"hit_back_heavy": ExtResource("63_hit_back_heavy"),
-&"hit_left_heavy": ExtResource("64_hit_left_heavy"),
-&"hit_right_heavy": ExtResource("65_hit_right_heavy"),
-&"dagger_stab": ExtResource("11_dagger_stab"),
-&"shield_block": ExtResource("12_shield_block"),
-&"shield_block_idle": ExtResource("13_shield_block_idle"),
-&"sword_block": ExtResource("14_sword_block"),
-&"hit_knockback": ExtResource("15_hit_knockback"),
-&"swipe_left_to_right": ExtResource("16_swipe_left_to_right"),
-&"swipe_right_to_left": ExtResource("17_swipe_right_to_left"),
-&"thrust": ExtResource("18_thrust"),
+&"sword_overhead": ExtResource("22_sword_overhead"),
+&"sword_sheathe": ExtResource("2_sword_sheathe"),
+&"sword_sheathe_left": ExtResource("51_sword_sheathe_left"),
+&"sword_shield_heavy": ExtResource("40_sword_shield_heavy"),
 &"sword_swing_a": ExtResource("19_sword_swing_a"),
 &"sword_swing_b": ExtResource("20_sword_swing_b"),
 &"sword_swing_c": ExtResource("21_sword_swing_c"),
-&"sword_overhead": ExtResource("22_sword_overhead"),
-&"shield_guard": ExtResource("23_shield_guard"),
-&"stun_wobble": ExtResource("28_stun_wobble"),
-&"dual_slash": ExtResource("29_dual_slash"),
-&"dual_rising": ExtResource("30_dual_rising"),
-&"dual_cross": ExtResource("32_dual_cross"),
-&"fist_hook": ExtResource("33_fist_hook"),
-&"fist_hook_left": ExtResource("34_fist_hook_left"),
-&"fist_bash": ExtResource("35_fist_bash"),
-&"sword_shield_heavy": ExtResource("40_sword_shield_heavy"),
-&"shield_impact": ExtResource("41_shield_impact"),
-&"sword_draw_left": ExtResource("50_sword_draw_left"),
-&"sword_sheathe_left": ExtResource("51_sword_sheathe_left"),
-&"sword_heavy_chop": ExtResource("60_sword_heavy_chop"),
-&"shield_brace": ExtResource("60_shield_brace"),
-&"shield_brace_impact": ExtResource("60_shield_brace_impact"),
-&"jab_left": ExtResource("61_jab_left"),
-&"jab_right": ExtResource("61_jab_right"),
-&"hook_right": ExtResource("63_hook_right"),
-&"hook_left": ExtResource("63_hook_left"),
-&"fists_guard": ExtResource("63_fists_guard")
+&"thrust": ExtResource("18_thrust")
 }

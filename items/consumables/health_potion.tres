@@ -1,9 +1,9 @@
-[gd_resource type="Resource" script_class="ConsumableData" format=3]
+[gd_resource type="Resource" script_class="ConsumableData" format=3 uid="uid://82h7x3b4oo1k"]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_ability"]
-[ext_resource type="Script" path="res://items/abilities/heal_ability.gd" id="2_heal"]
-[ext_resource type="Script" path="res://items/consumables/consumable_data.gd" id="3_consumable"]
-[ext_resource type="PackedScene" path="res://assets/items/consumables/health_potion.glb" id="5_model"]
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_ability"]
+[ext_resource type="Script" uid="uid://dibbmsl8wuw8t" path="res://items/abilities/heal_ability.gd" id="2_heal"]
+[ext_resource type="Script" uid="uid://dhy6xbu3wd6kq" path="res://items/consumables/consumable_data.gd" id="3_consumable"]
+[ext_resource type="PackedScene" uid="uid://pg4uj7r43di" path="res://assets/items/consumables/health_potion.glb" id="5_model"]
 
 [sub_resource type="Resource" id="Resource_heal"]
 script = ExtResource("2_heal")

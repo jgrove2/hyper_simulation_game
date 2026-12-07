@@ -1,56 +1,56 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://bcpsva4007udr"]
 
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_hm21d"]
-[ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="5_clb0b"]
-[ext_resource type="PackedScene" path="res://assets/items/weapons/sword/sword.glb" id="6_model"]
-[ext_resource type="PackedScene" path="res://assets/items/weapons/sword/sword_sheath.glb" id="7_sheath"]
-[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_wj1cc"]
+[ext_resource type="Script" uid="uid://bovabayaae4s6" path="res://items/weapons/weapon_data.gd" id="4_hm21d"]
+[ext_resource type="Script" uid="uid://jowsm4trh1fa" path="res://items/weapons/slash_effect_data.gd" id="5_clb0b"]
+[ext_resource type="PackedScene" uid="uid://cbutmet3en4ax" path="res://assets/items/weapons/sword/sword.glb" id="6_model"]
+[ext_resource type="PackedScene" uid="uid://c7xsm0d52wynb" path="res://assets/items/weapons/sword/sword_sheath.glb" id="7_sheath"]
+[ext_resource type="Script" uid="uid://dkhbl3b4bimlh" path="res://items/weapons/attack_animation.gd" id="8_attack_anim"]
 
-[sub_resource type="Resource" id="Resource_84o5h"]
-script = ExtResource("5_clb0b")
-band_width = 0.45
+[sub_resource type="Resource" id="Resource_heavy"]
+script = ExtResource("8_attack_anim")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.5
+body_weight = 0.8
+hit_height = 1
 
 [sub_resource type="Resource" id="Resource_swing_a"]
 script = ExtResource("8_attack_anim")
 clip = &"sword_swing_a"
 start_time = 0.12
-strike_start_time = 0.4
 contact_time = 0.53
-end_time = 1.0
-body_weight = 0.5
+strike_start_time = 0.4
 spine_weight = 1.0
+body_weight = 0.5
 
 [sub_resource type="Resource" id="Resource_swing_b"]
 script = ExtResource("8_attack_anim")
 clip = &"sword_swing_b"
 start_time = 0.1
-strike_start_time = 0.3
 contact_time = 0.4
 end_time = 0.9
-body_weight = 0.5
+strike_start_time = 0.3
 spine_weight = 1.0
+body_weight = 0.5
 mirror_slash = true
 
 [sub_resource type="Resource" id="Resource_swing_c"]
 script = ExtResource("8_attack_anim")
 clip = &"sword_swing_c"
 start_time = 0.1
-strike_start_time = 0.3
 contact_time = 0.43
 end_time = 0.9
-body_weight = 0.5
+strike_start_time = 0.3
 spine_weight = 1.0
+body_weight = 0.5
 
-[sub_resource type="Resource" id="Resource_heavy"]
-script = ExtResource("8_attack_anim")
-clip = &"sword_heavy_chop"
-hit_height = 1
-fade_in = 0.15
-hold_time = 0.42
-strike_start_time = 0.5
-contact_time = 0.61
-end_time = 1.15
-body_weight = 0.8
+[sub_resource type="Resource" id="Resource_84o5h"]
+script = ExtResource("5_clb0b")
+band_width = 0.45
 
 [resource]
 script = ExtResource("4_hm21d")
@@ -77,12 +77,6 @@ armed_idle_clip = &"sword_idle"
 armed_locomotion = true
 light_attacks = Array[ExtResource("8_attack_anim")]([SubResource("Resource_swing_a"), SubResource("Resource_swing_b"), SubResource("Resource_swing_c")])
 heavy_attack = SubResource("Resource_heavy")
-parry_mode = 1
-parry_window = 0.25
-perfect_parry_window = 0.1
-parry_recovery = 0.35
-parry_arc_degrees = 120.0
-perfect_parry_stun_duration = 1.5
 id = &"generic_sword"
 display_name = "Sword"
 description = "A plain arming sword."

@@ -88,10 +88,10 @@ const CLIPS := {
 	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
 	# Ability/Ability_Combo_01_Fast, _02_Fast,
 	# Ability/Ability_DashingCross_Start
-	# Sword in hand (Aurora, one-handed sword): the blade carried low and
-	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
+	# Sword in hand: Aurora's forward and lateral jogs carry the blade low.
+	# KwangManny/Jog/Jog_Bwd takes quicker steps with less knee dip.
 	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
-	"armed_jog_backward": [["aurora_jog_bwd", 0.0, -1.0]],
+	"armed_jog_backward": [["kwang_jog_bwd", 0.0, -1.0]],
 	"armed_jog_left": [["aurora_jog_left", 0.0, -1.0]],
 	"armed_jog_right": [["aurora_jog_right", 0.0, -1.0]],
 	# Sword drawn: Greystone's wide, braced stance with the blade low and
@@ -340,7 +340,8 @@ func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
 		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
 
 
-## Lower the shield towards the chest without changing where its face points.
+## Lower the shield towards the chest and tuck the elbow under the wrist.
+## Swivelling around the shoulder-to-wrist axis keeps the shield's reach.
 func _lower_shield_arm(clip: Animation) -> void:
 	var arm := clip.find_track(^"%GeneralSkeleton:LeftUpperArm", Animation.TYPE_ROTATION_3D)
 	var hand := clip.find_track(^"%GeneralSkeleton:LeftHand", Animation.TYPE_ROTATION_3D)
@@ -351,8 +352,11 @@ func _lower_shield_arm(clip: Animation) -> void:
 		var reach := wrist.origin - shoulder.origin
 		var axis := Vector3.UP.cross(reach).normalized()
 		var tilt := Quaternion(axis, deg_to_rad(14.0))
+		var tuck := Quaternion((tilt * reach).normalized(), deg_to_rad(-70.0))
 		var parent := _global_pose(clip, "LeftShoulder", time).basis.get_rotation_quaternion()
-		var arm_rotation := (parent.inverse() * tilt * shoulder.basis.get_rotation_quaternion()).normalized()
+		var arm_rotation := (
+			parent.inverse() * tuck * tilt * shoulder.basis.get_rotation_quaternion()
+		).normalized()
 		clip.track_set_key_value(arm, key, arm_rotation)
 		var forearm := _global_pose(clip, "LeftLowerArm", time).basis.get_rotation_quaternion()
 		var grip := (forearm.inverse() * wrist.basis.get_rotation_quaternion()).normalized()

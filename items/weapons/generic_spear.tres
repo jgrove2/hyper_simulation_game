@@ -1,10 +1,10 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://dp7uomw6yuuuo"]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_hn4pf"]
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="2_44jcb"]
-[ext_resource type="Script" path="res://items/weapons/slash_effect_data.gd" id="3_31ihu"]
-
-[ext_resource type="PackedScene" path="res://assets/items/weapons/iron_spear/iron_spear.glb" id="spear_model"]
+[ext_resource type="Script" uid="uid://bfhvg2damkuek" path="res://items/abilities/item_ability.gd" id="1_hn4pf"]
+[ext_resource type="Script" uid="uid://dkhbl3b4bimlh" path="res://items/weapons/attack_animation.gd" id="2_31ihu"]
+[ext_resource type="Script" uid="uid://bovabayaae4s6" path="res://items/weapons/weapon_data.gd" id="2_44jcb"]
+[ext_resource type="Script" uid="uid://jowsm4trh1fa" path="res://items/weapons/slash_effect_data.gd" id="3_31ihu"]
+[ext_resource type="PackedScene" uid="uid://ol5my0giesp2" path="res://assets/items/weapons/iron_spear/iron_spear.glb" id="spear_model"]
 
 [sub_resource type="Resource" id="Resource_63iww"]
 script = ExtResource("3_31ihu")
@@ -27,12 +27,9 @@ light_recovery = 0.5
 heavy_charge_time = 0.75
 heavy_recovery = 0.6
 slash_effect = SubResource("Resource_63iww")
-parry_mode = 1
 parry_window = 0.2
-perfect_parry_window = 0.1
 parry_recovery = 0.4
 parry_arc_degrees = 90.0
-perfect_parry_stun_duration = 1.5
 id = &"generic_spear"
 display_name = "Spear"
 description = "Long reach. Pierces armor."
