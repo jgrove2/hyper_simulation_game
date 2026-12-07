@@ -6,9 +6,9 @@ const ZOO := "res://game/game.tscn"
 
 
 
-## The Void Brute the zoo's spawner made.
+## The Void Soldier the zoo's spawner made.
 func _npc(game: Game) -> Character:
-	return (game.world.get_node("%VoidBruteSpawner") as Spawner).get_creature() as Character
+	return (game.world.get_node("%VoidPackSpawner") as Spawner).get_creature() as Character
 
 
 ## The wolf the zoo's spawner made.

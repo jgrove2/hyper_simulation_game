@@ -55,7 +55,7 @@ func _process(_delta: float) -> void:
 func _get_configuration_warnings() -> PackedStringArray:
 	if count_templates(get_parent()) == 0:
 		return PackedStringArray(
-			["Drag creature scenes (a void NPC, a wolf...) under the spawner to choose who it makes."]
+			["Drag a creature scene under the spawner or select an NPC in Additional NPC Profile."]
 		)
 	return PackedStringArray()
 

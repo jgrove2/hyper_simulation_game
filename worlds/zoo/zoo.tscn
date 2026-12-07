@@ -8,7 +8,7 @@
 [ext_resource type="Shader" path="res://worlds/shared/grass/ground.gdshader" id="ground_shader"]
 [ext_resource type="NavigationMesh" path="res://worlds/zoo/zoo_navigation_mesh.tres" id="navmesh"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="spawner"]
-[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_brute.tscn" id="brute"]
+[ext_resource type="Resource" path="res://entities/characters/void_npc/configs/void_soldier.tres" id="soldier"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="void_npc"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="dummy"]
 [ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="wolf"]
@@ -115,7 +115,7 @@ size = Vector3(3.4, 0.08, 0.08)
 
 [node name="Zoo" type="Node3D"]
 script = ExtResource("world")
-hint = "The central training ground has a practice dummy, weapons, supplies, and clothing. Arena 1 to the north holds a void camp. Arena 2 to the northeast has territorial wolves. Look for deer in the southeast meadow."
+hint = "The central training ground has a practice dummy, weapons, supplies, and clothing. A Void Soldier guards Arena 1 to the north. Arena 2 to the northeast has territorial wolves. Look for deer in the southeast meadow."
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -323,30 +323,16 @@ grass_field = NodePath("../../Grass")
 curb_models = Array[PackedScene]([ExtResource("r30_geo"), ExtResource("r31_geo"), ExtResource("r32_geo"), ExtResource("r33_geo"), ExtResource("r34_geo"), ExtResource("r35_geo"), ExtResource("r36_geo")])
 sign_direction = Vector3(0, 0, 1)
 
-[node name="VoidBruteSpawner" parent="Arenas/Arena01" instance=ExtResource("spawner")]
-unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 0)
-respawn_on_death = true
-spawn_delay = 30.0
-
-[node name="VoidBrute" parent="Arenas/Arena01/VoidBruteSpawner" instance=ExtResource("brute")]
-
 [node name="VoidPackSpawner" parent="Arenas/Arena01" instance=ExtResource("spawner")]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, 1)
-max_alive = 2
 max_spawned = 6
 respawn_on_death = true
 spawn_delay = 10.0
-stagger_initial = true
-order = 1
 spread_radius = 3.0
-min_separation = 1.5
 
-[node name="VoidBrute" parent="Arenas/Arena01/VoidPackSpawner" instance=ExtResource("brute")]
-
-[node name="VoidNpc" parent="Arenas/Arena01/VoidPackSpawner" instance=ExtResource("void_npc")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+[node name="VoidSoldier" parent="Arenas/Arena01/VoidPackSpawner" instance=ExtResource("void_npc")]
+character_data = ExtResource("soldier")
 
 [node name="Arena02" type="Node3D" parent="Arenas" node_paths=PackedStringArray("grass_field")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0, -36.3731)

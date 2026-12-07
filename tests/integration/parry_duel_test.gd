@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
 ## Real bodies parrying real swings: two sword voids, then the player and the
-## Void Brute both ways round. Stepped by hand at 60 steps a second; the
+## Test Swordsman both ways round. Stepped by hand at 60 steps a second; the
 ## physics space is only needed for the hitbox query.
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const PLAYER := preload("res://entities/characters/player/player.tres")
-const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
+const SWORDSMAN := preload("res://tests/fixtures/void_swordsman.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const STEP := 1.0 / 60.0
 
@@ -156,7 +156,7 @@ func test_unparried_swing_still_hurts() -> void:
 	assert_float(defender.health.current_health).is_less(defender.health.max_health)
 
 
-# --- The player and the Void Brute ------------------------------------------
+# --- The player and the Test Swordsman ------------------------------------------
 
 
 func _player(at: Vector3) -> VoidCreature:
@@ -176,38 +176,38 @@ func _player(at: Vector3) -> VoidCreature:
 	return player
 
 
-func _brute(at: Vector3) -> Character:
-	var brute: Character = auto_free(BRUTE.instantiate())
-	brute.position = at
-	add_child(brute)
-	_prepare(brute, at)
-	var brain := brute.controller as NpcController
+func _swordsman(at: Vector3) -> Character:
+	var swordsman: Character = auto_free(SWORDSMAN.instantiate())
+	swordsman.position = at
+	add_child(swordsman)
+	_prepare(swordsman, at)
+	var brain := swordsman.controller as NpcController
 	brain.set_physics_process(false)
 	brain.agent.avoidance_enabled = false
 	brain._uses_avoidance = false
 	brain.rng.seed = 7
-	brute.weapon_visual.draw(false)
-	return brute
+	swordsman.weapon_visual.draw(false)
+	return swordsman
 
 
-func test_brute_has_its_parry_habits() -> void:
-	var brute := _brute(Vector3(1, 0, 0))
-	var brain := brute.controller as NpcController
+func test_swordsman_has_its_parry_habits() -> void:
+	var swordsman := _swordsman(Vector3(1, 0, 0))
+	var brain := swordsman.controller as NpcController
 	assert_float(brain.parry_chance).is_equal(0.35)
 	assert_float(brain.reaction_time).is_equal(0.15)
 	assert_float(brain.parry_jitter).is_equal(0.05)
 
 
-func test_player_perfect_parries_the_brute() -> void:
+func test_player_perfect_parries_the_swordsman() -> void:
 	var player := _player(Vector3.ZERO)
-	var brute := _brute(Vector3(1, 0, 0))
-	(brute.controller as NpcController).parry_chance = 0.0
+	var swordsman := _swordsman(Vector3(1, 0, 0))
+	(swordsman.controller as NpcController).parry_chance = 0.0
 	await _await_physics()
-	# Press block 0.05 s before each of the brute's strikes.
+	# Press block 0.05 s before each of the swordsman's strikes.
 	var press_at := [-1.0]
-	brute.attack.strike_in.connect(func(seconds: float) -> void: press_at[0] = seconds - 0.05)
+	swordsman.attack.strike_in.connect(func(seconds: float) -> void: press_at[0] = seconds - 0.05)
 	var parries: Array[HitData] = []
-	brute.attack.parried.connect(func(hit: HitData) -> void: parries.append(hit))
+	swordsman.attack.parried.connect(func(hit: HitData) -> void: parries.append(hit))
 	var time := _step_until(
 		func() -> bool:
 			if press_at[0] >= 0.0:
@@ -220,14 +220,14 @@ func test_player_perfect_parries_the_brute() -> void:
 	assert_float(time).is_less(INF)
 	assert_bool(parries[0].perfect_parry).is_true()
 	assert_float(player.health.current_health).is_equal(player.health.max_health)
-	assert_bool(brute.is_stunned()).is_true()
-	assert_bool(brute.controller.is_attack_held()).is_false()
+	assert_bool(swordsman.is_stunned()).is_true()
+	assert_bool(swordsman.controller.is_attack_held()).is_false()
 
 
-func test_brute_parries_the_player_and_punishes() -> void:
+func test_swordsman_parries_the_player_and_punishes() -> void:
 	var player := _player(Vector3.ZERO)
-	var brute := _brute(Vector3(1, 0, 0))
-	var brain := brute.controller as NpcController
+	var swordsman := _swordsman(Vector3(1, 0, 0))
+	var brain := swordsman.controller as NpcController
 	brain.parry_chance = 1.0
 	brain.parry_jitter = 0.0
 	brain._pause_left = 100.0  # no swing of its own before the player's
@@ -242,9 +242,9 @@ func test_brute_parries_the_player_and_punishes() -> void:
 	_step_until(func() -> bool: return not hits.is_empty(), 1.0)
 	assert_int(hits.size()).is_equal(1)
 	assert_bool(hits[0].perfect_parry).is_true()
-	assert_float(brute.health.current_health).is_equal(brute.health.max_health)
+	assert_float(swordsman.health.current_health).is_equal(swordsman.health.max_health)
 	assert_bool(player.is_stunned()).is_true()
-	# The brute swings back quickly while the player can't move.
+	# The swordsman swings back quickly while the player can't move.
 	assert_float(brain._pause_left).is_less_equal(brain.punish_pause)
 	var health := player.health.current_health
 	_step_until(func() -> bool: return player.health.current_health < health, 1.0)
