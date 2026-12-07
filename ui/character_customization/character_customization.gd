@@ -4,10 +4,13 @@ extends Control
 
 signal confirmed(look: CharacterLook)
 signal canceled
+signal look_changed
 
 @export var races: Array[CharacterRace] = []
 @export var base_body: VoidData
 @export var initial_look: CharacterLook
+## The parent owns headings, navigation and confirmation while embedded.
+@export var embedded: bool = false
 @export var confirm_text: String = "Confirm"
 
 @onready var race_option: OptionButton = %RaceOption
@@ -23,6 +26,11 @@ var _look: CharacterLook
 
 
 func _ready() -> void:
+	if embedded:
+		$ScreenMargin/Screen/Title.hide()
+		$ScreenMargin/Screen/Actions.hide()
+		for side in ["left", "top", "right", "bottom"]:
+			$ScreenMargin.add_theme_constant_override("margin_" + side, 0)
 	confirm_button.text = confirm_text
 	confirm_button.pressed.connect(func() -> void: confirmed.emit(_look.copy()))
 	back_button.pressed.connect(canceled.emit)
@@ -63,11 +71,16 @@ func edit(look: CharacterLook) -> void:
 	eye_color.color = _look.appearance.eye_color
 	_refresh_styles()
 	_refresh_body()
-	body_option.grab_focus.call_deferred()
+	if not embedded:
+		body_option.grab_focus.call_deferred()
+
+
+func get_look() -> CharacterLook:
+	return _look.copy()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel"):
+	if not embedded and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		canceled.emit()
 
@@ -86,16 +99,19 @@ func _select_body(index: int) -> void:
 func _select_hair(index: int) -> void:
 	_look.appearance.top_shape = _look.race.hair_styles[index - 1] if index > 0 else null
 	preview.body.appearance = _look.appearance
+	look_changed.emit()
 
 
 func _select_facial_hair(index: int) -> void:
 	_look.appearance.face_shape = _look.race.facial_hair_styles[index - 1] if index > 0 else null
 	preview.body.appearance = _look.appearance
+	look_changed.emit()
 
 
 func _select_eye_color(color: Color) -> void:
 	_look.appearance.eye_color = color
 	preview.body.appearance = _look.appearance
+	look_changed.emit()
 
 
 func _refresh_body() -> void:
@@ -104,6 +120,7 @@ func _refresh_body() -> void:
 	preview.body.visual.void_rim_width = 0.68
 	preview.body.visual.void_rim_strength = 0.7
 	_set_close_up(%CloseUp.button_pressed)
+	look_changed.emit()
 
 
 func _set_close_up(enabled: bool) -> void:

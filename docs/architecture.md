@@ -1257,13 +1257,12 @@ flowchart LR
   model's root bone, since a ragdoll lands away from the body's origin, else
   the body). `notify_opened/closed()`, `is_open`, `opened`, `closed`,
   `lootable_changed`.
-- `DropOnDeathComponent` (`Node`): on `died` it takes the main-hand weapon
-  and an off-hand shield off and drops each as an ItemPickup from where the
-  model held it (in the hand, or on the back if holstered), tossed a little
-  sideways; collisions with the corpse's ragdoll bones are ignored (they are
-  freed when it settles). With `stow_worn_items` (on) the rest of the worn
-  items go into the bag. Fists drop nothing. Deferred to the end of the
-  frame (deaths come mid-physics); `drop_now()` does it at once. `dropped`.
+- `DropOnDeathComponent` (`Node`): on `died` it captures the positions of
+  the drawn weapon and shield and drops each as an ItemPickup. Pickups ignore
+  the corpse's ragdoll bones until it settles. With `stow_worn_items` enabled,
+  worn and stowed gear join the corpse inventory. Fists drop nothing.
+  The transfer is deferred because deaths can occur during physics.
+  `drop_now()` transfers immediately. `dropped` reports the ground pickups.
 - `LootComponent` (`Node`, on `character.tscn` (player brain)): each physics step (before the
   PickupComponent) picks `target`, the lootable within `reach` (1.8 m) with
   the best score (ground distance + `facing_weight` per radian off the
@@ -1881,3 +1880,23 @@ so a failing test never hides the tests after it in its suite.
    `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and
    containers); chests next, using LootableComponent and the ContainerScreen.
 6. Vision, hearing and AI components for enemies.
+
+### NPC authoring and playtests
+
+Main Menu → Settings → Admin Tools → NPC Creator opens the shared humanoid
+appearance controls with an NPC library and a starting loadout editor.
+Saved drafts live under `user://npc_library`. Exported `CharacterData` resources
+can be assigned directly to a map spawner's `character_data`. An authored
+`CharacterLook` chooses the model and appearance using the profile's body
+resource for stats. Existing profiles can continue to supply their body and
+appearance directly.
+
+A loadout has fixed equipment, guaranteed bag entries and independent
+inventory pool entries with a chance and quantity range. Each new character
+rolls the pool into its own inventory. On death, drawn hand items become
+ground pickups. Stowed gear and worn equipment join the existing inventory in
+the corpse loot window.
+
+Test in Zoo takes the current draft into a temporary map session and spawns
+it with the normal character setup. The playtest's pause and death menus can
+return to the same draft. Named NPCs use the profile's `unique` flag.

@@ -91,6 +91,27 @@ func show_body(data: CreatureData, appearance: VoidAppearance) -> void:
 	_show_body(data, appearance, angle)
 
 
+## Applies authored gear to a stand-alone preview without rolling inventory.
+func show_loadout(loadout: Loadout) -> void:
+	if body == null:
+		return
+	body.weapon.unequip()
+	body.off_hand.unequip()
+	for slot: int in EquipmentComponent.Slot.values():
+		body.clothing.set_worn(slot, null)
+	for item in loadout.equipped:
+		if item is WeaponData:
+			body.weapon.equip(item)
+		elif item is ShieldData:
+			body.off_hand.equip(item)
+		else:
+			body.clothing.set_worn(EquipmentComponent.slot_for(item), item)
+	if loadout.start_drawn:
+		body.weapon_visual.draw(false)
+	else:
+		body.weapon_visual.sheathe(false)
+
+
 func frame(height: float, center: float) -> void:
 	_camera.size = height
 	_camera.look_at_from_position(Vector3(0, center + 0.25, 3.0), Vector3(0, center, 0))

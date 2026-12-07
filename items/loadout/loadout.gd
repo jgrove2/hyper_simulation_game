@@ -8,6 +8,8 @@ extends Resource
 @export var equipped: Array[ItemData] = []
 ## Carried in the bag.
 @export var bag: Array[LoadoutEntry] = []
+## Optional items rolled independently for each new inventory.
+@export var loot_pool: Array[LootPoolEntry] = []
 ## Starts with the weapon in hand instead of holstered.
 @export var start_drawn: bool = false
 
@@ -24,6 +26,9 @@ func apply(inventory: InventoryComponent, equipment: EquipmentComponent) -> void
 	for entry in bag:
 		if entry != null and entry.item != null:
 			inventory.add_item(entry.item, entry.count)
+	for entry in loot_pool:
+		if entry != null and entry.item != null:
+			inventory.add_item(entry.item, entry.roll_count())
 	if start_drawn and equipment.wearer != null:
 		var visual := (
 			equipment.wearer.get_node_or_null(^"WeaponVisualComponent") as WeaponVisualComponent
