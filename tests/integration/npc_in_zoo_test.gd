@@ -5,9 +5,9 @@ const ZOO := "res://game/game.tscn"
 
 
 
-## The Void Brute the zoo's spawner made.
+## The Void Soldier the zoo's spawner made.
 func _npc(game: Game) -> Character:
-	return (game.world.get_node("%VoidBruteSpawner") as Spawner).get_creature() as Character
+	return (game.world.get_node("%VoidPackSpawner") as Spawner).get_creature() as Character
 
 
 ## The wolf the zoo's spawner made.
@@ -55,7 +55,7 @@ func test_navigation_covers_the_ground_but_not_the_crates() -> void:
 		)
 		# Nothing to walk on up there.
 		assert_float(closest.y).is_less_equal(0.5)
-	var home := (zoo.world.get_node("%VoidBruteSpawner") as Node3D).global_position
+	var home := (zoo.world.get_node("%VoidPackSpawner") as Node3D).global_position
 	for point in [Vector3(15, 0, 15), Vector3(-15, 0, -15), Vector3(0, 0, -5), home]:
 		var closest := NavigationServer3D.map_get_closest_point(map, point)
 		assert_float(NpcController.flat_distance(closest, point)).is_less(0.05)
@@ -105,12 +105,13 @@ func test_npc_leaves_a_player_at_the_spawn_alone() -> void:
 	)
 	await _ticks(60)
 	assert_int(brain.state).is_equal(NpcController.State.IDLE)
-	assert_bool(_npc(zoo).weapon_visual.drawn).is_false()
+	assert_bool(_npc(zoo).weapon_visual.drawn).is_true()
 
 
 func test_npc_notices_draws_and_hits_the_player_with_light_attacks() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Game
+	_npc(zoo).weapon_visual.sheathe(false)
 	assert_bool(_npc(zoo).weapon_visual.drawn).is_false()
 	zoo.player.global_position = _npc(zoo).global_position + Vector3(0, 0, 5)
 	var kinds: Array = []

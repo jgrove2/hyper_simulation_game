@@ -1,6 +1,6 @@
 class_name LootPrompt
 extends CanvasLayer
-## "[F] Loot Void Brute" over the container the LootComponent targets (a
+## "[F] Loot Void Soldier" over the container the LootComponent targets (a
 ## corpse, later a chest), so the player knows F opens it rather than picking
 ## up an item. "(empty)" once nothing is left in it. Styled like the focused
 ## LootTag. Reads no input.

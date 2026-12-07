@@ -14,7 +14,7 @@ extends Node
 ## to the items. Like picking up, it acts when interact is let go.
 ##
 ## It holds no UI: [signal loot_requested] is answered by the ContainerScreen,
-## and the LootPrompt draws "[F] Loot Void Brute" over the target.
+## and the LootPrompt draws "[F] Loot Void Soldier" over the target.
 
 signal target_changed(target: LootableComponent)
 ## Interact was let go with a container targeted: open it.

@@ -2,11 +2,11 @@ extends GdUnitTestSuite
 ## Spawner: makes creatures from the placeholders under it (or from
 ## CharacterData), as many as its limits allow, when and where it says.
 
-const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
+const SWORDSMAN := preload("res://tests/fixtures/void_swordsman.tres")
 const WOLF := preload("res://entities/characters/wolf/wolf.tres")
 const VOID_NPC := preload("res://entities/characters/void_npc/void_npc.tscn")
 const WOLF_SCENE := preload("res://entities/creatures/wolf/wolf.tscn")
-const BRUTE_SCENE := preload("res://entities/characters/void_npc/void_brute.tscn")
+const SWORDSMAN_SCENE := preload("res://tests/fixtures/void_swordsman.tscn")
 const SPAWNER_SCENE := preload("res://worlds/shared/spawner/spawner.tscn")
 
 
@@ -20,9 +20,9 @@ func _spawner(placeholders: Array[Node] = []) -> Spawner:
 	return spawner
 
 
-func _brute_placeholder() -> Character:
+func _swordsman_placeholder() -> Character:
 	var npc := VOID_NPC.instantiate() as Character
-	npc.character_data = BRUTE
+	npc.character_data = SWORDSMAN
 	return npc
 
 
@@ -35,15 +35,15 @@ func _kill(creature: Creature) -> void:
 
 func test_spawner_places_an_npc_made_from_the_profile() -> void:
 	var spawner := Spawner.new()
-	spawner.character_data = BRUTE
+	spawner.character_data = SWORDSMAN
 	spawner.position = Vector3(3, 0, 4)
 	add_child(auto_free(spawner))
 	var npc := spawner.get_creature() as Character
 	assert_object(npc).is_not_null()
 	assert_object(npc.get_parent()).is_same(spawner)
 	assert_vector(npc.global_position).is_equal(Vector3(3, 0, 4))
-	assert_float(npc.health.max_health).is_equal(BRUTE.body.max_health)
-	assert_str(npc.get_display_name()).is_equal("Void Brute")
+	assert_float(npc.health.max_health).is_equal(SWORDSMAN.body.max_health)
+	assert_str(npc.get_display_name()).is_equal("Test Swordsman")
 	(npc.controller as NpcController).tick(0.016)
 	assert_vector((npc.controller as NpcController).home_position).is_equal(Vector3(3, 0, 4))
 
@@ -75,7 +75,7 @@ func test_spawner_without_anything_to_spawn_spawns_nothing() -> void:
 
 
 func test_placeholders_become_templates_and_leave_the_tree() -> void:
-	var placeholder := _brute_placeholder()
+	var placeholder := _swordsman_placeholder()
 	var spawner := _spawner([placeholder])
 	add_child(auto_free(spawner))
 	assert_bool(is_instance_valid(placeholder)).is_false()
@@ -84,14 +84,14 @@ func test_placeholders_become_templates_and_leave_the_tree() -> void:
 
 
 func test_a_spawned_copy_keeps_the_placeholders_settings() -> void:
-	var spawner := _spawner([_brute_placeholder()])
+	var spawner := _spawner([_swordsman_placeholder()])
 	add_child(auto_free(spawner))
 	spawner.start()
 	var npc := spawner.get_creature() as Character
 	assert_object(npc).is_not_null()
 	assert_object(npc.get_parent()).is_same(spawner)
-	assert_object(npc.character_data).is_same(BRUTE)
-	assert_str(npc.get_display_name()).is_equal("Void Brute")
+	assert_object(npc.character_data).is_same(SWORDSMAN)
+	assert_str(npc.get_display_name()).is_equal("Test Swordsman")
 	assert_object(npc.controller).is_instanceof(NpcController)
 	assert_str(String(npc.equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND).id)).is_equal(
 		"generic_sword"
@@ -110,7 +110,7 @@ func test_a_wolf_placeholder_spawns_wolves() -> void:
 
 
 func test_placeholders_and_data_are_both_templates() -> void:
-	var spawner := _spawner([_brute_placeholder()])
+	var spawner := _spawner([_swordsman_placeholder()])
 	spawner.character_data = WOLF
 	add_child(auto_free(spawner))
 	assert_int(spawner.get_template_count()).is_equal(2)
@@ -231,7 +231,7 @@ func test_spawn_on_ready_starts_by_itself() -> void:
 
 
 func test_in_order_cycles_through_the_templates() -> void:
-	var spawner := _spawner([_brute_placeholder(), WOLF_SCENE.instantiate()])
+	var spawner := _spawner([_swordsman_placeholder(), WOLF_SCENE.instantiate()])
 	spawner.max_alive = 4
 	add_child(auto_free(spawner))
 	spawner.start()
@@ -244,7 +244,7 @@ func test_in_order_cycles_through_the_templates() -> void:
 func test_random_follows_the_weights() -> void:
 	var wolf := WOLF_SCENE.instantiate()
 	wolf.set_meta(Spawner.WEIGHT_META, 0.0)
-	var spawner := _spawner([_brute_placeholder(), wolf])
+	var spawner := _spawner([_swordsman_placeholder(), wolf])
 	spawner.order = Spawner.Order.RANDOM
 	spawner.max_alive = 6
 	add_child(auto_free(spawner))
@@ -254,7 +254,7 @@ func test_random_follows_the_weights() -> void:
 
 
 func test_random_picks_every_kind_in_time() -> void:
-	var spawner := _spawner([_brute_placeholder(), WOLF_SCENE.instantiate()])
+	var spawner := _spawner([_swordsman_placeholder(), WOLF_SCENE.instantiate()])
 	spawner.order = Spawner.Order.RANDOM
 	spawner.max_alive = 12
 	add_child(auto_free(spawner))
@@ -303,13 +303,13 @@ func test_no_spread_puts_everyone_on_the_marker() -> void:
 
 func test_spawner_scene_spawns_the_scenes_dropped_under_it() -> void:
 	var spawner := SPAWNER_SCENE.instantiate() as Spawner
-	spawner.add_child(BRUTE_SCENE.instantiate())
+	spawner.add_child(SWORDSMAN_SCENE.instantiate())
 	spawner.add_child(WOLF_SCENE.instantiate())
 	spawner.max_alive = 2
 	add_child(auto_free(spawner))
 	assert_int(spawner.get_template_count()).is_equal(2)
-	var brute := spawner.spawned_creatures[0] as Character
-	assert_str(brute.get_display_name()).is_equal("Void Brute")
+	var swordsman := spawner.spawned_creatures[0] as Character
+	assert_str(swordsman.get_display_name()).is_equal("Test Swordsman")
 	assert_bool(spawner.spawned_creatures[1].is_in_group(&"animal")).is_true()
 
 
@@ -321,7 +321,7 @@ func test_editor_preview_is_gone_in_game() -> void:
 
 
 func test_preview_counts_what_is_under_the_spawner() -> void:
-	var spawner := _spawner([BRUTE_SCENE.instantiate(), WOLF_SCENE.instantiate()])
+	var spawner := _spawner([SWORDSMAN_SCENE.instantiate(), WOLF_SCENE.instantiate()])
 	assert_int(SpawnerPreview.count_templates(spawner)).is_equal(2)
 	spawner.character_data = WOLF
 	assert_int(SpawnerPreview.count_templates(spawner)).is_equal(3)
@@ -331,7 +331,7 @@ func test_preview_counts_what_is_under_the_spawner() -> void:
 
 
 func test_preview_describes_the_rules() -> void:
-	var spawner := _spawner([BRUTE_SCENE.instantiate(), WOLF_SCENE.instantiate()])
+	var spawner := _spawner([SWORDSMAN_SCENE.instantiate(), WOLF_SCENE.instantiate()])
 	spawner.name = "Camp"
 	spawner.max_alive = 2
 	spawner.max_spawned = 6

@@ -505,8 +505,7 @@ the repo for now but nothing in the game uses it.
   `mixamorig_` names. All locomotion, combat and UAL2 clips play on both.
 - Body shapes (hair, beards) were built around the old model's head and are
   hung on the Head bone in model space, so on the new heads they sit close
-  but not exactly where they were made for (in the zoo the brute's beard
-  still reads as a beard). Rebuild them with
+  but not exactly where they were made for. Rebuild them with
   `tools/blender/build_void_body_shapes.py` against the new heads if they
   need to fit tighter.
 - Rebuild: `blender -b -P tools/blender/build_void_mh.py -- <makehuman/data dir>
@@ -672,11 +671,11 @@ stateDiagram-v2
   at the target while alert, chasing and attacking, else faces its path.
 - Defence (same buttons as the player, so the same parry and block code):
   it listens to its target's `MeleeAttackComponent.strike_in`. If the target
-  is in its reach and in front, it rolls `parry_chance` (0 by default, 0.35
-  for the Void Brute); swings sooner than `reaction_time` (0.18 s, Brute
-  0.15) are let through, otherwise it taps block at strike time minus half
-  its perfect window plus a random jitter of up to `parry_jitter` (0.08 s,
-  Brute 0.05), never sooner than `reaction_time`. Heavies send no
+  is in its reach and in front, it rolls `parry_chance` (0 by default).
+  Swings sooner than `reaction_time` (0.18 s by default) are let through.
+  Otherwise it taps block at strike time minus half its perfect window plus
+  a random jitter of up to `parry_jitter` (0.08 s by default), never sooner
+  than `reaction_time`. Heavies send no
   `strike_in`, so they are never parried. It doesn't swing while a parry is
   planned.
 - With a shield it holds block between its own swings while the target is in
@@ -731,11 +730,9 @@ stateDiagram-v2
   and set `character_data` to a config, drop it under a Spawner as a
   placeholder, or let a Spawner build it from a config whose `scene` is
   `void_npc.tscn`.
-- Void NPC configs (`void_npc/configs/`, CharacterData with `scene` =
-  `void_npc.tscn`), each with a ready-to-drop scene next to `void_npc.tscn`
-  (`void_brute.tscn`): `brute_sword.tres` ("Void Brute", the zoo's NPC: NIGHT
-  skin, red eyes, full beard, sword, leather vest and cap; 2 health potions
-  and a bread in the bag as loot). A new kind of void NPC is a new config.
+- Void NPC configs (`void_npc/configs/`) use CharacterData with `scene`
+  set to `void_npc.tscn`. The Zoo's generic Void Soldier uses
+  `void_soldier.tres`.
 - Adding a new brain: a value in `CharacterData.Brain`, its nodes in
   `character.tscn` and their list on Character.
 
@@ -747,10 +744,10 @@ stateDiagram-v2
 - Levels place creatures through spawners, never directly. A spawner decides
   how many, when and where; who comes from its templates.
 - Using one takes no code: instance `spawner.tscn` in the level, drag
-  creature scenes under it (`void_brute.tscn`, `void_npc.tscn`,
-  `wolf.tscn`, ...) and set its rules in the inspector. A kind of NPC that
-  should be droppable as is gets its own scene: `void_brute.tscn` is
-  `void_npc.tscn` with `brute_sword.tres` already set.
+  creature scenes under it (`void_npc.tscn`,
+  `wolf.tscn`, ...) and set its rules in the Inspector. Select a humanoid
+  child and choose **NPC Profile** to configure that template. The spawner's
+  **Additional NPC Profile** can add a template directly.
 - `EditorPreview` (`SpawnerPreview`, `@tool`) shows in the editor an orange
   ring for `spread_radius` (a small one on the marker when 0) and a label
   with the spawner's name and rules ("2 at a time · 6 in all · respawn 10s ·
@@ -871,9 +868,7 @@ stateDiagram-v2
   props, pickups and Spawners only. `player_spawn` (`%PlayerSpawn`),
   `hint`, `get_spawners()`.
 - In the zoo the player starts with fists on the training ground, among a
-  pickup of every item. `%VoidBruteSpawner` puts the hostile Void Brute in
-  Arena 1, 42 m north, outside its notice range until the player walks up.
-  Killed, its corpse stays and a new brute appears 30 s later.
+  pickup of every item. The Void Soldier guards Arena 1, 42 m north.
 
 ## Scene flow and UI
 
@@ -1337,7 +1332,7 @@ flowchart LR
     Loot -- "F let go: loot_requested" --> Screen["ContainerScreen<br/>(pauses, two grids)"]
     Screen -- "ItemTransfer.move / quick_move / move_all" --> Bag
     Screen --> PBag["Player InventoryComponent"]
-    Prompt["LootPrompt<br/>[F] Loot Void Brute"] -- target --> Loot
+    Prompt["LootPrompt<br/>[F] Loot Void Soldier"] -- target --> Loot
 ```
 
 - `LootableComponent` (`Node`, group `lootable`): makes an
@@ -1389,7 +1384,7 @@ flowchart LR
   and spear. Its mounts show the current inventory models and update when
   a stack moves. The rack uses weapon item data and excludes unarmed fists.
 - `LootPrompt` (`ui/loot/loot_prompt.gd`, `CanvasLayer` on `character.tscn` (player brain)):
-  "[F] Loot Void Brute" (" (empty)" when empty) over the LootComponent's
+  "[F] Loot Void Soldier" (" (empty)" when empty) over the LootComponent's
   target.
 
 ### ChatBubble
@@ -1875,11 +1870,10 @@ button so keyboard and gamepad work without a mouse.
 - `Arenas` holds twelve `Arena`s (radius 8 m, alternately dirt and stone) on a
   42 m circle, `Arena01` due north and the rest clockwise every 30°. Each has
   a sign facing the centre. Fill one by putting spawners or props under it.
-  - `Arena01` "Voids": `%VoidBruteSpawner` (one brute, back 30 s after it
-    dies) and `%VoidPackSpawner` (placeholders `VoidBrute` and a plain
-    fist-fighting `VoidNpc`, picked `RANDOM`; two alive at a time,
-    staggered 10 s apart, spread 3 m, each death replaced after 10 s, six in
-    all). The camp is 36 m from the spawn, well outside notice range.
+  - `Arena01` "Voids": `%VoidPackSpawner` spawns one Void Soldier with a
+    drawn sword, a wooden shield, and linen trousers. The Soldier respawns
+    after 10 s, with six spawns in all. The camp lies outside the Soldier's
+    notice range from the player spawn.
   - `Arena02` "Wolves": `%WolfSpawner`, a pack of three (`max_alive` 3) spread
     3.5 m round the arena centre at least 2 m apart, side-on (`facing` EAST); a
     dead wolf comes back after 10 s. The wolves defend their territory.
@@ -2080,11 +2074,15 @@ so a failing test never hides the tests after it in its suite.
 
 Main Menu → Settings → Admin Tools → NPC Creator opens the shared humanoid
 appearance controls with an NPC library and a starting loadout editor.
-Saved drafts live under `user://npc_library`. Exported `CharacterData` resources
-can be assigned directly to a map spawner's `character_data`. An authored
-`CharacterLook` chooses the model and appearance using the profile's body
-resource for stats. Existing profiles can continue to supply their body and
-appearance directly.
+Saved drafts live under `user://npc_library`. The Inspector picker lists saved
+drafts and NPC profiles in `entities/characters/void_npc/configs/` by name,
+marked **Named** or **Generic** using the profile's `unique` flag. Choosing a
+local draft embeds a copy in the map. To apply later edits, select the draft
+again. Export a `CharacterData` to the configs folder to reuse it as a shared
+project resource, or assign it directly through the `character_data` field.
+An authored `CharacterLook` chooses the model and appearance using the
+profile's body resource for stats. Existing profiles can continue to supply
+their body and appearance directly.
 
 A loadout has fixed equipment, guaranteed bag entries and independent
 inventory pool entries with a chance and quantity range. Each new character

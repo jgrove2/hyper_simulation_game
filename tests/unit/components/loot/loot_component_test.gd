@@ -265,14 +265,14 @@ func test_own_lootable_is_never_a_target() -> void:
 func test_loot_prompt_names_the_target() -> void:
 	var prompt := _player.get_node("LootPrompt") as LootPrompt
 	assert_bool(prompt.is_shown()).is_false()
-	var corpse := _container(_player.global_position + Vector3(0, 0, -1), true, "Void Brute")
+	var corpse := _container(_player.global_position + Vector3(0, 0, -1), true, "Test Swordsman")
 	_kill(corpse)
 	_loot.update()
 	assert_bool(prompt.is_shown()).is_true()
-	assert_str(prompt.get_text()).is_equal("F Loot Void Brute (empty)")
+	assert_str(prompt.get_text()).is_equal("F Loot Test Swordsman (empty)")
 	corpse.inventory.add_item(BREAD)
 	prompt.refresh()
-	assert_str(prompt.get_text()).is_equal("F Loot Void Brute")
+	assert_str(prompt.get_text()).is_equal("F Loot Test Swordsman")
 	_player.global_position += Vector3(10, 0, 0)
 	_loot.update()
 	assert_bool(prompt.is_shown()).is_false()

@@ -29,7 +29,7 @@ func before_test() -> void:
 	chest_body.add_child(chest_bag)
 	_chest = LootableComponent.new()
 	_chest.inventory = chest_bag
-	_chest.display_name = "Void Brute"
+	_chest.display_name = "Test Swordsman"
 	chest_body.add_child(_chest)
 	_world.add_child(chest_body)
 	_pause = PAUSE_MENU.instantiate()
@@ -78,7 +78,7 @@ func test_shows_both_bags_and_the_container_name() -> void:
 	assert_object(_screen.get_cell_item(_screen.get_player_cell(0))).is_same(BREAD)
 	assert_object(_screen.get_cell_item(_screen.get_container_cell(2))).is_same(POTION)
 	assert_str(_screen.get_container_cell(2).get_count_text()).is_equal("2")
-	assert_str(_screen.container_title.text).is_equal("Void Brute")
+	assert_str(_screen.container_title.text).is_equal("Test Swordsman")
 	# The first thing in the container is selected.
 	assert_object(_screen.selected).is_same(_screen.get_container_cell(2))
 	assert_str(_screen.name_label.text).is_equal(POTION.display_name)

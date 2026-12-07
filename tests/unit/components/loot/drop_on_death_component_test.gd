@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## LootableComponent opens.
 
 const NPC := preload("res://entities/characters/character.tscn")
-const BRUTE := preload("res://entities/characters/void_npc/configs/brute_sword.tres")
+const SWORDSMAN := preload("res://tests/fixtures/void_swordsman.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")
@@ -25,7 +25,7 @@ func before_test() -> void:
 	ground.add_child(shape)
 	_world.add_child(ground)
 	_npc = NPC.instantiate() as Character
-	_npc.character_data = BRUTE
+	_npc.character_data = SWORDSMAN
 	_world.add_child(_npc)
 	_npc.controller = null
 
@@ -55,11 +55,11 @@ func test_npc_has_the_corpse_components() -> void:
 	assert_object(drop.weapon_visual).is_same(_npc.weapon_visual)
 	var lootable := _npc.get_node("LootableComponent") as LootableComponent
 	assert_object(lootable.inventory).is_same(_npc.inventory)
-	assert_str(lootable.get_display_name()).is_equal("Void Brute")
+	assert_str(lootable.get_display_name()).is_equal("Test Swordsman")
 	assert_bool(lootable.is_lootable()).is_false()
 
 
-func test_brute_carries_starter_loot() -> void:
+func test_swordsman_carries_starter_loot() -> void:
 	assert_int(_npc.inventory.count_of(POTION)).is_equal(2)
 	assert_int(_npc.inventory.count_of(BREAD)).is_equal(1)
 

@@ -25,11 +25,11 @@ func test_zoo_world_holds_spawners_not_characters() -> void:
 	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
 	# Not in the tree yet: the only bodies are the spawners' placeholders.
 	var bodies := world.find_children("*", "CharacterBody3D", true, false)
-	assert_int(bodies.size()).is_equal(6)
+	assert_int(bodies.size()).is_equal(4)
 	for body in bodies:
 		assert_object(body.get_parent()).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%PlayerSpawn")).is_not_null()
-	assert_object(world.get_node_or_null("%VoidBruteSpawner")).is_instanceof(Spawner)
+	assert_object(world.get_node_or_null("%VoidBruteSpawner")).is_null()
 	assert_object(world.get_node_or_null("%WolfSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%DeerSpawner")).is_instanceof(Spawner)
 	assert_object(world.get_node_or_null("%VoidPackSpawner")).is_instanceof(Spawner)
@@ -56,10 +56,9 @@ func test_game_wiring() -> void:
 	assert_object(game.inventory_screen.drop_parent).is_same(game.world)
 	assert_bool(game.pause_menu.is_open()).is_false()
 	assert_str(game.help_label.text).contains(game.world.hint)
-	# The spawners made the brute, the wolves, the deer, the first of the void
-	# camp (the camp staggers its two) and the female dummy inside the world.
+	# The spawners made the wolves, deer, soldier and dummy inside the world.
 	var spawners := game.world.get_spawners()
-	assert_int(spawners.size()).is_equal(5)
+	assert_int(spawners.size()).is_equal(4)
 	for spawner in spawners:
 		assert_object(spawner.get_creature()).is_not_null()
 		# The placeholders are gone; only what it spawned is under it.
@@ -67,15 +66,26 @@ func test_game_wiring() -> void:
 		assert_int(bodies.size()).is_equal(spawner.spawned_creatures.size())
 		assert_str(spawner.scene_file_path).is_equal("res://worlds/shared/spawner/spawner.tscn")
 	var world := game.world
-	assert_int((world.get_node("%VoidBruteSpawner") as Spawner).get_alive().size()).is_equal(1)
 	assert_int((world.get_node("%WolfSpawner") as Spawner).get_alive().size()).is_equal(3)
 	assert_int((world.get_node("%DeerSpawner") as Spawner).get_alive().size()).is_equal(2)
 	assert_int((world.get_node("%FemaleDummySpawner") as Spawner).get_alive().size()).is_equal(1)
-	var camp := world.get_node("%VoidPackSpawner") as Spawner
-	assert_int(camp.get_template_count()).is_equal(2)
-	assert_int(camp.get_alive().size()).is_equal(1)
-	assert_int(camp.get_pending_count()).is_equal(1)
 	assert_int(get_tree().get_nodes_in_group(&"player").size()).is_equal(1)
+
+
+func test_void_camp_only_spawns_soldiers() -> void:
+	var game := scene_runner(GAME).scene() as Game
+	var camp := game.world.get_node("%VoidPackSpawner") as Spawner
+	assert_object(game.world.get_node_or_null("%VoidBruteSpawner")).is_null()
+	assert_int(camp.get_template_count()).is_equal(1)
+	assert_int(camp.get_alive().size()).is_equal(1)
+	assert_int(camp.get_pending_count()).is_equal(0)
+	var soldier := camp.get_creature() as Character
+	assert_str(soldier.get_display_name()).is_equal("Void Soldier")
+	soldier.health.take_damage(10000.0)
+	camp.tick(camp.spawn_delay)
+	var replacement := camp.get_creature() as Character
+	assert_object(replacement).is_not_same(soldier)
+	assert_str(replacement.get_display_name()).is_equal("Void Soldier")
 
 
 func test_deer_flees_the_player_and_resumes_grazing() -> void:
@@ -205,7 +215,6 @@ func test_zoo_is_a_ring_of_twelve_arenas_round_the_training_ground() -> void:
 	for arena: Arena in arenas:
 		assert_float(arena.position.length() + arena.radius).is_less(edge.radius - 5.0)
 	# Arena 1 holds the void camp and Arena 2 the wolves; the rest are empty.
-	assert_object(world.get_node("%VoidBruteSpawner").get_parent()).is_same(arenas[0])
 	assert_object(world.get_node("%VoidPackSpawner").get_parent()).is_same(arenas[0])
 	assert_object(world.get_node("%WolfSpawner").get_parent()).is_same(arenas[1])
 	for arena in arenas.slice(2):

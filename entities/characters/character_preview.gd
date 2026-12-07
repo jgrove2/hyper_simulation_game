@@ -46,6 +46,9 @@ func _process(_delta: float) -> void:
 
 func _get_configuration_warnings() -> PackedStringArray:
 	if _get_data() == null and _wants_data():
+		var parent := get_parent()
+		if parent.get_parent() is Spawner:
+			return PackedStringArray(["Choose an NPC Profile to customize this spawn template."])
 		return PackedStringArray(["Set character_data on the parent to choose who this is."])
 	return PackedStringArray()
 

@@ -1,7 +1,6 @@
 extends Control
 ## Main-menu authoring screen for humanoid CharacterData resources.
 
-const LIBRARY := "user://npc_library"
 const NPC_BODY := preload("res://entities/characters/void_npc/void_npc_body.tres")
 const NPC_SCENE := preload("res://entities/characters/void_npc/void_npc.tscn")
 const ITEM_FOLDERS := ["weapons", "shields", "equipment", "consumables"]
@@ -119,8 +118,8 @@ func _open_saved(index: int) -> void:
 	if path == _path:
 		return
 	_discard_or(func() -> void:
-		var profile := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE) as CharacterData
-		if profile == null or profile.loadout == null:
+		var profile := NpcLibrary.load_saved_profile(path)
+		if profile == null:
 			_status.text = "Could not open NPC definition."
 			return
 		_edit(profile, path)
@@ -193,13 +192,15 @@ func _snapshot() -> bool:
 func _save() -> void:
 	if not _snapshot():
 		return
-	var directory_error := DirAccess.make_dir_recursive_absolute(LIBRARY)
+	var directory_error := DirAccess.make_dir_recursive_absolute(NpcLibrary.SAVE_DIRECTORY)
 	if directory_error != OK:
 		_status.text = "Could not create NPC library (%s)." % error_string(directory_error)
 		return
 	var target := _path
 	if target.is_empty():
-		target = LIBRARY.path_join(Crypto.new().generate_random_bytes(16).hex_encode() + ".tres")
+		target = NpcLibrary.SAVE_DIRECTORY.path_join(
+			Crypto.new().generate_random_bytes(16).hex_encode() + ".tres"
+		)
 	var temporary := target + ".pending.tres"
 	var result := ResourceSaver.save(_draft, temporary)
 	if result == OK:
@@ -240,15 +241,10 @@ func _refresh_library() -> void:
 	_library.set_item_disabled(0, true)
 	_library.set_item_metadata(0, "")
 	var selected := 0
-	var files := DirAccess.get_files_at(LIBRARY) if DirAccess.dir_exists_absolute(LIBRARY) else PackedStringArray()
-	for file in files:
-		if file.get_extension() != "tres" or file.ends_with(".pending.tres"):
-			continue
-		var path := LIBRARY.path_join(file)
-		var profile := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE) as CharacterData
-		if profile == null or profile.loadout == null:
-			continue
-		_library.add_item(profile.display_name + (" · Named" if profile.unique else " · Template"))
+	var profiles := NpcLibrary.saved_profiles()
+	for path in profiles:
+		var profile := profiles[path]
+		_library.add_item(profile.display_name + (" · Named" if profile.unique else " · Generic"))
 		var index := _library.item_count - 1
 		_library.set_item_metadata(index, path)
 		if path == _path:
