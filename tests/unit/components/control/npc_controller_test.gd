@@ -51,7 +51,7 @@ func _step(count: int = 1) -> void:
 ## In ATTACK range, weapon drawn.
 func _engage() -> void:
 	_npc.weapon_visual.draw(false)
-	_target.global_position = _npc.global_position + Vector3(1, 0, 0)
+	_target.global_position = _npc.global_position + Vector3(0.9, 0, 0)
 	_brain.state = CHASE
 
 

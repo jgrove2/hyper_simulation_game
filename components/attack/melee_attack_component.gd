@@ -18,8 +18,15 @@ extends Node
 ## starts the next attack at once (light chains continue the combo; still
 ## held, it charges a heavy). A dodge can cancel there too
 ## ([method try_cancel_recovery]).
-## The strike asks WeaponComponent for the HitData (spending stamina) and
-## the HitboxComponent to land it along the locked aim.
+## The weapon's own contact deals the blow: when the attack clip reaches its
+## active frames (CombatAnimator calls [method begin_active]) this asks
+## WeaponComponent for the HitData (spending stamina) and makes the weapon
+## live (HitboxComponent.begin_swing) until the frames end
+## ([method end_active]) or the attack does. Every body the blade touches
+## takes the hit once (HitboxComponent.contact_made). A swing whose frames
+## never began goes live at the strike. With nothing to track (no weapon
+## model or bones) the strike lands at once on everything within the
+## weapon's hit_radius and hit_arc_degrees along the locked aim instead.
 ## Timings come from the active WeaponData and slow down when exhausted.
 ## A swing the target parries normally goes on into its recovery; a perfect
 ## parry cuts it (back to READY) and sends [signal stunned] with the hit's
@@ -30,6 +37,8 @@ signal attack_started(kind: WeaponComponent.AttackKind)
 ## when exhausted). Lets effects time themselves to the strike. Only light
 ## attacks send it: a heavy strikes whenever the button is released.
 signal strike_in(seconds: float)
+## The strike moment (the clip's contact frame): [param targets] are the
+## bodies the weapon has touched so far this swing (an area strike: all of them).
 signal struck(kind: WeaponComponent.AttackKind, targets: Array[HurtboxComponent])
 signal attack_finished
 ## The strike was parried (after struck). [param hit] tells whether perfectly.
@@ -76,6 +85,63 @@ var _was_held: bool = false
 ## Seconds the buffered press has left (0 = none) and how long ago it came.
 var _buffer_left: float = 0.0
 var _buffer_age: float = 0.0
+## This swing's hit once the weapon went live (null before, and for area strikes).
+var _hit: HitData = null
+## Bodies the live weapon has touched this swing.
+var _touched: Array[HurtboxComponent] = []
+
+
+## The attack clip reached its active frames: the weapon goes live (once
+## per swing; not while a heavy is still being charged).
+func begin_active() -> void:
+	if not is_attacking() or _hit != null or is_charging_heavy():
+		return
+	_go_live()
+
+
+## The active frames are over: the weapon stops hurting.
+func end_active() -> void:
+	if hitbox != null and _hit != null and hitbox.swing_hit == _hit:
+		hitbox.end_swing()
+
+
+## The weapon is live (a tracked swing is under way).
+func is_live() -> bool:
+	return hitbox != null and _hit != null and hitbox.swing_hit == _hit
+
+
+func _go_live() -> bool:
+	if hitbox == null or weapon == null or not hitbox.can_track():
+		return false
+	if not hitbox.contact_made.is_connected(_on_contact):
+		hitbox.contact_made.connect(_on_contact)
+	var hit := weapon.perform_attack(kind, charge)
+	if hit == null:
+		return false
+	_hit = hit
+	_touched.clear()
+	hitbox.begin_swing(hit)
+	return true
+
+
+## The live weapon touched [param target].
+func _on_contact(target: HurtboxComponent, hit: HitData, _dealt: float) -> void:
+	if hit == null or hit != _hit:
+		return
+	_touched.append(target)
+	if hit.parried:
+		parried.emit(hit)
+		if hit.perfect_parry:
+			cancel()
+			stunned.emit(hit.parry_stun_duration)
+		return
+	var targets: Array[HurtboxComponent] = [target]
+	impact.emit(hit, targets)
+
+
+func _end_live() -> void:
+	end_active()
+	_hit = null
 
 
 func is_attacking() -> bool:
@@ -208,6 +274,7 @@ func _chain(held: bool) -> void:
 ## Drops whatever attack is in progress (death, stagger) without striking.
 func cancel() -> void:
 	_buffer_left = 0.0
+	_end_live()
 	if phase == Phase.READY:
 		return
 	var was_attacking := is_attacking()
@@ -230,6 +297,7 @@ func _speed_multiplier() -> float:
 
 func _start(new_kind: WeaponComponent.AttackKind) -> void:
 	var data := _data()
+	_end_live()
 	kind = new_kind
 	phase = Phase.WINDUP
 	phase_time = 0.0
@@ -264,6 +332,15 @@ func _release() -> void:
 func _strike() -> void:
 	releasing = false
 	var data := _data()
+	var tracked := _hit != null or _go_live()
+	if phase != Phase.WINDUP:
+		return  # Going live met a perfect parry: the swing is over.
+	if tracked:
+		var touched: Array[HurtboxComponent] = _touched.duplicate()
+		struck.emit(kind, touched)
+		_enter_recovery(data)
+		return
+	# Nothing to track: an area strike, everything in reach at once.
 	var hit := weapon.perform_attack(kind, charge)
 	var direction := facing.aim_vector if facing != null else Vector3.FORWARD
 	var targets: Array[HurtboxComponent] = []
@@ -272,11 +349,7 @@ func _strike() -> void:
 	struck.emit(kind, targets)
 	if hit != null and not hit.parried and not targets.is_empty():
 		impact.emit(hit, targets)
-	phase = Phase.RECOVERY
-	phase_time = 0.0
-	phase_length = (
-		data.heavy_recovery if kind == WeaponComponent.AttackKind.HEAVY else data.light_recovery
-	)
+	_enter_recovery(data)
 	if hit != null and hit.parried:
 		parried.emit(hit)
 		if hit.perfect_parry:
@@ -284,7 +357,16 @@ func _strike() -> void:
 			stunned.emit(hit.parry_stun_duration)
 
 
+func _enter_recovery(data: WeaponData) -> void:
+	phase = Phase.RECOVERY
+	phase_time = 0.0
+	phase_length = (
+		data.heavy_recovery if kind == WeaponComponent.AttackKind.HEAVY else data.light_recovery
+	)
+
+
 func _finish() -> void:
+	_end_live()
 	phase = Phase.READY
 	phase_time = 0.0
 	if facing != null:

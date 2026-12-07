@@ -24,6 +24,46 @@ signal knocked_back(strength: float, source: Node)
 @export var off_hand: OffHandComponent
 ## Flat armor. Placeholder until equipment provides it.
 @export var armor: float = 0.0
+## Where on the body a contact counts as high or low, as a share of the
+## hurtbox shape's height from its bottom (see [method get_height_at]).
+@export_range(0.0, 1.0) var high_from: float = 0.8
+@export_range(0.0, 1.0) var low_below: float = 0.42
+
+
+## How high on the body the world point [param point] is: HIGH above
+## [member high_from] of the shape's height (head, neck, shoulders), LOW
+## under [member low_below] (hips, legs), MID between. [param fallback]
+## without a shape to measure.
+func get_height_at(point: Vector3, fallback: HitData.Height = HitData.Height.MID) -> HitData.Height:
+	var span := get_vertical_span()
+	if span.y - span.x < 0.01:
+		return fallback
+	var share := (point.y - span.x) / (span.y - span.x)
+	if share >= high_from:
+		return HitData.Height.HIGH
+	if share < low_below:
+		return HitData.Height.LOW
+	return HitData.Height.MID
+
+
+## Bottom and top (world y) of the first collision shape.
+func get_vertical_span() -> Vector2:
+	for child in get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or shape.shape == null or not shape.is_inside_tree():
+			continue
+		var centre := shape.global_position.y
+		var half := 0.0
+		if shape.shape is CapsuleShape3D:
+			half = (shape.shape as CapsuleShape3D).height * 0.5
+		elif shape.shape is SphereShape3D:
+			half = (shape.shape as SphereShape3D).radius
+		elif shape.shape is BoxShape3D:
+			half = (shape.shape as BoxShape3D).size.y * 0.5
+		elif shape.shape is CylinderShape3D:
+			half = (shape.shape as CylinderShape3D).height * 0.5
+		return Vector2(centre - half, centre + half)
+	return Vector2.ZERO
 
 
 ## Applies [param hit] to the owner. Returns the health damage dealt.

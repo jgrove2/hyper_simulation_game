@@ -137,6 +137,7 @@ toggle_hood={
 
 3d_physics/layer_1="world"
 3d_physics/layer_3="hurtboxes"
+3d_physics/layer_4="shields"
 3d_physics/layer_5="ragdoll"
 
 [rendering]

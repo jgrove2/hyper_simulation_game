@@ -48,9 +48,9 @@ flowchart LR
         Attack["MeleeAttackComponent<br/>tap = light, hold = heavy,<br/>locks facing"]
         Weapon["WeaponComponent"]
         StaminaA["StaminaComponent"]
-        Hitbox["HitboxComponent<br/>radius + arc query"]
-        Attack -- "perform_attack at strike" --> Weapon
-        Attack -- "strike(hit, aim)" --> Hitbox
+        Hitbox["HitboxComponent<br/>swept blade (tracked),<br/>radius + arc (fallback)"]
+        Attack -- "perform_attack when the<br/>active frames begin" --> Weapon
+        Attack -- "begin_swing(hit) / end_swing" --> Hitbox
         Weapon -- "spends / drains" --> StaminaA
     end
 
@@ -62,7 +62,7 @@ flowchart LR
 
     WeaponData -- equipped in --> Weapon
     Weapon -- "build_hit / perform_attack<br/>(abilities modify hit)" --> HitData
-    Hitbox -- "receive_hit (each target)" --> Hurtbox
+    Hitbox -- "receive_hit (each body the blade touches,<br/>with contact point)" --> Hurtbox
     Hurtbox -- uses --> Calc
 
     Hurtbox -. "stunned / knocked_back" .-> Later["Movement, AI (later)"]
@@ -887,11 +887,18 @@ Menus never change scenes themselves. They emit signals, and when their
 2. Each `ItemAbility` on the weapon gets `modify_hit(hit)`. No v0 weapon
    has any on-hit ability, so hits deal direct damage only.
 0. `MeleeAttackComponent` turns the attack button into a light (tap) or
-   heavy (hold) attack, locks facing, and at the strike moment calls
-   `perform_attack` and then `HitboxComponent.strike` along the locked aim.
-3. `HitboxComponent` finds every hurtbox within `hit_radius` and
-   `hit_arc_degrees` of the aim (several at once, never its own) and calls
-   `HurtboxComponent.receive_hit(hit)` on each.
+   heavy (hold) attack and locks facing. When the attack clip reaches its
+   active frames (`AttackAnimation.active_start_time`, by default the
+   strike start; CombatAnimator calls `begin_active`) it calls
+   `perform_attack` and makes the weapon live with
+   `HitboxComponent.begin_swing(hit)` until the active frames end
+   (`active_end_time`, by default a third of the follow-through).
+3. `HitboxComponent` sweeps the blade (or the fists' hand bones) every
+   physics frame and calls `HurtboxComponent.receive_hit(hit)` on each body
+   it touches, once per swing, with `HitData.contact_point`. A raised
+   shield in the way (`ShieldGuard`) takes it instead (`struck_shield`).
+   With nothing to track it falls back to the old area strike: every
+   hurtbox within `hit_radius` and `hit_arc_degrees` of the aim at once.
 4. The hurtbox first asks the ParryComponent (a parry stops everything and
    the swing goes no further), then resolves armor with `DamageCalculator`,
    lets a raised shield take its share, sends the result to
@@ -905,7 +912,7 @@ Menus never change scenes themselves. They emit signals, and when their
 ## Ground slash effect
 
 Every swing with slash data (player or NPC) draws its swoosh flat on
-the ground, over exactly the area the hitbox tests (`hit_radius`,
+the ground, over the weapon's nominal reach (`hit_radius`,
 `hit_arc_degrees`), turned to the locked attack aim. It replaced the
 in-sprite `Swing` layer, which stood up in the sprite's plane and sank into
 the ground. Justin's calls: right to left only (one-handed swing), tinted
@@ -1444,9 +1451,17 @@ live-pixelated characters.
   for a dodge. `impact(hit, targets)` when a strike connects unparried.
 - Facing is locked from the start of the wind-up to the end of recovery
   (move but not turn), and the strike uses the locked `aim_vector`.
-- At the strike: `WeaponComponent.perform_attack(kind, charge)` (pays
-  stamina; heavy hits scale with charge), then
-  `HitboxComponent.strike`. Exhausted wielders swing slower
+- Weapon contact: `begin_active()` (CombatAnimator calls it when the clip
+  reaches the attack's active frames; ignored while a heavy charges) calls
+  `WeaponComponent.perform_attack(kind, charge)` (pays stamina; heavy hits
+  scale with charge) and `HitboxComponent.begin_swing(hit)`; `end_active()`
+  ends it, and so does the attack ending. Each `contact_made` is an
+  `impact(hit, [target])`, or `parried(hit)` (a perfect parry cancels and
+  stuns as before). A swing whose active frames never began goes live at
+  the strike. With nothing to track (`HitboxComponent.can_track()` false:
+  no weapon model or strike bones, or `track_weapon` off) the strike is the
+  old area strike, `HitboxComponent.strike` along the locked aim.
+  Exhausted wielders swing slower
   (`StaminaComponent.get_attack_speed_multiplier`).
 - `get_animation_speed()`: a charging heavy stretches the opening frames of
   the light swing over the charge (`light_strike_time / heavy_charge_time`)
@@ -1465,14 +1480,37 @@ live-pixelated characters.
 
 `components/hitbox/hitbox_component.gd` · `Node3D` (at 0.65 m, chest height)
 
-- `strike(hit, direction, radius, arc_degrees)`: a one-off sphere query
+- Tracked swings: `begin_swing(hit)` .. `end_swing()`. The striking
+  segments (`get_segments()`): each drawn weapon's blade from
+  `WeaponData.blade_start` to its tip (`WeaponVisualComponent.get_blade_segment`,
+  on the game-world model copy; the tip is the model's top unless
+  `blade_end` is set), or for a model-less weapon its `strike_bones`
+  (fists: both hands, `bone_strike_length` 0.12 m). Every physics frame
+  the segments are swept from the last frame's pose to this one, turning
+  about the shoulders (`pivot_height`, `arc_lerp`) in sub-steps of at most
+  `substep_degrees` (6) or `substep_distance` (0.12 m), so a two-frame
+  strike can't skip a body. Rays are cast along the blade at every
+  sub-step and along the paths of `blade_samples` (4) points on it,
+  against hurtboxes (layer 3) and raised shields (`ShieldGuard`, layer 4).
+  One contact per body: the shield's when the frame touched both, then in
+  the order the blade got there. Each body is struck once per swing
+  (`struck`). The HitData gets `has_contact`, `contact_point`,
+  `contact_motion`, `struck_shield` and, from the contact,
+  `height` (`HurtboxComponent.get_height_at`). `contact_made(target, hit,
+  damage)` for every contact, `hit_landed` for the unparried ones; a parry
+  ends the swing. `max_swing_time` (2 s) ends a forgotten one.
+- `track_weapon` (on): off makes every swing an area strike (tests that
+  step bodies by hand, where the skeleton never moves the attachments).
+- `tools/godot/probe_weapon_contact.gd` prints each attack's real reach and
+  which distances it connects at (with `block`: against a raised shield).
+- `strike(hit, direction, radius, arc_degrees)` (fallback): a one-off sphere query
   against physics layer 3 (`hurtboxes`), keeps hurtboxes whose origin is in
   the front arc, skips `own_hurtbox`, nearest first, and calls
   `receive_hit` on each until one parries (`hit.parried`): the targets
   behind it are not hit. Returns the hurtboxes the hit reached. Emits
   `hit_landed(target, damage)` for each one that took it (not the parrier).
-- No lingering Area3D: the query runs only at the strike moment, so tests
-  and timing stay simple. Static `is_in_arc` is the arc test.
+- No lingering Area3D either way: rays and queries run only while the
+  weapon is live. Static `is_in_arc` is the arc test.
 
 ### HurtboxComponent
 
@@ -1490,6 +1528,9 @@ live-pixelated characters.
      `stunned`, `hit_received` signals.
   Dead owners ignore hits. One HitData can reach several targets, so
   `hit.blocked` is reset first; the HitData's own numbers are never changed.
+- `get_height_at(point)`: HIGH above `high_from` (0.8) of the shape's
+  height, LOW under `low_below` (0.42), MID between. Tracked hits take
+  their height from where the blade landed.
 - `armor` is set by `EquipmentComponent` (natural armor + worn armor) on
   creatures that have one; a flat value otherwise.
 
@@ -1500,8 +1541,15 @@ live-pixelated characters.
 - Holds the off-hand `shield` (ShieldData). The body decides when blocking
   is allowed (`set_blocking`); a VoidCreature holds it while the block
   button is down with a shield and the weapon drawn and ready.
-- `absorb(hit, damage)`: a hit from inside `block_arc_degrees` of the aim
-  (with a Node3D source) loses `damage_reduction` (70%), paid for in stamina
+- `is_blocked(hit)`: a tracked hit (`has_contact`) is blocked only when the
+  blade met the raised shield (`struck_shield`): one that comes round it,
+  over it at close range or from behind lands. An area strike is blocked
+  from inside `block_arc_degrees` of the aim (with a Node3D source).
+- `ShieldGuard` (`components/combat/shield_guard.gd`): an Area3D box round
+  the shield mesh plus `ShieldData.guard_padding` (0.1 m), built by
+  ShieldVisualComponent on the game-world copy and following the arm. It
+  sits on layer 4 (`shields`) only while blocking.
+- `absorb(hit, damage)`: a blocked hit loses `damage_reduction` (70%), paid for in stamina
   (`stamina_per_blocked_damage`); what stamina can't pay gets through.
   Marks `hit.blocked`; `hit_blocked(hit)`. Blocking slows movement
   (`move_multiplier` 0.6).

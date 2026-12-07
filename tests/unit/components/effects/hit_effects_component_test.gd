@@ -288,3 +288,63 @@ func test_particles_free_themselves() -> void:
 	assert_bool(burst.emitting).is_true()
 	assert_bool(burst.one_shot).is_true()
 	burst.free()
+
+
+func test_a_tracked_blow_bleeds_where_the_blade_touched() -> void:
+	var creature := _spawn()
+	await get_tree().physics_frame
+	var effects := _effects(creature)
+	var hit := _hit()
+	hit.has_contact = true
+	hit.contact_point = creature.global_position + Vector3(0.2, 0.7, 0.15)
+	hit.contact_motion = Vector3(0, 0, -1)
+	assert_vector(effects.get_contact_point(hit)).is_equal(hit.contact_point)
+	creature.hurtbox.receive_hit(hit)
+	assert_vector(effects.last_contact).is_equal(hit.contact_point)
+	assert_int(effects.last_kind).is_equal(HitEffectsComponent.Kind.FLESH)
+	# Thrown between away-from-the-attacker (-X) and along the blade (-Z).
+	var spray := effects.get_spray_direction(hit)
+	assert_float(spray.x).is_less(-0.3)
+	assert_float(spray.z).is_less(-0.3)
+
+
+func test_a_tracked_block_sparks_on_the_shield_where_struck() -> void:
+	var creature := _spawn() as VoidCreature
+	creature.off_hand.equip(SHIELD)
+	creature.weapon_visual.draw(false)
+	creature.off_hand.set_blocking(true)
+	await get_tree().physics_frame
+	var effects := _effects(creature)
+	var hit := _hit()
+	hit.has_contact = true
+	hit.struck_shield = true
+	hit.contact_point = creature.global_position + Vector3(0.45, 1.1, 0.1)
+	creature.hurtbox.receive_hit(hit)
+	assert_bool(hit.blocked).is_true()
+	assert_int(effects.last_kind).is_equal(HitEffectsComponent.Kind.BLOCK)
+	assert_vector(effects.last_contact).is_equal(hit.contact_point)
+
+
+func test_sparks_start_at_the_contact_not_the_world_origin() -> void:
+	# A burst emits as it enters the tree: it must already stand at the
+	# contact then, not move there after.
+	var creature := _spawn() as VoidCreature
+	creature.global_position = Vector3(3, 0, 3)
+	creature.off_hand.equip(SHIELD)
+	creature.weapon_visual.draw(false)
+	creature.off_hand.set_blocking(true)
+	await get_tree().physics_frame
+	var entered_at: Array[Vector3] = []
+	child_entered_tree.connect(
+		func(node: Node) -> void:
+			if node is ImpactParticles:
+				entered_at.append((node as Node3D).position)
+	)
+	var hit := _hit()
+	hit.has_contact = true
+	hit.struck_shield = true
+	hit.contact_point = Vector3(3.4, 1.1, 3.1)
+	creature.hurtbox.receive_hit(hit)
+	assert_int(entered_at.size()).is_equal(1)
+	assert_vector(entered_at[0]).is_equal_approx(hit.contact_point, Vector3.ONE * 0.001)
+	creature.free()

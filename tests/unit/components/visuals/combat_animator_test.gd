@@ -442,3 +442,40 @@ func test_a_blow_lands_at_its_attacks_height() -> void:
 	_step(creature, 0.8)
 	assert_int(heights.back()).is_equal(HitData.Height.MID)
 	creature.free()
+
+
+func test_active_frames_default_from_strike_start_to_a_third_of_the_follow_through() -> void:
+	var anim := AttackAnimation.new()
+	anim.start_time = 0.1
+	anim.strike_start_time = 0.4
+	anim.contact_time = 0.5
+	anim.end_time = 0.8
+	assert_float(anim.get_active_start()).is_equal_approx(0.4, 0.0001)
+	assert_float(anim.get_active_end()).is_equal_approx(0.6, 0.0001)
+	anim.active_start_time = 0.3
+	anim.active_end_time = 0.7
+	assert_float(anim.get_active_start()).is_equal_approx(0.3, 0.0001)
+	assert_float(anim.get_active_end()).is_equal_approx(0.7, 0.0001)
+
+
+func test_the_clip_opens_and_closes_the_weapons_active_frames() -> void:
+	var creature: VoidCreature = auto_free(_spawn())
+	creature.weapon.known_skills = [&"swords"]
+	creature.weapon.equip(SWORD)
+	creature.weapon_visual.draw(false)
+	creature.hitbox.set_physics_process(false)
+	var animator := _animator(creature)
+	var anim := SWORD.light_attacks[0]
+	var live_at: Array[float] = []
+	var was_live := false
+	_tap(creature)
+	for i in 60:
+		_step(creature, 1.0 / 60.0)
+		var live := creature.attack.is_live()
+		if live != was_live:
+			live_at.append(creature.visual.get_action_time())
+			was_live = live
+	assert_int(live_at.size()).is_equal(2)
+	assert_float(live_at[0]).is_between(anim.get_active_start(), anim.contact_time)
+	assert_float(live_at[1]).is_greater_equal(anim.get_active_end())
+	assert_bool(animator.is_in_active_frames()).is_false()

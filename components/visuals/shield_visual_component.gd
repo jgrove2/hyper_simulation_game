@@ -7,6 +7,9 @@ extends Node
 @export var model: PixelModel
 @export var off_hand: OffHandComponent
 @export var weapon_visual: WeaponVisualComponent
+## Optional: the body the shield guards. With it the raised shield gets a
+## ShieldGuard that blades strike (HitboxComponent), blocking them.
+@export var hurtbox: HurtboxComponent
 
 ## One per model copy.
 var _rigs: Array[Rig] = []
@@ -33,6 +36,14 @@ func _process(delta: float) -> void:
 			_hold_guard()
 	elif model.get_action_serial() != _serial and _is_action_over():
 		_hold_guard()  # a hit reaction had taken over
+
+
+## The raised-shield collider in the game world (null without one).
+func get_guard() -> ShieldGuard:
+	for rig in _rigs:
+		if is_instance_valid(rig.guard):
+			return rig.guard
+	return null
 
 
 func get_shield_nodes() -> Array[Node3D]:
@@ -91,6 +102,13 @@ func _build_rig(root: Node3D, for_capture: bool, data: ShieldData) -> Rig:
 	rig.shield.name = "Shield"
 	rig.holster.add_child(rig.shield)
 	model.dress(rig.shield, for_capture)
+	if hurtbox != null and not for_capture:
+		var extent := WeaponVisualComponent.mesh_extent(rig.shield)
+		var padding := Vector3.ONE * data.guard_padding * 2.0
+		rig.guard = ShieldGuard.create(
+			extent.size + padding, extent.get_center(), hurtbox, off_hand
+		)
+		rig.shield.add_child(rig.guard)
 	return rig
 
 
@@ -145,6 +163,8 @@ class Rig:
 	var hand: BoneAttachment3D
 	var holster: BoneAttachment3D
 	var shield: Node3D
+	## The raised-shield collider (game-world copy only).
+	var guard: ShieldGuard
 	var hand_offset: Transform3D
 	var holster_offset: Transform3D
 

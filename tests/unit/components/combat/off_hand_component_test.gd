@@ -222,3 +222,36 @@ func test_a_block_that_leaves_stamina_keeps_the_guard() -> void:
 	_hit(creature, true)
 	assert_bool(creature.off_hand.blocking).is_true()
 	assert_bool(creature.is_stunned()).is_false()
+
+
+func test_the_raised_shield_is_a_guard_blades_can_strike() -> void:
+	var creature: VoidCreature = auto_free(_spawn())
+	creature.weapon_visual.draw(false)
+	var visual := creature.get_node("ShieldVisualComponent") as ShieldVisualComponent
+	var guard := visual.get_guard()
+	assert_object(guard).is_not_null()
+	assert_object(guard.hurtbox).is_same(creature.hurtbox)
+	# Only on the copy in the game world, following the shield.
+	var guards := creature.find_children("*", "ShieldGuard", true, false)
+	assert_int(guards.size()).is_equal(1)
+	assert_bool(guard.is_raised()).is_false()
+	_raise_guard(creature)
+	assert_bool(guard.is_raised()).is_true()
+	_block(creature, false)
+	assert_bool(guard.is_raised()).is_false()
+
+
+func test_a_tracked_blow_is_blocked_only_on_the_shield() -> void:
+	var creature: VoidCreature = auto_free(_spawn())
+	creature.weapon_visual.draw(false)
+	_raise_guard(creature)
+	var hit := HitData.new()
+	hit.amount = 10.0
+	hit.source = creature  # an arc check would call any source blocked or not
+	hit.has_contact = true
+	hit.struck_shield = false
+	assert_bool(creature.off_hand.is_blocked(hit)).is_false()
+	hit.struck_shield = true
+	assert_bool(creature.off_hand.is_blocked(hit)).is_true()
+	_block(creature, false)
+	assert_bool(creature.off_hand.is_blocked(hit)).is_false()

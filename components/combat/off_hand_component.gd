@@ -77,10 +77,17 @@ func get_damage_reduction() -> float:
 	return shield.damage_reduction if shield != null else 0.0
 
 
-## Whether [param hit] comes from inside the protected arc. Hits without a
-## source (poison, falls) can't be blocked.
+## Whether the raised shield stops [param hit]. A tracked blow is blocked
+## when the blade met the shield itself (HitData.struck_shield, from a
+## ShieldGuard): one that came round it is not. A blow without a contact
+## point (an area strike) is blocked when it comes from inside the shield's
+## arc. Hits without a source (poison, falls) can't be blocked.
 func is_blocked(hit: HitData) -> bool:
-	if not blocking or wielder == null or facing == null or not (hit.source is Node3D):
+	if not blocking or shield == null:
+		return false
+	if hit.has_contact:
+		return hit.struck_shield
+	if wielder == null or facing == null or not (hit.source is Node3D):
 		return false
 	return HitboxComponent.is_in_arc(
 		wielder.global_position,

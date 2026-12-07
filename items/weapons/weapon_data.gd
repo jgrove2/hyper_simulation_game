@@ -22,10 +22,29 @@ enum ParryMode {
 @export var heavy_stun_duration: float = 0.0
 @export var knockback: float = 1.0
 @export var heavy_knockback: float = 3.0
-## Radius (meters) the swing deals damage in. Can hit several enemies.
+## Reach (metres from the wielder's centre): how close NPCs close in before
+## swinging, and the radius of an area strike when the weapon can't be
+## tracked (no model or strike_bones). A tracked swing hurts only what its
+## blade touches; keep this near the distance its attacks connect at
+## (tools/godot/probe_weapon_contact.gd measures it).
 @export var hit_radius: float = 1.2
-## Width of the swing in front of the wielder, in degrees.
+## Width of the swing in front of the wielder, in degrees: the NPCs' aim
+## and the area strike's arc.
 @export_range(10.0, 360.0) var hit_arc_degrees: float = 120.0
+
+@export_group("Contact")
+## Where the striking part of the blade begins, metres along the model's +Y
+## from the grip (the guard of a sword, the head of a spear). Only this part
+## to the tip hurts (HitboxComponent sweeps it every physics frame).
+@export var blade_start: float = 0.12
+## Where it ends (the tip), metres along +Y. 0 = the top of the model.
+@export var blade_end: float = 0.0
+## Without a model (fists): the bones that strike, each from its joint
+## [member bone_strike_length] metres along the bone (knuckles past the hand).
+## Empty with no model: nothing to track, the swing is an area strike
+## (hit_radius and hit_arc_degrees).
+@export var strike_bones: Array[StringName] = []
+@export var bone_strike_length: float = 0.12
 
 @export_group("Impact")
 ## Seconds both bodies freeze when a light / heavy blow connects

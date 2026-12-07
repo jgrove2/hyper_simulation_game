@@ -418,7 +418,46 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 	)
 	rig.holster_point.add_child(rig.weapon)
 	model.dress(rig.weapon, for_capture)
+	rig.in_world = not for_capture
+	var extent := mesh_extent(rig.weapon)
+	rig.blade_to = data.blade_end if data.blade_end > 0.0 else extent.end.y
+	rig.blade_from = minf(data.blade_start, rig.blade_to)
 	return rig
+
+
+## The striking part of the drawn weapon in the game world: its two ends,
+## [blade start, tip], in world space. Empty while sheathed or with nothing
+## shown. HitboxComponent sweeps it to find what the blade touches.
+func get_blade_segment() -> PackedVector3Array:
+	if not drawn or stage == Stage.SHEATHING:
+		return PackedVector3Array()
+	for rig in _rigs:
+		if rig.in_world and is_instance_valid(rig.weapon) and rig.weapon.is_inside_tree():
+			var frame := rig.weapon.global_transform
+			return PackedVector3Array(
+				[frame * Vector3(0.0, rig.blade_from, 0.0), frame * Vector3(0.0, rig.blade_to, 0.0)]
+			)
+	return PackedVector3Array()
+
+
+## Box round the meshes under [param root], in [param root]'s own space.
+static func mesh_extent(root: Node3D) -> AABB:
+	var bounds := AABB()
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	for node in meshes:
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		var to_root := Transform3D.IDENTITY
+		var walker: Node = mesh
+		while walker != root and walker is Node3D:
+			to_root = (walker as Node3D).transform * to_root
+			walker = walker.get_parent()
+		var box := to_root * mesh.get_aabb()
+		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+	return bounds
 
 
 func _place() -> void:
@@ -471,6 +510,12 @@ class Rig:
 	var sheath: Node3D
 	var hand_offset: Transform3D
 	var sheathed_offset: Transform3D
+	## The copy in the game world (not the pixel capture one).
+	var in_world: bool = false
+	## Blade from [member WeaponData.blade_start] to its tip, along the
+	## weapon's +Y, in weapon space.
+	var blade_from: float = 0.0
+	var blade_to: float = 0.0
 
 	## Frees the attachments (and everything on them) unless the model's own
 	## rebuild already did.

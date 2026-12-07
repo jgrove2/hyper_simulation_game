@@ -246,6 +246,9 @@ func test_sword_hits_void_in_front() -> void:
 	attacker.weapon.equip(SWORD)
 	attacker.weapon_visual.draw(false)
 	attacker.weapon.known_skills = [&"swords"]
+	# Stepped by hand, the skeleton never moves the blade: an area strike
+	# (weapon_contact_test covers the tracked blade).
+	attacker.hitbox.track_weapon = false
 	var target := _spawn(VOID)
 	target.global_position = Vector3(0, 0, -1)
 	target.health.injury_ratio = 0.0

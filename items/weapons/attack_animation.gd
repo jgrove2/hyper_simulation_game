@@ -25,6 +25,13 @@ extends Resource
 ## strike_frames frames (AttackTimingWarper). -1 = two thirds of the way from
 ## start_time to contact_time.
 @export var strike_start_time: float = -1.0
+## The weapon's active frames: from here to [member active_end_time] the
+## blade (or fist) hurts what it touches (HitboxComponent sweeps it).
+## -1 = from strike_start_time (the wind-up before it is harmless).
+@export var active_start_time: float = -1.0
+## Where the active frames end, in the follow-through. -1 = a third of the
+## way from contact_time to end_time.
+@export var active_end_time: float = -1.0
 ## Frames (at 60 fps) the strike from strike_start_time to contact takes.
 @export_range(1, 3) var strike_frames: int = 2
 ## Share of the anticipation spent holding the cocked pose just before the
@@ -55,3 +62,17 @@ extends Resource
 ## The swing crosses left to right (a backhand). Unused while the
 ## ground slash is switched off; kept for when it comes back.
 @export var mirror_slash: bool = false
+
+
+## Clip time where the weapon goes live (see [member active_start_time]).
+func get_active_start() -> float:
+	if active_start_time >= 0.0:
+		return active_start_time
+	return AttackTimingWarper.get_strike_start(self)
+
+
+## Clip time where it stops hurting (see [member active_end_time]).
+func get_active_end() -> float:
+	if active_end_time >= 0.0:
+		return maxf(active_end_time, get_active_start())
+	return lerpf(contact_time, end_time, 1.0 / 3.0)

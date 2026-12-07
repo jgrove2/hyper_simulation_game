@@ -1,12 +1,13 @@
 class_name HitEffectsComponent
 extends Node3D
 ## What a blow looks like where it lands. Shared by every creature: it
-## listens to the body's hurtbox and plays, at the contact point,
+## listens to the body's hurtbox and plays, at the contact point (where the
+## weapon touched: HitData.contact_point, else estimated on the hurtbox),
 ##   flesh   a burst of blood in the species' colour (CreatureData.blood_color)
 ##           thrown away from the attacker, a stain on the body where it
 ##           landed and splats on the ground below,
-##   block   sparks off the raised shield,
-##   parry   sparks where the blades meet (more and brighter when perfect),
+##   block   sparks off the raised shield where the blade struck it,
+##   parry   sparks where the blade met the guard (more and brighter when perfect),
 ## and shakes a nearby camera (CameraRig.add_shake) by how hard it hit.
 ## Every part can be switched off. No slow motion: the impact freeze is
 ## CombatHitStop's and the flinch CombatReceiver's.
@@ -50,6 +51,9 @@ const SHAKE_GROUP := &"camera_shake"
 @export var ground_stain_delay: float = 0.25
 ## Damage at which the blood is at full strength.
 @export var full_strength_damage: float = 20.0
+## How much the spray follows the blade's own motion through the body
+## (0 = straight away from the attacker; 1 = an even mix).
+@export_range(0.0, 2.0) var spray_follows_blade: float = 1.0
 
 @export_group("Sparks")
 @export var sparks_enabled: bool = true
@@ -82,10 +86,13 @@ func _ready() -> void:
 		model.models_rebuilt.connect(func() -> void: _body_stains.clear())
 
 
-## Where on the body [param hit] lands, in world space: on the surface of
-## the hurtbox facing the attacker, at upper-torso height. Without a source
-## it lands on the front.
+## Where on the body [param hit] lands, in world space: where the weapon
+## touched it (HitData.contact_point) for a tracked blow; else on the
+## surface of the hurtbox facing the attacker, at upper-torso height, and
+## on the front without a source.
 func get_contact_point(hit: HitData) -> Vector3:
+	if hit != null and hit.has_contact:
+		return hit.contact_point
 	var shape := _hurtbox_shape()
 	var centre := body.global_position if body != null else global_position
 	var radius := 0.3
@@ -111,6 +118,20 @@ func get_contact_point(hit: HitData) -> Vector3:
 	var height := lerpf(bottom, top, 0.68)
 	var toward := get_hit_direction(hit) * -1.0
 	return Vector3(centre.x, height, centre.z) + toward * radius
+
+
+## Flat unit direction the blood is thrown: the way the weapon was moving
+## through the body (HitData.contact_motion) blended with the line from
+## the attacker into it. Without either: into the body's front.
+func get_spray_direction(hit: HitData) -> Vector3:
+	var into := get_hit_direction(hit)
+	if hit == null or not hit.has_contact:
+		return into
+	var along := Vector3(hit.contact_motion.x, 0.0, hit.contact_motion.z)
+	if along.length_squared() < 0.0001:
+		return into
+	var blend := into + along.normalized() * spray_follows_blade
+	return blend.normalized() if blend.length_squared() > 0.0001 else into
 
 
 ## Flat unit direction the blow travels in (from the attacker into the
@@ -158,20 +179,23 @@ func _on_hit_received(hit: HitData, damage: float) -> void:
 	var contact := get_contact_point(hit)
 	var direction := get_hit_direction(hit)
 	if hit.blocked:
-		var spark_at := _centre_point(contact)
+		# On the shield where the blade met it; untracked: the body's middle.
+		var spark_at := contact if hit.has_contact else _centre_point(contact)
 		var strength := get_strength(hit, hit.amount)
 		_sparks(spark_at, -direction, strength, false)
 		_finish(Kind.BLOCK, spark_at, strength * 0.5, block_sound)
 		return
 	var strength := get_strength(hit, damage)
 	if blood_enabled and _bleeds() and damage > 0.0:
-		_bleed(contact, direction, strength)
+		_bleed(contact, get_spray_direction(hit), strength)
 	_finish(Kind.FLESH, contact, strength, flesh_sound)
 
 
 func _on_hit_parried(hit: HitData) -> void:
 	var direction := get_hit_direction(hit)
-	var contact := _centre_point(get_contact_point(hit))
+	var contact := get_contact_point(hit)
+	if not hit.has_contact:
+		contact = _centre_point(contact)
 	var strength := get_strength(hit, hit.amount)
 	var kind := Kind.PERFECT_PARRY if hit.perfect_parry else Kind.PARRY
 	_sparks(contact, -direction, strength, hit.perfect_parry)
@@ -314,8 +338,8 @@ func _sparks(at: Vector3, toward_attacker: Vector3, strength: float, bright: boo
 		var light := OmniLight3D.new()
 		light.name = "SparkLight"
 		light.light_color = Color(1.0, 0.75, 0.4)
-		light.light_energy = 2.5 if bright else 1.5
-		light.omni_range = 2.5
+		light.light_energy = 1.6 if bright else 0.8
+		light.omni_range = 1.6
 		light.shadow_enabled = false
 		_spawn_in_world(light, at)
 		var tween := light.create_tween()
@@ -345,6 +369,13 @@ func _play_sound(stream: AudioStream, at: Vector3) -> void:
 ## body: effects and stains outlive a body that is freed).
 func _spawn_in_world(node: Node3D, at: Vector3) -> void:
 	var parent: Node = body.get_parent() if body != null and body.get_parent() != null else self
+	# Placed before it enters the tree: a particle burst starts emitting in
+	# its _ready, from wherever it stands then (the world origin otherwise).
+	var parent_3d := parent as Node3D
+	if parent_3d != null and parent_3d.is_inside_tree():
+		node.position = parent_3d.global_transform.affine_inverse() * at
+	else:
+		node.position = at
 	parent.add_child(node)
 	node.global_position = at
 

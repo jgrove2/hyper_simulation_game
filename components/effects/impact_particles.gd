@@ -46,15 +46,15 @@ static func sparks(direction: Vector3, strength: float, bright: bool = false) ->
 	var burst := ImpactParticles.new()
 	burst.name = "Sparks"
 	strength = clampf(strength, 0.0, 1.0)
-	burst.amount = int(lerpf(16.0, 36.0, strength)) * (2 if bright else 1)
-	burst.lifetime = 0.35
+	burst.amount = int(lerpf(8.0, 18.0, strength)) * (2 if bright else 1)
+	burst.lifetime = 0.28
 	burst.explosiveness = 1.0
 	burst.mesh = _mesh(Kind.SPARKS)
 	burst.particle_flag_align_y = true
 	burst.direction = _launch(direction, 0.45)
-	burst.spread = 55.0
-	burst.initial_velocity_min = lerpf(3.0, 4.5, strength)
-	burst.initial_velocity_max = lerpf(6.0, 9.0, strength)
+	burst.spread = 45.0
+	burst.initial_velocity_min = lerpf(1.8, 2.6, strength)
+	burst.initial_velocity_max = lerpf(3.5, 5.0, strength)
 	burst.gravity = Vector3(0.0, -9.8, 0.0)
 	burst.damping_min = 2.0
 	burst.damping_max = 4.0
@@ -101,7 +101,7 @@ static func _mesh(kind: Kind) -> Mesh:
 	if kind == Kind.SPARKS:
 		# A thin streak, stood along its velocity (particle_flag_align_y).
 		var box := BoxMesh.new()
-		box.size = Vector3(0.012, 0.11, 0.012)
+		box.size = Vector3(0.01, 0.07, 0.01)
 		mesh = box
 	else:
 		var drop := SphereMesh.new()
