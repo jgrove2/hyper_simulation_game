@@ -1,4 +1,4 @@
-[gd_scene load_steps=66 format=3]
+[gd_scene load_steps=71 format=3]
 
 [ext_resource type="Script" path="res://worlds/world.gd" id="3_world"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="6_spawner"]
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="8_pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="9_sword"]
 [ext_resource type="Script" path="res://worlds/shared/grass/grass_field.gd" id="10_grass"]
+[ext_resource type="Script" path="res://worlds/shared/grass/grass_surface.gd" id="grass_surface"]
+[ext_resource type="Shader" path="res://worlds/shared/grass/ground.gdshader" id="ground_shader"]
 [ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="11_wolf"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="12_void_npc"]
 [ext_resource type="Resource" path="res://items/consumables/health_potion.tres" id="13_potion"]
@@ -75,8 +77,23 @@ glow_hdr_threshold = 1.05
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
 size = Vector2(40, 40)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
-albedo_color = Color(0.32, 0.4, 0.25, 1)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
+shader = ExtResource("ground_shader")
+
+[sub_resource type="Resource" id="GrassSurface_road"]
+script = ExtResource("grass_surface")
+outline = PackedVector2Array(-16, 9, -10, 5.5, -4.7, 2.9, 0.7, 1.6, 5, 1.9, 11, 5.3, 20, 7.2, 20, 4.9, 12, 3.3, 5.7, -0.2, 0.4, -0.6, -5.2, 0.8, -10.9, 3.6, -17.4, 7.2)
+surface = 0
+
+[sub_resource type="Resource" id="GrassSurface_stone"]
+script = ExtResource("grass_surface")
+outline = PackedVector2Array(-9.8, -5.0, -7.7, -5.4, -5.8, -4.6, -5.5, -3.3, -6.5, -2, -9, -2.2, -10.3, -3.6)
+surface = 1
+
+[sub_resource type="Resource" id="GrassSurface_clearing"]
+script = ExtResource("grass_surface")
+outline = PackedVector2Array(3.8, -5.4, 5.1, -6.1, 7.5, -5.7, 8.6, -4.5, 8.4, -2.4, 7.2, -1.6, 4.9, -1.9, 3.6, -3.1)
+surface = 2
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(40, 1, 40)
@@ -103,7 +120,7 @@ shadow_enabled = true
 
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("PlaneMesh_ground")
-surface_material_override/0 = SubResource("StandardMaterial3D_ground")
+surface_material_override/0 = SubResource("ShaderMaterial_ground")
 
 [node name="Collision" type="CollisionShape3D" parent="Ground"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
@@ -116,8 +133,9 @@ navigation_mesh = ExtResource("18_navmesh")
 [node name="PlayerSpawn" type="Marker3D" parent="."]
 unique_name_in_owner = true
 
-[node name="Grass" type="MeshInstance3D" parent="."]
+[node name="Grass" type="Node3D" parent="."]
 script = ExtResource("10_grass")
+surfaces = Array[ExtResource("grass_surface")]([SubResource("GrassSurface_road"), SubResource("GrassSurface_stone"), SubResource("GrassSurface_clearing")])
 
 [node name="SwordPickup" parent="." instance=ExtResource("8_pickup")]
 unique_name_in_owner = true

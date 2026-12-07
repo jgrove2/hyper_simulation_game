@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## GrassField: the blade mesh, density map and clearing grass.
+## GrassField placement, rendering bounds and localized trampling.
 
 var _grass: GrassField
 
@@ -16,33 +16,55 @@ func after_test() -> void:
 	_grass.free()
 
 
-func test_one_quad_per_blade_with_corners_on_the_root() -> void:
-	var arrays := _grass.mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	assert_int(_grass.get_blade_count()).is_equal(160)
-	assert_int(vertices.size()).is_equal(160 * 4)
-	assert_int((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()).is_equal(160 * 6)
-	for i in range(0, vertices.size(), 4):
-		assert_vector(vertices[i + 1]).is_equal(vertices[i])
-		assert_vector(vertices[i + 3]).is_equal(vertices[i])
-		assert_float(vertices[i].y).is_equal(0.0)
-		assert_bool(absf(vertices[i].x) <= 5.0 and absf(vertices[i].z) <= 4.0).is_true()
-	assert_array(Array(uvs.slice(0, 4))).contains_exactly_in_any_order(
-		[Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]
+func _rendered_chunks() -> Array[MultiMeshInstance3D]:
+	var chunks: Array[MultiMeshInstance3D] = []
+	for child in _grass.get_children():
+		if child is MultiMeshInstance3D:
+			chunks.append(child)
+	return chunks
+
+
+func test_chunks_instance_the_same_blade_mesh() -> void:
+	var chunks := _rendered_chunks()
+	assert_int(chunks.size()).is_equal(2)
+	assert_bool(chunks[0].multimesh.mesh == chunks[1].multimesh.mesh).is_true()
+	var total := 0
+	for chunk in chunks:
+		var instances := chunk.multimesh
+		total += instances.instance_count
+		assert_float(chunk.custom_aabb.size.x).is_less(_grass.size.x)
+	assert_int(total).is_equal(160)
+
+
+func test_same_seed_same_placements() -> void:
+	var a := _grass._get_placements(
+		Vector2(-5, -4), Vector2(3, 4), Vector2i.ZERO, Vector2i(16, 16), Vector2i.ZERO
 	)
-
-
-func test_same_seed_same_mesh() -> void:
-	var a: PackedVector3Array = _grass.build_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var b: PackedVector3Array = _grass.build_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	_grass.rebuild()
+	var b := _grass._get_placements(
+		Vector2(-5, -4), Vector2(3, 4), Vector2i.ZERO, Vector2i(16, 16), Vector2i.ZERO
+	)
+	assert_int(a.size()).is_equal(128)
 	assert_bool(a == b).is_true()
 
 
-func test_bounds_cover_the_raised_blades() -> void:
-	var box := _grass.custom_aabb
-	assert_float(box.size.y).is_greater(_grass.blade_pixels.y * _grass.pixel_size * 2.0)
-	assert_bool(box.has_point(Vector3(4.9, 0.3, -3.9))).is_true()
+func test_camera_replaces_distant_chunks_and_thins_the_outer_band() -> void:
+	_grass.size = Vector2(160, 160)
+	_grass.rebuild()
+	_grass._update_visible_chunks(Vector3(-52, 2, 0))
+	assert_int(_grass._chunks.size()).is_equal(1)
+	_grass._update_visible_chunks(Vector3(-52, 2, 0), 64)
+	var first: Array[Vector2i] = _grass._chunks.keys()
+	assert_int(first.size()).is_between(4, 64)
+	var has_thinned := false
+	for chunk in _rendered_chunks():
+		var instances := chunk.multimesh
+		has_thinned = has_thinned or instances.visible_instance_count < instances.instance_count
+	assert_bool(has_thinned).is_true()
+	_grass._update_visible_chunks(Vector3(52, 2, 0), 64)
+	assert_int(_grass._chunks.size()).is_between(4, 64)
+	for key in first:
+		assert_bool(_grass._chunks.has(key)).is_false()
 
 
 func test_density_has_six_levels() -> void:
@@ -112,19 +134,47 @@ func test_tramplers_in_group_flatten_grass() -> void:
 	walker.free()
 
 
-func test_placeholder_atlas_has_variants() -> void:
-	var tex := _grass.build_placeholder_atlas()
-	assert_int(tex.get_width()).is_equal(_grass.blade_pixels.x * _grass.atlas_variants)
-	assert_int(tex.get_height()).is_equal(_grass.blade_pixels.y)
+func test_blades_have_curved_geometry() -> void:
+	var chunk := _rendered_chunks()[0]
+	var instances := chunk.multimesh
+	var arrays := instances.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	assert_int(vertices.size()).is_equal(25)
+	assert_float(vertices[4].y).is_greater(0.6)
+	assert_float(vertices[4].y).is_greater(vertices[3].y)
+	assert_float(Vector2(vertices[4].x, vertices[4].z).length()).is_greater(0.25)
+	assert_int(chunk.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 
-func test_material_uses_grass_shader_and_pixel_grid() -> void:
-	var material := _grass.material_override as ShaderMaterial
-	assert_object(material).is_not_null()
-	assert_float(material.get_shader_parameter(&"pixels_per_metre")).is_equal_approx(
-		1.0 / _grass.pixel_size, 0.001
+func test_empty_surface_omits_chunks_and_trample_updates() -> void:
+	var surface := GrassSurface.new()
+	surface.outline = PackedVector2Array([
+		Vector2(-5, -4), Vector2(3, -4), Vector2(3, 4), Vector2(-5, 4)
+	])
+	_grass.surfaces = [surface]
+	_grass.rebuild()
+	assert_int(_rendered_chunks().size()).is_equal(1)
+	var placements := _grass._get_placements(
+		Vector2(-5, -4), Vector2(3, 4), Vector2i.ZERO, Vector2i(16, 16), Vector2i.ZERO
 	)
-	assert_int(_grass.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_int(placements.size()).is_equal(0)
+	_grass.stamp_trample(Vector3.ZERO)
+	assert_float(_grass.get_trample_at(Vector3.ZERO)).is_equal(0.0)
+	assert_int(_grass._dirty_chunks.size()).is_equal(0)
+
+
+func test_trampling_across_boundary_only_updates_touched_chunks() -> void:
+	_grass.chunk_size = 4.0
+	_grass.trample_radius = 0.8
+	_grass.rebuild()
+	_grass.stamp_trample(Vector3(-1.1, 0, -2.0))
+	assert_float(_grass.get_trample_at(Vector3(-1.4, 0, -2.0))).is_equal(1.0)
+	assert_float(_grass.get_trample_at(Vector3(-0.8, 0, -2.0))).is_equal(1.0)
+	assert_int(_grass._dirty_chunks.size()).is_equal(2)
+	_grass._physics_process(_grass.trample_recovery_time)
+	assert_int(_grass._active_chunks.size()).is_equal(0)
+	assert_int(_grass._dirty_chunks.size()).is_equal(0)
+	assert_float(_grass.get_trample_at(Vector3(-0.8, 0, -2.0))).is_equal(0.0)
 
 
 func test_stamp_trample_sector_only_in_front_within_radius() -> void:
