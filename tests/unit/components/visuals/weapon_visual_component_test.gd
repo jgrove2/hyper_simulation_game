@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
+const SPEAR := preload("res://items/weapons/generic_spear.tres")
 
 
 func _spawn() -> VoidCreature:
@@ -54,6 +55,39 @@ func test_drawn_sword_is_in_the_right_hand() -> void:
 		var attachment := node.get_parent() as BoneAttachment3D
 		assert_object(attachment).is_not_null()
 		assert_str(String(attachment.bone_name)).is_equal("RightHand")
+	creature.free()
+
+
+func test_equipped_spear_is_on_the_back_in_both_copies() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SPEAR)
+	var visual := _visual(creature)
+	assert_object(visual.get_shown_weapon()).is_same(SPEAR)
+	assert_int(visual.get_weapon_nodes().size()).is_equal(2)
+	for node in visual.get_weapon_nodes():
+		assert_bool(node.is_visible_in_tree()).is_true()
+		var attachment := node.get_parent().get_parent() as BoneAttachment3D
+		assert_str(String(attachment.bone_name)).is_equal("UpperChest")
+		var p := _in_model(node)
+		assert_float(p.z).is_less(-0.05)  # behind the body
+		assert_float(p.y).is_between(1.0, 1.6)  # across the upper back
+	creature.free()
+
+
+func test_drawn_spear_is_in_the_right_hand_and_strikes_with_its_head() -> void:
+	var creature := _spawn()
+	creature.weapon.equip(SPEAR)
+	var visual := _visual(creature)
+	visual.draw(false)
+	assert_int(visual.get_weapon_nodes().size()).is_equal(2)
+	for node in visual.get_weapon_nodes():
+		assert_bool(node.is_visible_in_tree()).is_true()
+		var attachment := node.get_parent() as BoneAttachment3D
+		assert_str(String(attachment.bone_name)).is_equal("RightHand")
+	# The hitbox sweeps the spearhead, not the whole shaft.
+	var blade := visual.get_blade_segment()
+	assert_int(blade.size()).is_equal(2)
+	assert_float(blade[0].distance_to(blade[1])).is_between(0.2, 0.35)
 	creature.free()
 
 

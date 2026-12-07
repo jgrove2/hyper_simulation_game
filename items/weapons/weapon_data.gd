@@ -92,6 +92,8 @@ enum ParryMode {
 @export_group("Model")
 ## 3D model held in the hand and worn on the body (glTF: grip at the origin,
 ## blade along +Y, flat of the blade facing +-Z). Null = nothing drawn (fists).
+## Set this, not ItemData.model: that one is only the model on the ground or
+## a rack, and falls back to this one when left empty.
 @export var model_scene: PackedScene
 ## Scabbard that stays on the body while the weapon is drawn. Optional.
 @export var sheath_scene: PackedScene
