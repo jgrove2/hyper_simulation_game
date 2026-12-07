@@ -1805,8 +1805,9 @@ button so keyboard and gamepad work without a mouse.
 
 `worlds/shared/grass/grass_field.gd` (`Node3D`) streams foliage in camera-centred
 chunks. Each chunk instances a shared mesh of five opaque, curved blades.
-Seeded rotation and spatial height noise vary the silhouettes. Continuous
-gusts bend the tips and catch the light. Grass casts no shadows.
+Seeded rotation and spatial height noise vary the silhouettes. Broad, slow
+gusts roll across the field, bending the tips and catching the light. Grass
+casts no shadows.
 
 - **Placement.** A seeded density image combines the field's base density,
   noise, authored grass-free surfaces and the box or hull footprints of
@@ -1820,12 +1821,27 @@ gusts bend the tips and catch the light. Grass casts no shadows.
   through the `grass_field` group. Each occupied chunk has an R8 trample
   image. Only stamped texels decay, and only dirty chunk textures upload
   on the trample tick. Stamps can cross a chunk boundary.
-- **Scale.** The camera neighbourhood determines which chunks exist. The field
-  builds one new chunk per frame, prioritizing the closest. Each
-  chunk submits a ranked subset of its tufts based on distance and the mesh
-  uses fewer ribbons at lower detail. The density image still covers the
-  whole field. Larger worlds can supply separate fields with their terrain
-  sections to keep that image bounded.
+- **Range.** Grass covers everything the camera can see out to
+  `draw_distance` (48 m). `density_at_distance()` and the shader share one
+  curve: full density inside 40 % of `detail_distance` (24 m), thinning to
+  `far_density` (half) by `detail_distance`, then fading to nothing over the
+  last `edge_fade` (20 %) of the draw distance. Far tufts that remain spread
+  up to 1.7× wider so the thinned field still covers the ground.
+- **Scale.** Chunks within `draw_distance` of the camera exist. A field that
+  fits inside that range (Game Zoo) builds every chunk on `rebuild()`.
+  Larger fields stream two chunks per frame, those inside the camera frustum
+  first, then the nearest. The renderer frustum-culls each chunk by its
+  `custom_aabb`. Each chunk submits a ranked subset of its tufts based on
+  distance and the mesh uses fewer ribbons at lower detail. The density image
+  still covers the whole field. Larger worlds can supply separate fields with
+  their terrain sections to keep that image bounded.
+- **Wind.** `wind_wavelength` (9 m), `wind_speed` (1.1 m/s), `wind_strength`
+  and `wind_direction` feed the shader. A seamless noise texture scrolls along
+  the wind, stretched wider across it than along it, under a slow sway. A
+  gust takes several seconds to pass a tuft.
+- **Review.** `tools/godot/capture_grass.gd` renders three zoo views (needs a
+  window), saves wind frames and logs the grass render cost with and without
+  the field.
 
 ### InventoryScreen
 
