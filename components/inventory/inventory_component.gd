@@ -1,14 +1,14 @@
 class_name InventoryComponent
 extends Node
-## The bag: every item a creature carries but isn't wearing or holding.
+## Stores item stacks in a grid for a creature or a world container.
 ##
 ## The bag is a grid of cells: each cell holds one ItemStack or nothing, and
 ## items stay in the cell they were put in (the inventory screen drags them
 ## around with [method move_slot]). It has [member grid_size] cells; when
-## they are all full a new row of [member grid_columns] is added, so the
-## bag never refuses an item.
+## they are all full, growable bags add a row of [member grid_columns].
+## Fixed grids keep their authored size and may accept only weapons.
 ##
-## There is no hard limit. Carried weight (the bag plus whatever
+## Carried weight (the bag plus whatever
 ## [member equipment] has on) can go past [member carry_capacity]; being
 ## over it slows stamina regeneration through [member stamina]. Stackable
 ## items fill existing stacks up to max_stack before starting a new one.
@@ -37,6 +37,10 @@ signal weight_changed(total: float, capacity: float)
 @export var grid_size: int = 40
 ## Cells per row; a full bag grows by one row.
 @export var grid_columns: int = 8
+## Keep the authored number of cells even when the grid fills.
+@export var fixed_size: bool = false
+## Accept physical weapons only. Each weapon occupies its own cell.
+@export var weapons_only: bool = false
 
 ## One entry per cell: an ItemStack, or null for an empty cell.
 var _slots: Array[ItemStack] = []
@@ -47,7 +51,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if _slots.size() < grid_size:
+	if fixed_size or _slots.size() < grid_size:
 		_slots.resize(grid_size)
 	if user == null:
 		user = get_parent()
@@ -92,41 +96,41 @@ func has_item(item: ItemData, amount: int = 1) -> bool:
 	return count_of(item) >= amount
 
 
-## Adds [param amount] of [param item]: tops up existing stacks, then fills
-## the first empty cells. Always fits. Returns the amount added.
+## Whether a new stack of this item may be placed in this inventory.
+func accepts_item(item: ItemData) -> bool:
+	return item != null and (not weapons_only or (item is WeaponData and item.id != &"fists"))
+
+
+## Fills existing stacks, then empty cells. Returns the amount that fit.
 func add_item(item: ItemData, amount: int = 1) -> int:
-	if item == null or amount <= 0:
-		return 0
-	var left := _top_up(item, amount)
-	while left > 0:
-		left -= _place(_first_empty(), item, left)
-	item_added.emit(item, amount)
-	_after_change()
-	return amount
+	return add_item_at(-1, item, amount)
 
 
-## Adds [param item] into cell [param index]: an empty cell takes it, a cell
-## with the same stackable item takes what fits, anything left over goes
-## where [method add_item] would put it. Returns the amount added.
+## Prefers [param index] before distributing the rest through the grid.
+## Returns the amount that fit.
 func add_item_at(index: int, item: ItemData, amount: int = 1) -> int:
-	if item == null or amount <= 0:
+	if not accepts_item(item) or amount <= 0:
 		return 0
 	var left := amount
 	var target := get_slot(index)
 	if index >= 0 and index < _slots.size():
 		if target == null:
 			left -= _place(index, item, left)
-		elif target.holds(item):
+		elif not weapons_only and target.holds(item):
 			var put := mini(target.get_space(), left)
 			target.count += put
 			left -= put
-	if left > 0:
-		left = _top_up(item, left)
+	left = _top_up(item, left)
 	while left > 0:
-		left -= _place(_first_empty(), item, left)
-	item_added.emit(item, amount)
-	_after_change()
-	return amount
+		var empty_index := _first_empty()
+		if empty_index < 0:
+			break
+		left -= _place(empty_index, item, left)
+	var added := amount - left
+	if added > 0:
+		item_added.emit(item, added)
+		_after_change()
+	return added
 
 
 ## Moves the stack in cell [param from] to cell [param to]. Onto an empty
@@ -140,7 +144,7 @@ func move_slot(from: int, to: int) -> bool:
 	if target == null:
 		_slots[to] = moving
 		_slots[from] = null
-	elif target.holds(moving.item) and target.get_space() > 0:
+	elif not weapons_only and target.holds(moving.item) and target.get_space() > 0:
 		var put := mini(target.get_space(), moving.count)
 		target.count += put
 		moving.count -= put
@@ -253,7 +257,7 @@ func get_regen_multiplier() -> float:
 ## Fills existing stacks of [param item]; returns what is left over.
 func _top_up(item: ItemData, amount: int) -> int:
 	var left := amount
-	if not item.stackable:
+	if weapons_only or not item.stackable:
 		return left
 	for stack in _slots:
 		if left <= 0:
@@ -268,7 +272,9 @@ func _top_up(item: ItemData, amount: int) -> int:
 ## Puts a new stack of up to [param amount] in empty cell [param index].
 ## Returns how many went in.
 func _place(index: int, item: ItemData, amount: int) -> int:
-	var size := clampi(amount, 1, maxi(item.max_stack, 1)) if item.stackable else 1
+	var size := 1
+	if item.stackable and not weapons_only:
+		size = mini(amount, maxi(item.max_stack, 1))
 	_slots[index] = ItemStack.new(item, size)
 	return size
 
@@ -276,7 +282,7 @@ func _place(index: int, item: ItemData, amount: int) -> int:
 ## First empty cell; grows the grid by a row when there is none.
 func _first_empty() -> int:
 	var index := _slots.find(null)
-	if index != -1:
+	if index != -1 or fixed_size:
 		return index
 	index = _slots.size()
 	_slots.resize(_slots.size() + maxi(grid_columns, 1))

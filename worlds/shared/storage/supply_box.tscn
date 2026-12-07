@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://worlds/shared/storage/supply_box.gd" id="supplies"]
+[ext_resource type="PackedScene" path="res://assets/props/storage/supply_crate/supply_crate.glb" id="crate"]
+[ext_resource type="Script" path="res://components/inventory/inventory_component.gd" id="inventory"]
+[ext_resource type="Script" path="res://components/loot/lootable_component.gd" id="lootable"]
+
+[sub_resource type="BoxShape3D" id="Collision"]
+size = Vector3(0.67, 0.67, 0.67)
+
+[node name="SupplyBox" type="StaticBody3D"]
+script = ExtResource("supplies")
+
+[node name="Crate" parent="." instance=ExtResource("crate")]
+scale = Vector3(4.2, 4.2, 4.2)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.335, 0)
+shape = SubResource("Collision")
+
+[node name="Interact" type="Marker3D" parent="."]
+position = Vector3(0, 0.4, 0.36)
+
+[node name="InventoryComponent" type="Node" parent="."]
+script = ExtResource("inventory")
+grid_size = 4
+grid_columns = 4
+fixed_size = true
+
+[node name="LootableComponent" type="Node" parent="." node_paths=PackedStringArray("inventory", "anchor")]
+script = ExtResource("lootable")
+inventory = NodePath("../InventoryComponent")
+anchor = NodePath("../Interact")
+display_name = "Supply Box"
+verb = "Open"

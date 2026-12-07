@@ -42,6 +42,7 @@ func _ready() -> void:
 ## the player at its PlayerSpawn. The first call also spawns the player.
 func load_world(scene: PackedScene) -> void:
 	if world != null:
+		container_screen.close()
 		remove_child(world)
 		world.queue_free()
 	world = scene.instantiate() as World
