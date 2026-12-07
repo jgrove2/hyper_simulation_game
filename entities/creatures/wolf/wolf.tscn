@@ -1,6 +1,6 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=23 format=3]
 
-[ext_resource type="Script" path="res://entities/creatures/creature.gd" id="1_creature"]
+[ext_resource type="Script" path="res://entities/creatures/wolf/wolf.gd" id="1_creature"]
 [ext_resource type="Resource" path="res://entities/creatures/wolf/wolf_data.tres" id="2_data"]
 [ext_resource type="Script" path="res://components/health/health_component.gd" id="3_health"]
 [ext_resource type="Script" path="res://components/stamina/stamina_component.gd" id="4_stamina"]
@@ -14,18 +14,28 @@
 [ext_resource type="Script" path="res://components/visuals/stun_indicator.gd" id="33_stun_indicator"]
 [ext_resource type="Script" path="res://entities/characters/character_preview.gd" id="34_preview"]
 [ext_resource type="Script" path="res://components/effects/hit_effects_component.gd" id="90_hit_effects"]
+[ext_resource type="Script" path="res://components/control/wolf_controller.gd" id="35_controller"]
+[ext_resource type="Script" path="res://components/weapon/weapon_component.gd" id="36_weapon"]
+[ext_resource type="Script" path="res://components/hitbox/hitbox_component.gd" id="37_hitbox"]
+[ext_resource type="Script" path="res://components/attack/melee_attack_component.gd" id="38_attack"]
+[ext_resource type="Resource" path="res://entities/creatures/wolf/wolf_bite.tres" id="39_bite"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.3
+height = 0.75
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurt"]
+radius = 0.3
 height = 1.5
 
-[node name="Wolf" type="CharacterBody3D" node_paths=PackedStringArray("visual") groups=["animal"]]
+[node name="Wolf" type="CharacterBody3D" node_paths=PackedStringArray("controller", "visual") groups=["animal"]]
 script = ExtResource("1_creature")
 data = ExtResource("2_data")
+controller = NodePath("WolfController")
 visual = NodePath("Model")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.3, 0)
+position = Vector3(0, 0.375, 0)
 shape = SubResource("CapsuleShape3D_body")
 
 [node name="HealthComponent" type="Node" parent="."]
@@ -43,7 +53,7 @@ health = NodePath("../HealthComponent")
 
 [node name="Shape" type="CollisionShape3D" parent="HurtboxComponent"]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.55, 0)
-shape = SubResource("CapsuleShape3D_body")
+shape = SubResource("CapsuleShape3D_hurt")
 
 [node name="MovementComponent" type="Node" parent="." node_paths=PackedStringArray("body", "stamina")]
 script = ExtResource("7_movement")
@@ -83,3 +93,34 @@ model = NodePath("../Model")
 [node name="EditorPreview" type="Node3D" parent="."]
 script = ExtResource("34_preview")
 label_height = 1.2
+
+[node name="WeaponComponent" type="Node" parent="." node_paths=PackedStringArray("stamina", "wielder")]
+script = ExtResource("36_weapon")
+unarmed = ExtResource("39_bite")
+stamina = NodePath("../StaminaComponent")
+wielder = NodePath("..")
+
+[node name="HitboxComponent" type="Node3D" parent="." node_paths=PackedStringArray("own_hurtbox")]
+position = Vector3(0, 0.55, 0)
+script = ExtResource("37_hitbox")
+own_hurtbox = NodePath("../HurtboxComponent")
+target_group = &"player"
+
+[node name="MeleeAttackComponent" type="Node" parent="." node_paths=PackedStringArray("weapon", "hitbox", "facing", "stamina")]
+script = ExtResource("38_attack")
+weapon = NodePath("../WeaponComponent")
+hitbox = NodePath("../HitboxComponent")
+facing = NodePath("../FacingComponent")
+stamina = NodePath("../StaminaComponent")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.5
+target_desired_distance = 0.65
+path_height_offset = 0.5
+
+[node name="WolfController" type="Node" parent="." node_paths=PackedStringArray("body", "agent", "attack")]
+process_physics_priority = -1
+script = ExtResource("35_controller")
+body = NodePath("..")
+agent = NodePath("../NavigationAgent3D")
+attack = NodePath("../MeleeAttackComponent")

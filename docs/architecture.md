@@ -81,9 +81,9 @@ weapon, a hitbox and a melee attack, drawn by a `PixelModel` (a rigged 3D
 model rendered as live pixel art). The player is not special: it is a
 VoidCreature. Every humanoid, player or NPC, is the one shared `Character`
 scene: a VoidCreature with a bag, gear and a brain, made into someone by a
-`CharacterData` Resource (body, look, gear, brain). Animals (the wolf) are plain Creatures
-drawn by a PixelModel, with their own CreatureData and, later, an AI
-controller.
+`CharacterData` Resource (body, look, gear, brain). Wolves and deer use
+`Creature` with a `PixelModel` and their own `CreatureData`. Deer also
+plug a wildlife controller into the brain slot.
 
 ```mermaid
 flowchart TB
@@ -91,7 +91,7 @@ flowchart TB
     CData["CreatureData (.tres)<br/>speed, vitals, pixel size,<br/>hurt flash"]
     VData["VoidData<br/>+ facing ring, model_scene"]
     Void2["VoidCreature (void_creature.gd / .tscn)<br/>+ Weapon, Hitbox, MeleeAttack,<br/>FacingIndicator, PixelModel"]
-    Wolf["Wolf (wolf.tscn)<br/>Creature script, PixelModel"]
+    Wolf["Wolf (wolf.tscn)<br/>Creature, Bite, PixelModel"]
     Brain{{"EntityController (slot)"}}
     VData -- extends --> CData
     Void2 -- extends --> Creature
@@ -100,7 +100,8 @@ flowchart TB
     Brain -- "move / aim / attack / view yaw" --> Creature
     PC2["PlayerController"] -- is a --> Brain
     AI2["NpcController"] -- is a --> Brain
-    AI3["Animal AI (later)"] -. is a .-> Brain
+    AI3["SkittishAnimalController"] -- is a --> Brain
+    AI4["WolfController"] -- is a --> Brain
 ```
 
 ```mermaid
@@ -144,7 +145,7 @@ flowchart TB
     Nav["NavigationRegion3D<br/>(zoo_navigation_mesh.tres)"] -- paths --> AI
     Pickup["ItemPickup<br/>(sword, potions...)"] -- "PickupComponent: F (Ctrl shows loot)" --> Player
     Grass["GrassField<br/>(culled chunks + local trample maps)"] -. "creatures trample<br/>(grass_trampler group)" .-> Player
-    Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, no controller)"]
+    Spawner -- "wolf placeholder → wolf.tscn" --> WolfNode["Wolf<br/>(Creature, WolfController)"]
     GLB["void_male.glb / void_female.glb<br/>(tools/blender/build_void_mh.py)"] --> Model
 ```
 
@@ -197,18 +198,39 @@ flowchart TB
 `entities/creatures/wolf/wolf.tscn` + `wolf_data.tres` · a `Creature`
 drawn by a `PixelModel`
 
-- The zoo's animal. 90 health, 80 stamina,
-  5 m/s, lying capsule collision and hurtbox. No brain: it stands still,
-  flashes when hit and tumbles in one piece (BODY ragdoll) when killed. Has
+- The wolf has 90 health, 80 stamina, a 5 m/s chase speed, an upright movement
+  capsule and a horizontal hurtbox that turns with its facing. It recoils
+  when hit and tumbles in one piece (BODY ragdoll) when killed. It has
   an `EditorPreview` (`CharacterPreview`) like the void NPC: its PixelModel's
   model and its body's name, no warning (it takes no config). In the
   `animal` group. The zoo places it side-on (its FacingComponent's
   `facing` = EAST; FacingComponent now starts `aim_vector` from `facing`).
-- Model: `assets/characters/wolf/wolf.glb` (low-poly, fur in vertex
-  colours, no rig yet), from the wolf thread's `wolf_v2_1555.glb`. The toon
-  shader multiplies albedo by vertex colours when the imported material
-  has `vertex_color_use_as_albedo`. `sprite_pixel_size` 0.01875 gives the
-  same 128 × 128 px capture as the void creatures.
+- `WolfController` waits at the individual spawn point. It notices the
+  player within 4.25 m with a clear line of sight, lowers its head before
+  chasing, and returns home when the player leaves its 9 m territory.
+- `wolf_bite.tres` uses the shared weapon and melee components, with contact
+  0.4 s into the import's attack clip. The wolf's hitbox targets the player
+  group. Player armor, blocking, and parries resolve through the shared hurtbox.
+- Model: `assets/characters/wolf/wolf.glb`, the rigged wolf from
+  Quaternius's Ultimate Animated Animal Pack (CC0). Its idle, walk, and
+  gallop clips loop, and
+  the left hit reaction plays as `hurt`. `sprite_pixel_size` 0.01875 gives
+  the same 128 × 128 px capture as the void creatures.
+  [Original pack](https://quaternius.com/packs/ultimateanimatedanimals.html) ·
+  [GLB distribution](https://poly.pizza/m/P1gU3Qkr9r)
+
+### Deer
+
+`entities/creatures/deer/deer.tscn` inherits `Creature` and uses the rigged
+Quaternius deer (CC0). Its visual states use the model's graze, walk, gallop
+and hit reaction clips. It uses the shared hurtbox and body ragdoll.
+[Asset source](https://poly.pizza/m/T6Cs7tmMHJ)
+
+`SkittishAnimalController` chooses reachable wander destinations near the
+spawn on the navigation mesh. It flees when the player comes within 4.5 m,
+looks back once it is at least 8 m away, and resumes grazing after 2 s.
+`%DeerSpawner` places two deer in Game Zoo's southeast meadow and respawns
+them 15 s after death.
 
 ### VoidCreature
 
@@ -604,7 +626,8 @@ uses).
   the player and attacks and blocks go that way. Standing at ease it has no
   aim, so the camera looks around a still player. Attack is the
   `attack` action (left mouse button, right trigger).
-- `NpcController` (below) plugs into the same slot; animal AI will too.
+- `NpcController` (below), `WolfController`, and `SkittishAnimalController`
+  plug into the same slot.
 
 ### NpcController
 
@@ -665,7 +688,7 @@ stateDiagram-v2
 - Navigation: a NavigationAgent3D, repathing every `repath_interval`
   (0.2 s). With no navigation map (or no path) and for the last bit of a
   path it walks straight. The agent's avoidance steers around other agents
-  (NPCs); the player and the wolf are not agents. Off when dead.
+  (humanoid NPCs and wildlife). The player does not use an agent.
 
 ### Character, CharacterData and Loadout
 
@@ -698,7 +721,7 @@ stateDiagram-v2
   `player_body.tres` with the facing ring), `void_npc/` (the generic void
   NPC: the shared `character.tscn` with body `void_npc_body.tres`; each kind
   of void NPC is a CharacterData under `void_npc/configs/`) and
-  `wolf/wolf.tres` (scene `wolf.tscn`, no brain).
+  `wolf/wolf.tres` (scene `wolf.tscn`, which supplies its own controller).
 - `void_npc/void_npc.tscn`: the generic void NPC scene, inherited from
   `character.tscn` with body `void_npc_body.tres` and an `EditorPreview`
   (`CharacterPreview`, `entities/characters/character_preview.gd`, a
@@ -1851,14 +1874,15 @@ button so keyboard and gamepad work without a mouse.
     all). The camp is 36 m from the spawn, well outside notice range.
   - `Arena02` "Wolves": `%WolfSpawner`, a pack of three (`max_alive` 3) spread
     3.5 m round the arena centre at least 2 m apart, side-on (`facing` EAST); a
-    dead wolf comes back after 10 s. The wolves are passive.
+    dead wolf comes back after 10 s. The wolves defend their territory.
   - `Arena03` to `Arena12` are empty and signed "Arena N: empty".
+- `%DeerSpawner` spawns two skittish deer in the southeast meadow at (16, 0, 12).
 - `%Navigation` (NavigationRegion3D) uses `zoo_navigation_mesh.tres`, baked
   from the static colliders in the `navigation_source` group (Ground, Edge,
   Props and Rocks; agent radius 0.5 m). Bake it again after moving a crate or
   rock: `godot --headless --path . -s tools/godot/bake_zoo_navigation.gd`.
-  The mesh floats 0.5 m over the ground; the NPC's agent has
-  `path_height_offset` 0.5 for that.
+  The mesh floats 0.5 m over the ground, so the agents use
+  `path_height_offset` 0.5.
 - `tools/godot/capture_zoo_overview.gd` renders a top-down overview, the
   training ground and the two filled arenas (needs a window).
 
@@ -2037,7 +2061,7 @@ so a failing test never hides the tests after it in its suite.
    windows, parry stun.~~ Done: ParryComponent, OffHandComponent (block,
    guard break), StunComponent, NPC parries and shield guard.
 3. Dodge (sidestep) with weight-based distance.
-4. Wolf bite as a natural-weapon `WeaponData`.
+4. ~~Wolf bite as a natural-weapon `WeaponData`.~~ Done.
 5. ~~Inventory and equipment slots, consumables (potions, food).~~ Done (basic):
    see Inventory and equipment. Later: clothing visuals from
    `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and

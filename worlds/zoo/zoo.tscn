@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="void_npc"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="dummy"]
 [ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="wolf"]
+[ext_resource type="PackedScene" path="res://entities/creatures/deer/deer.tscn" id="deer"]
 [ext_resource type="PackedScene" path="res://entities/pickups/item_pickup.tscn" id="pickup"]
 [ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="sword"]
 [ext_resource type="Resource" path="res://items/weapons/generic_dagger.tres" id="dagger"]
@@ -114,7 +115,7 @@ size = Vector3(3.4, 0.08, 0.08)
 
 [node name="Zoo" type="Node3D"]
 script = ExtResource("world")
-hint = "The training ground in the middle has a void dummy to hit (it gets back up) and every weapon, potion, bread and garment on the ground, with the iron weapon models on a rack. Twelve arenas ring it: Arena 1, due north, holds a void camp and Arena 2, north-east, a wolf pack; the other ten are empty."
+hint = "The central training ground has a practice dummy, weapons, supplies, and clothing. Arena 1 to the north holds a void camp. Arena 2 to the northeast has territorial wolves. Look for deer in the southeast meadow."
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -146,6 +147,18 @@ navigation_mesh = ExtResource("navmesh")
 [node name="PlayerSpawn" type="Marker3D" parent="."]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6.5)
+
+[node name="DeerSpawner" parent="." instance=ExtResource("spawner")]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 12)
+facing = 3
+max_alive = 2
+respawn_on_death = true
+spawn_delay = 15.0
+spread_radius = 2.0
+min_separation = 1.75
+
+[node name="Deer" parent="DeerSpawner" instance=ExtResource("deer")]
 
 [node name="TrainingGround" type="Node3D" parent="." node_paths=PackedStringArray("grass_field")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)

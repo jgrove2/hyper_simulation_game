@@ -5,8 +5,8 @@ extends Node
 ## to attack; it never reads devices or AI itself.
 ##
 ## This base class stands still. PlayerController reads the player's
-## devices and NpcController is the hostile humanoid AI; animal AI will plug
-## into the same slot. Each button can be forced with its *_override
+## devices. NpcController and WolfController handle combat AI, and
+## SkittishAnimalController handles fleeing wildlife. Each button can be forced with its *_override
 ## variable (tests, cutscenes).
 
 ## When not null, returned instead of the real move input (tests, cutscenes).
