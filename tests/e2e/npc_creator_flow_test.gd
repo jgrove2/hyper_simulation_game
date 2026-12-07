@@ -37,6 +37,8 @@ func test_author_npc_from_main_menu_and_return_from_zoo() -> void:
 	var main_hand := creator.get_node("%Slots").get_child(1) as OptionButton
 	_choose_item(main_hand, SWORD)
 	assert_object(appearance.preview.body.weapon.weapon).is_same(SWORD)
+	var preview_rim := appearance.preview.body.visual.void_rim_strength
+	assert_float(preview_rim).is_greater(0.0)
 	creator.get_node("%AddBag").pressed.emit()
 	var bag_row := creator.get_node("%BagRows").get_child(0)
 	_choose_item(bag_row.get_child(0), BREAD)
@@ -55,6 +57,8 @@ func test_author_npc_from_main_menu_and_return_from_zoo() -> void:
 	assert_str(npc.get_display_name()).is_equal("Gate Guard")
 	assert_str(npc.data.model_scene.resource_path).ends_with("void_female.glb")
 	assert_object(npc.weapon.weapon).is_same(SWORD)
+	assert_float(npc.visual.void_rim_strength).is_equal(preview_rim)
+	assert_float(npc.visual.void_rim_width).is_equal(appearance.preview.body.visual.void_rim_width)
 	assert_int(npc.inventory.count_of(BREAD)).is_equal(2)
 	assert_int(npc.inventory.count_of(POTION)).is_equal(3)
 	game.pause_menu.main_menu_button.pressed.emit()

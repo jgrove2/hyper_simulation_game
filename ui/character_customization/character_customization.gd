@@ -116,9 +116,6 @@ func _select_eye_color(color: Color) -> void:
 
 func _refresh_body() -> void:
 	preview.show_body(_look.make_body(base_body), _look.appearance)
-	# Bring out facial details under the preview lighting.
-	preview.body.visual.void_rim_width = 0.68
-	preview.body.visual.void_rim_strength = 0.7
 	_set_close_up(%CloseUp.button_pressed)
 	look_changed.emit()
 

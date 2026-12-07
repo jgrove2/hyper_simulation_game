@@ -369,10 +369,10 @@ and `pixel_display.gdshader`
 - The void's skin reflects no light. PixelModel gives every surface whose
   imported material is named `void_surface` (`void_creature.tscn` sets
   `&"void_skin"`) the void skin instead of toon shading: flat unshaded
-  black (no bands, highlights, received shadows or fog). The default
-  `void_rim_strength` is 0: pure black, as Justin asked on 2026-12-04.
-  Above 0 it adds a fresnel rim in `void_rim_color` (#8a3cff) with a slow
-  noise pulse (and the pixel outline takes the rim colour).
+  black (no bands, highlights, received shadows or fog) with a violet
+  Fresnel rim and a slow noise pulse. `VoidData` provides the rim strength
+  and width for both gameplay and the character preview. A strength of 0
+  turns it off. The pixel outline takes the rim colour.
   The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
   use `void_skin`, so beards and hair turn void too.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
