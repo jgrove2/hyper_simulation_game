@@ -1,11 +1,9 @@
 class_name DropOnDeathComponent
 extends Node
 ## When its creature dies, what it held falls to the ground and what it wore
-## goes into its bag, ready to be looted.
+## or had stowed goes into its bag, ready to be looted.
 ##
-## The main-hand weapon and the off-hand shield are taken off and dropped as
-## ItemPickups from where the model held them (in the hand, or on the back if
-## holstered), so they tumble down beside the body. Other worn items (armour)
+## Drawn weapons and shields become ItemPickups beside the body. Stowed and worn items
 ## go into [member inventory] when [member stow_worn_items] is on, so the
 ## corpse's LootableComponent shows them. Fists drop nothing.
 
@@ -17,12 +15,13 @@ signal dropped(pickups: Array[ItemPickup])
 @export var inventory: InventoryComponent
 ## Optional: where the weapon is drawn on the model.
 @export var weapon_visual: WeaponVisualComponent
+@export var shield_visual: ShieldVisualComponent
 ## The creature. Defaults to the parent; dropped items are added to its parent.
 @export var body: Node3D
 @export var pickup_scene: PackedScene = preload("res://entities/pickups/item_pickup.tscn")
 ## Drop the weapon and shield to the ground.
 @export var drop_hand_items: bool = true
-## Put armour and other worn items in the bag.
+## Put stowed and worn items in the bag.
 @export var stow_worn_items: bool = true
 ## Sideways speed of a dropped item, m/s (plus a little lift).
 @export var toss_speed: float = 1.0
@@ -41,23 +40,19 @@ func _ready() -> void:
 
 ## Drops the hand items and stows the rest now. Returns the pickups.
 func drop_now() -> Array[ItemPickup]:
+	_capture_hand_items()
+	return _drop_captured_items()
+
+
+func _drop_captured_items() -> Array[ItemPickup]:
 	var pickups: Array[ItemPickup] = []
 	if equipment == null or body == null or not body.is_inside_tree():
 		return pickups
 	if drop_hand_items:
-		for slot in [EquipmentComponent.Slot.MAIN_HAND, EquipmentComponent.Slot.OFF_HAND]:
-			var item := equipment.get_equipped(slot)
-			if (
-				item == null
-				or (slot == EquipmentComponent.Slot.OFF_HAND and not item is ShieldData)
-			):
-				continue
-			var at: Transform3D = _drop_points.get(slot, _fallback_transform(1.0))
-			# Off the body without passing through the bag.
-			equipment.unequip(slot)
-			if inventory != null:
-				inventory.remove_item(item, 1)
-			pickups.append(_spawn(item, at))
+		for slot: int in _drop_points:
+			var item := equipment.remove_equipped(slot)
+			if item != null:
+				pickups.append(_spawn(item, _drop_points[slot]))
 	if stow_worn_items:
 		for slot in EquipmentComponent.Slot.values():
 			if equipment.get_equipped(slot) != null:
@@ -69,14 +64,22 @@ func drop_now() -> Array[ItemPickup]:
 
 
 func _on_died() -> void:
+	_capture_hand_items()
+	_drop_captured_items.call_deferred()
+
+
+func _capture_hand_items() -> void:
 	_drop_points.clear()
-	if equipment == null:
+	if equipment == null or weapon_visual == null:
 		return
-	if equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND) != null:
-		_drop_points[EquipmentComponent.Slot.MAIN_HAND] = _weapon_transform()
-	if equipment.get_equipped(EquipmentComponent.Slot.OFF_HAND) is ShieldData:
-		_drop_points[EquipmentComponent.Slot.OFF_HAND] = _fallback_transform(0.9)
-	drop_now.call_deferred()
+	if weapon_visual.drawn and equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND) != null:
+		_drop_points[EquipmentComponent.Slot.MAIN_HAND] = _held_transform(weapon_visual.get_weapon_nodes(), 1.0)
+	if (
+		weapon_visual.drawn
+		and equipment.get_equipped(EquipmentComponent.Slot.OFF_HAND) is ShieldData
+	):
+		var nodes: Array[Node3D] = shield_visual.get_shield_nodes() if shield_visual != null else []
+		_drop_points[EquipmentComponent.Slot.OFF_HAND] = _held_transform(nodes, 0.9)
 
 
 func _spawn(item: ItemData, at: Transform3D) -> ItemPickup:
@@ -111,17 +114,16 @@ func _spawn(item: ItemData, at: Transform3D) -> ItemPickup:
 
 ## The held weapon's place in the game world (its model in the world, not the
 ## pixel-art capture copy), else a point in front of the chest.
-func _weapon_transform() -> Transform3D:
-	if weapon_visual != null:
-		for node in weapon_visual.get_weapon_nodes():
-			if (
-				is_instance_valid(node)
-				and node.is_inside_tree()
-				and node.get_viewport() == body.get_viewport()
-			):
-				var place := node.global_transform
-				return Transform3D(place.basis.orthonormalized(), place.origin)
-	return _fallback_transform(1.0)
+func _held_transform(nodes: Array[Node3D], height: float) -> Transform3D:
+	for node in nodes:
+		if (
+			is_instance_valid(node)
+			and node.is_inside_tree()
+			and node.get_viewport() == body.get_viewport()
+		):
+			var place := node.global_transform
+			return Transform3D(place.basis.orthonormalized(), place.origin)
+	return _fallback_transform(height)
 
 
 func _fallback_transform(height: float) -> Transform3D:

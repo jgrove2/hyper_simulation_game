@@ -1,0 +1,269 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/admin/npc_creator.gd" id="1_creator"]
+[ext_resource type="PackedScene" path="res://ui/character_customization/character_customization.tscn" id="2_editor"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
+bg_color = Color(0.09, 0.096, 0.132, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[node name="NpcCreator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_creator")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.045, 0.047, 0.068, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Margin/Layout/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "NPC Creator"
+
+[node name="Spacer" type="Control" parent="Margin/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Library" type="OptionButton" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 34)
+fit_to_longest_item = false
+
+[node name="New" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "New"
+
+[node name="Duplicate" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Duplicate"
+
+[node name="Content" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Panel" type="PanelContainer" parent="Margin/Layout/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(508, 0)
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Inset" type="MarginContainer" parent="Margin/Layout/Content/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Tabs" type="TabContainer" parent="Margin/Layout/Content/Panel/Inset"]
+unique_name_in_owner = true
+layout_mode = 2
+tab_0/title = "Profile & Gear"
+
+[node name="ProfileAndGear" type="ScrollContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="VBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+
+[node name="Identity" type="Label" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "Identity"
+
+[node name="DisplayName" type="LineEdit" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "NPC name"
+max_length = 64
+
+[node name="Named" type="CheckButton" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Named NPC"
+tooltip_text = "Leave off for a reusable generic template."
+
+[node name="Behavior" type="OptionButton" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DropsLoot" type="CheckButton" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Corpse can be looted"
+
+[node name="Gear" type="Label" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "Equipped Gear"
+
+[node name="Slots" type="GridContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 4
+
+[node name="Drawn" type="CheckButton" parent="Margin/Layout/Content/Panel/Inset/Tabs/ProfileAndGear/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Start with gear drawn"
+
+[node name="Inventory" type="ScrollContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs"]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="VBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+
+[node name="BagHeader" type="HBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/BagHeader"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "Guaranteed Inventory"
+
+[node name="Spacer" type="Control" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/BagHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="AddBag" type="Button" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/BagHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Add Item"
+
+[node name="BagRows" type="VBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PoolHeader" type="HBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/PoolHeader"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "Inventory Loot Pool"
+
+[node name="Spacer" type="Control" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/PoolHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="AddPool" type="Button" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields/PoolHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Add Item"
+
+[node name="PoolHelp" type="Label" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Each entry rolls at spawn · Chance / Min / Max"
+
+[node name="PoolRows" type="VBoxContainer" parent="Margin/Layout/Content/Panel/Inset/Tabs/Inventory/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Appearance" instance=ExtResource("2_editor") parent="Margin/Layout/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(490, 0)
+size_flags_horizontal = 3
+embedded = true
+
+[node name="Footer" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Back" type="Button" parent="Margin/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Back"
+
+[node name="Status" type="Label" parent="Margin/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="Save" type="Button" parent="Margin/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Save NPC"
+
+[node name="Export" type="Button" parent="Margin/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Export .tres"
+
+[node name="Test" type="Button" parent="Margin/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+text = "Test in Zoo"
+
+[node name="Discard" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Discard draft changes?"
+initial_position = 2
+dialog_text = "Changes since the last save will be lost."
+ok_button_text = "Discard"
+
+[node name="ExportDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Export NPC Definition"
+initial_position = 2
+file_mode = 4
+access = 2
+filters = PackedStringArray("*.tres ; Godot resource")

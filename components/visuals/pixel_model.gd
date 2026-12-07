@@ -757,7 +757,7 @@ func end_ragdoll() -> void:
 ## sends skeleton_updated, so this is the place to copy it.
 func _on_simulation_updated() -> void:
 	var skeleton := get_simulation_skeleton()
-	if not _ragdolling or skeleton == null:
+	if not _ragdolling or skeleton == null or not skeleton.is_inside_tree():
 		return
 	_read_ragdoll(skeleton)
 	_write_poses(get_capture_skeleton())

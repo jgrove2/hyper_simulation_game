@@ -86,12 +86,11 @@ func test_drawn_weapon_falls_from_the_hand() -> void:
 	assert_int(_npc.inventory.count_of(SWORD)).is_equal(0)
 
 
-func test_holstered_weapon_drops_too() -> void:
+func test_holstered_weapon_goes_into_the_bag() -> void:
 	assert_bool(_npc.weapon_visual.drawn).is_false()
 	await _kill_and_wait()
-	var pickups := _pickups()
-	assert_int(pickups.size()).is_equal(1)
-	assert_object(pickups[0].item).is_same(SWORD)
+	assert_array(_pickups()).is_empty()
+	assert_int(_npc.inventory.count_of(SWORD)).is_equal(1)
 
 
 func test_worn_items_go_into_the_bag_and_corpse_opens() -> void:
@@ -110,6 +109,7 @@ func test_worn_items_go_into_the_bag_and_corpse_opens() -> void:
 func test_shield_drops_with_the_weapon() -> void:
 	_npc.inventory.add_item(SHIELD)
 	_npc.equipment.equip(SHIELD)
+	_npc.weapon_visual.draw(false)
 	await _kill_and_wait()
 	var items: Array = _pickups().map(func(p: ItemPickup) -> ItemData: return p.item)
 	assert_array(items).contains_exactly_in_any_order([SWORD, SHIELD])
@@ -132,3 +132,19 @@ func test_dropped_weapon_ignores_the_corpse_and_lands() -> void:
 		if pickup.is_settled():
 			break
 	assert_bool(pickup.is_settled()).is_true()
+
+
+func test_stowed_shield_goes_into_the_bag() -> void:
+	_npc.inventory.add_item(SHIELD)
+	_npc.equipment.equip(SHIELD)
+	await _kill_and_wait()
+	assert_array(_pickups()).is_empty()
+	assert_int(_npc.inventory.count_of(SHIELD)).is_equal(1)
+
+
+func test_ground_drop_preserves_extra_copy_in_bag() -> void:
+	_npc.inventory.add_item(SWORD)
+	_npc.weapon_visual.draw(false)
+	await _kill_and_wait()
+	assert_int(_npc.inventory.count_of(SWORD)).is_equal(1)
+	assert_int(_pickups().size()).is_equal(1)
