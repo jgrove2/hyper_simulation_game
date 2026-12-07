@@ -120,8 +120,9 @@ func test_the_linen_cloak_is_cloth_with_its_hood_always_up() -> void:
 	assert_bool(creature.clothing.covers_hair()).is_true()
 	assert_int(hood_signals.size()).is_equal(1)
 	var nodes := creature.clothing.get_slot_nodes(CLOAK)
-	# The cape once (game world), the hood on both model copies.
-	assert_int(nodes.size()).is_equal(3)
+	# The cape once (game world), the hood and the clasp on both model copies.
+	assert_int(nodes.size()).is_equal(5)
+	assert_int(creature.find_children("Clothing_*_clasp", "", true, false).size()).is_equal(2)
 	var cloaks := nodes.filter(func(node: Node) -> bool: return node is ClothCloak)
 	assert_int(cloaks.size()).is_equal(1)
 	var material := (cloaks[0] as ClothCloak).material_override as ShaderMaterial
@@ -133,6 +134,7 @@ func test_the_linen_cloak_is_cloth_with_its_hood_always_up() -> void:
 	assert_int(hood_signals.size()).is_equal(3)
 	assert_int(creature.find_children("Clothing_*_cloth", "", true, false).size()).is_equal(0)
 	assert_int(creature.find_children("Clothing_*_hood", "", true, false).size()).is_equal(0)
+	assert_int(creature.find_children("Clothing_*_clasp", "", true, false).size()).is_equal(0)
 	creature.free()
 
 
@@ -174,7 +176,7 @@ func _cloth_of(creature: VoidCreature) -> ClothCloak:
 
 func _hoods_of(creature: VoidCreature) -> Array:
 	return creature.clothing.get_slot_nodes(CLOAK).filter(
-		func(node: Node) -> bool: return node.has_meta(&"cloth_hood")
+		func(node: Node) -> bool: return node.has_meta(&"cloth_hood") and node.name.ends_with("_hood")
 	)
 
 
@@ -228,7 +230,7 @@ func test_equipping_through_the_equipment_component_dresses_the_character() -> v
 	var clothing := character.get_node("ClothingVisualComponent") as ClothingVisualComponent
 	assert_bool(equipment.equip(CAPE)).is_true()
 	assert_object(equipment.get_equipped(CLOAK)).is_same(CAPE)
-	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(3)
+	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(5)
 	equipment.unequip(CLOAK)
 	assert_int(clothing.get_slot_nodes(CLOAK).size()).is_equal(0)
 	character.free()

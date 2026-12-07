@@ -10,7 +10,7 @@ extends Resource
 
 @export_group("Cut")
 ## Colours at the shoulders and at the hem, blended down the cape.
-@export var top_color: Color = Color("33363d")
+@export var top_color: Color = Color("363940")
 @export var hem_color: Color = Color("24262b")
 ## Where the hem hangs, as a fraction of the hip height above the feet
 ## (0 = the ground, 1 = the hips).
@@ -19,7 +19,7 @@ extends Resource
 @export_range(0.3, 1.5) var top_width: float = 1.35
 ## How far round the shoulders the top edge reaches, in degrees from the
 ## middle of the back (90 = the top of the shoulders).
-@export_range(20.0, 130.0) var top_wrap_degrees: float = 125.0
+@export_range(20.0, 170.0) var top_wrap_degrees: float = 150.0
 ## Half the hem's width over half the top edge's width.
 @export_range(1.0, 3.0) var flare: float = 1.45
 ## How far the hem stands off the back, in metres, beyond the top edge's depth.
@@ -34,6 +34,8 @@ extends Resource
 @export var hood: bool = true
 ## The hood is always up while the cape is worn (the toggle does nothing).
 @export var hood_always_up: bool = true
+## A cord tied between two leather tabs at the throat (ClothHood.create_clasp).
+@export var clasp: bool = true
 @export var hood_color: Color = Color("363940")
 ## Scales the hood round the head (1 = loose on void_male's skull).
 @export_range(0.8, 1.5) var hood_size: float = 0.92

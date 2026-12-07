@@ -260,8 +260,8 @@ func _attach_cloth(item: EquipmentData) -> Array:
 
 
 ## Puts the cloth cape's hood (ClothHood), up or down as [member hood_up]
-## (always up if the cape says so), on every model copy, like a skinned
-## garment.
+## (always up if the cape says so), and its clasp on every model copy, like
+## skinned garments.
 func _attach_cloth_hood(item: EquipmentData) -> Array:
 	var nodes: Array = []
 	for copy in model.get_model_copies():
@@ -280,6 +280,15 @@ func _attach_cloth_hood(item: EquipmentData) -> Array:
 		if material != null:
 			material.shader = CLOTH_SHADER
 		nodes.append(hood)
+		if item.cloth.clasp:
+			var clasp := ClothHood.create_clasp(item.cloth, skeleton)
+			clasp.name = "Clothing_%s_clasp" % item.id
+			# Swapped with the hood (it never changes, but stays with it).
+			clasp.set_meta(&"cloth_hood", true)
+			skeleton.add_child(clasp)
+			clasp.skeleton = clasp.get_path_to(skeleton)
+			model.dress(clasp, copy[1])
+			nodes.append(clasp)
 	return nodes
 
 

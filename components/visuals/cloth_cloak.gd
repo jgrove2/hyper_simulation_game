@@ -9,8 +9,9 @@ extends MeshInstance3D
 ## from the skeleton's rest pose, so one ClothCloakData fits every body:
 ## - the top row is pinned to UpperChest (the middle of the back) and
 ##   Left/RightShoulder (the ends over the shoulders), so the cape turns,
-##   leans and shrugs with the torso; with a hood the top row is the hood
-##   mantle's edge and rides on UpperChest like the mantle;
+##   leans and shrugs with the torso; with a hood the sheet starts at the
+##   hood's neck ring and its rows over the shoulders are pinned too, all
+##   riding on UpperChest like the hood's ring;
 ## - capsules round the spine, hips, legs and arms push the cloth out of the
 ##   body, so a swinging arm or a stride moves the cape instead of passing
 ##   through it; the hem also stays above the wearer's feet.
@@ -55,6 +56,8 @@ var simulate_off_screen: bool = false
 
 var _columns: int = 0
 var _rows: int = 0
+## The first this many points are pinned (whole top rows).
+var _pinned: int = 0
 ## Points in skeleton rest space (top row first), now and a step ago (world).
 var _rest: PackedVector3Array = []
 var _pos: PackedVector3Array = []
@@ -109,8 +112,9 @@ func _ready() -> void:
 	global_transform = Transform3D.IDENTITY
 	_anchor = rig.find_bone(ANCHOR_BONE)
 	_columns = data.columns
-	_rows = data.rows
 	_rest = rest_points(data, rig)
+	_rows = _rest.size() / _columns
+	_pinned = pinned_rows(data, rig) * _columns
 	_build_sheet()
 	_build_links()
 	_build_pins()
@@ -177,6 +181,11 @@ func get_points() -> PackedVector3Array:
 	return _pos
 
 
+## How many of [method get_points] (the first ones) are pinned to the body.
+func get_pinned_count() -> int:
+	return _pinned
+
+
 ## Collider segments this step in the world: [start, end, radius] each (a
 ## sphere has start == end).
 func get_colliders() -> Array:
@@ -189,7 +198,9 @@ func get_colliders() -> Array:
 ## The cape's points in [param on_skeleton]'s rest space, top row first: a
 ## sheet whose top edge curves round the back of the neck between the
 ## shoulders and which widens and stands off the back towards the hem. With
-## a hood the top edge is the hood's mantle edge (ClothHood.mantle_edge).
+## a hood it starts two rows higher, at the hood's neck ring, and lies over
+## the shoulders out to ClothHood.mantle_edge before it hangs (the first
+## [method pinned_rows] rows are pinned).
 static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> PackedVector3Array:
 	var hips := _rest_origin(on_skeleton, &"Hips")
 	var neck := _rest_origin(on_skeleton, &"Neck")
@@ -205,6 +216,16 @@ static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> 
 	var wrap := deg_to_rad(cloak_data.top_wrap_degrees)
 	var hooded := cloak_data.hood and ClothHood.fits(on_skeleton)
 	var points := PackedVector3Array()
+	if hooded:
+		# One sheet with the hood: it starts at the hood's neck ring and lies
+		# over the shoulders (rising over them halfway) out to the mantle
+		# edge, where the hanging part begins.
+		for t: float in [0.0, 0.5]:
+			for column in cloak_data.columns:
+				var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
+				var ring := ClothHood.neck_ring_point(cloak_data, on_skeleton, angle)
+				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
+				points.append(ring.lerp(edge, t) + Vector3(0.0, sin(t * PI) * 0.04 * body_scale, 0.0))
 	for row in cloak_data.rows:
 		var v := float(row) / float(cloak_data.rows - 1)
 		var spread := pow(v, 0.8)
@@ -215,12 +236,20 @@ static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> 
 			var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
 			var point := Vector3(sin(angle) * radius_x, y, neck.z - cos(angle) * radius_z)
 			if hooded:
-				# Hang from the hood's mantle edge, easing into the cut below.
+				# Hang from the mantle edge, easing into the cut below.
 				var top := Vector3(sin(angle) * half_width, top_y, neck.z - cos(angle) * top_depth)
 				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
 				point += (edge - top) * pow(1.0 - v, 2.0)
 			points.append(point)
 	return points
+
+
+## How many rows of the cut for [param on_skeleton] are pinned: the top
+## edge, or with a hood the neck ring and the row halfway over the
+## shoulders. The row at the shoulder tips is free, so a raised arm lifts it
+## instead of poking through.
+static func pinned_rows(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> int:
+	return 2 if cloak_data.hood and ClothHood.fits(on_skeleton) else 1
 
 
 static func _rest_origin(on_skeleton: Skeleton3D, bone: StringName) -> Vector3:
@@ -296,19 +325,20 @@ func _link(a: int, b: int, stiffness: float) -> void:
 func _build_pins() -> void:
 	var left := rig.find_bone(&"LeftShoulder")
 	var right := rig.find_bone(&"RightShoulder")
-	for column in _columns:
-		var u := float(column) / float(_columns - 1)
+	var hooded := _pinned > _columns
+	for i in _pinned:
+		var u := float(i % _columns) / float(_columns - 1)
 		# The middle of the back follows the upper chest, the ends the
-		# shoulders (+X is the body's left in a humanoid rest pose).
-		# Under a hood the whole top edge rides on the upper chest, as the
-		# hood's mantle does, so the two never part.
+		# shoulders (+X is the body's left in a humanoid rest pose). Under a
+		# hood everything pinned rides on the upper chest, as the hood's neck
+		# ring does, so the two never part.
 		var bone := _anchor
-		if absf(u - 0.5) > 0.3 and not (data.hood and ClothHood.fits(rig)):
-			bone = left if _rest[column].x > 0.0 else right
+		if absf(u - 0.5) > 0.3 and not hooded:
+			bone = left if _rest[i].x > 0.0 else right
 			if bone == -1:
 				bone = _anchor
 		_pin_bones.append(bone)
-		_pin_offsets.append(rig.get_bone_global_rest(bone).affine_inverse() * _rest[column])
+		_pin_offsets.append(rig.get_bone_global_rest(bone).affine_inverse() * _rest[i])
 
 
 func _build_colliders() -> void:
@@ -334,7 +364,7 @@ func _integrate(delta: float, carry: Vector3) -> void:
 	var keep := 1.0 - data.damping
 	var pos := _pos
 	var prev := _prev
-	for i in range(_columns, pos.size()):
+	for i in range(_pinned, pos.size()):
 		var p := pos[i]
 		var velocity := (p - prev[i]) * keep
 		prev[i] = p + carry
@@ -344,8 +374,8 @@ func _integrate(delta: float, carry: Vector3) -> void:
 
 
 func _place_pins() -> void:
-	for column in _columns:
-		_pos[column] = _bone_world(_pin_bones[column]) * _pin_offsets[column]
+	for i in _pinned:
+		_pos[i] = _bone_world(_pin_bones[i]) * _pin_offsets[i]
 
 
 func _place_colliders() -> void:
@@ -378,7 +408,7 @@ func _relax() -> void:
 	var link_b := _link_b
 	var lengths := _link_length
 	var stiffness := _link_stiffness
-	var pinned := _columns
+	var pinned := _pinned
 	for k in link_a.size():
 		var a := link_a[k]
 		var b := link_b[k]
@@ -402,7 +432,7 @@ func _relax() -> void:
 ## Pushes the cloth out of the near colliders and above the floor.
 func _collide() -> void:
 	var pos := _pos
-	var pinned := _columns
+	var pinned := _pinned
 	var count := pos.size()
 	for c in _near_colliders:
 		var a := _segment_a[c]
