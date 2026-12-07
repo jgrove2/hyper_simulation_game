@@ -35,19 +35,33 @@ const TELEPORT_DISTANCE := 1.0
 const REFERENCE_HIP_HEIGHT := 0.81
 ## The bone the cape hangs from.
 const ANCHOR_BONE := &"UpperChest"
-## Colliders: [bone, tip bone or "" for a sphere, ClothCloakData radius].
+## Colliders: [bone, tip bone or "" for a sphere, ClothCloakData radius,
+## arm]. The first is the torso, the body's axis for the arms. An arm keeps
+## the cloth on its outside (away from the torso), so an arm swinging inside
+## a closed cloak carries the cloth along instead of passing through it; the
+## forearm reaches past the wrist over the hand.
 const COLLIDERS: Array = [
-	[&"Spine", &"Neck", &"torso_radius"],
-	[&"Hips", &"", &"hips_radius"],
-	[&"LeftUpperLeg", &"LeftLowerLeg", &"upper_leg_radius"],
-	[&"RightUpperLeg", &"RightLowerLeg", &"upper_leg_radius"],
-	[&"LeftLowerLeg", &"LeftFoot", &"lower_leg_radius"],
-	[&"RightLowerLeg", &"RightFoot", &"lower_leg_radius"],
-	[&"LeftUpperArm", &"LeftLowerArm", &"upper_arm_radius"],
-	[&"RightUpperArm", &"RightLowerArm", &"upper_arm_radius"],
-	[&"LeftLowerArm", &"LeftHand", &"lower_arm_radius"],
-	[&"RightLowerArm", &"RightHand", &"lower_arm_radius"],
+	[&"Spine", &"Neck", &"torso_radius", false],
+	[&"Hips", &"", &"hips_radius", false],
+	[&"LeftUpperLeg", &"LeftLowerLeg", &"upper_leg_radius", false],
+	[&"RightUpperLeg", &"RightLowerLeg", &"upper_leg_radius", false],
+	[&"LeftLowerLeg", &"LeftFoot", &"lower_leg_radius", false],
+	[&"RightLowerLeg", &"RightFoot", &"lower_leg_radius", false],
+	[&"LeftUpperArm", &"LeftLowerArm", &"upper_arm_radius", true],
+	[&"RightUpperArm", &"RightLowerArm", &"upper_arm_radius", true],
+	[&"LeftLowerArm", &"LeftHand", &"lower_arm_radius", true],
+	[&"RightLowerArm", &"RightHand", &"lower_arm_radius", true],
 ]
+## How far a forearm collider runs on past the wrist, as a share of the
+## forearm, so it covers the hand.
+const HAND_REACH := 0.45
+## How far behind an arm (towards the torso) cloth is still pulled out over
+## it, in metres; cloth further in belongs to the far side of the body.
+const ARM_SHADOW := 0.3
+## An arm further forward than this (the cosine between the body's front
+## and the way out to the arm) is out through the open front: the cloth
+## only collides with it.
+const FORWARD_LIMIT := 0.45
 
 var data: ClothCloakData
 var rig: Skeleton3D
@@ -84,6 +98,8 @@ var _collider_bones: PackedInt32Array = []
 var _collider_tips: PackedInt32Array = []
 var _collider_radii: PackedFloat32Array = []
 var _collider_offsets: PackedVector3Array = []
+## 1 for an arm (cloth kept on its outside), 0 otherwise.
+var _collider_arms: PackedByteArray = []
 ## Collider segments this step, in the world.
 var _segment_a: PackedVector3Array = []
 var _segment_b: PackedVector3Array = []
@@ -389,6 +405,7 @@ func _build_colliders() -> void:
 			continue
 		_collider_bones.append(bone)
 		_collider_tips.append(tip)
+		_collider_arms.append(1 if entry[3] else 0)
 		_collider_radii.append(float(data.get(entry[2])) * body_scale + data.thickness)
 		# The seat sticks out behind and under the hip joint.
 		var offset := Vector3(0.0, -0.02, -0.03) * body_scale if tip == -1 else Vector3.ZERO
@@ -435,6 +452,8 @@ func _place_colliders() -> void:
 		_segment_a[i] = start * _collider_offsets[i]
 		var tip := _collider_tips[i]
 		_segment_b[i] = _bone_world(tip).origin if tip != -1 else _segment_a[i]
+		if _collider_arms[i] and rig.get_bone_name(tip).ends_with("Hand"):
+			_segment_b[i] += (_segment_b[i] - start.origin) * HAND_REACH
 
 
 ## Keeps the colliders whose capsule can reach the cloth's bounds this step
@@ -485,6 +504,15 @@ func _collide() -> void:
 	var pos := _pos
 	var pinned := _pinned
 	var count := pos.size()
+	# Closed round the body, arms keep the cloth on their outside; thrown
+	# back, the arms are out in front of it and push it like anything else.
+	var arms_inside := _part < 0.5 and not _collider_radii.is_empty()
+	var axis_a := _segment_a[0] if arms_inside else Vector3.ZERO
+	var axis := (_segment_b[0] - axis_a) if arms_inside else Vector3.ZERO
+	# An arm reaching forward goes out through the cloak's open front.
+	var forward := _bone_world(_anchor).basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.ZERO
 	for c in _near_colliders:
 		var a := _segment_a[c]
 		var ab := _segment_b[c] - a
@@ -493,6 +521,10 @@ func _collide() -> void:
 		var radius_squared := radius * radius
 		var low := minf(a.y, a.y + ab.y) - radius
 		var high := maxf(a.y, a.y + ab.y) + radius
+		var outer := arms_inside and _collider_arms[c] == 1
+		if outer:
+			low -= ARM_SHADOW
+			high += ARM_SHADOW
 		for i in range(pinned, count):
 			var p := pos[i]
 			if p.y < low or p.y > high:
@@ -501,6 +533,32 @@ func _collide() -> void:
 			if ab_squared > 0.0:
 				closest = a + ab * clampf((p - a).dot(ab) / ab_squared, 0.0, 1.0)
 			var out := p - closest
+			if outer:
+				# Outward: level, from the torso's axis through the arm.
+				var core := axis_a
+				if axis.length_squared() > 0.0:
+					core = axis_a + axis * clampf((closest - axis_a).dot(axis) / axis.length_squared(), 0.0, 1.0)
+				var away := closest - core
+				away.y = 0.0
+				# An arm held out sideways points the way out itself: the
+				# cloth just collides with it then.
+				var across := 1.0
+				if ab_squared > 0.0 and away.length_squared() > 0.0:
+					across = 1.0 - absf(away.normalized().dot(ab.normalized()))
+				if (
+					away.length_squared() > 0.0025
+					and across > 0.5
+					and away.normalized().dot(forward) < FORWARD_LIMIT
+				):
+					away = away.normalized()
+					var along := out.dot(away)
+					var lateral := out - away * along
+					var lateral_squared := lateral.length_squared()
+					if lateral_squared < radius_squared and along > -ARM_SHADOW:
+						var surface := sqrt(radius_squared - lateral_squared)
+						if along < surface:
+							pos[i] = closest + lateral + away * surface
+					continue
 			var distance_squared := out.length_squared()
 			if distance_squared < radius_squared and distance_squared > 0.0000001:
 				pos[i] = closest + out * (radius / sqrt(distance_squared))

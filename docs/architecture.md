@@ -1205,7 +1205,12 @@ past-tense signals.
   changes) `ClothCloak.set_parted` eases it (`part_seconds`) into a second
   cut, `rest_points(..., parted)`: the neck ring stays closed and tied, the
   rows below sweep back to `parted_wrap_degrees` (80°) behind the arms; pin
-  offsets and link lengths are blended between the two cuts. The hood is close on the skull
+  offsets and link lengths are blended between the two cuts. Closed, the
+  arm capsules (forearms reaching 45% past the wrist over the hand) keep
+  the cloth on their outside: cloth within an arm's radius sideways and up
+  to 0.3 m on the torso side is put on the far side of the arm, level and
+  across it, away from the torso's axis. An arm reaching forward (out the
+  open front) or held out sideways only collides normally. The hood is close on the skull
   (`hood_size` 0.92), its face opening closes above the brow and its crown
   sags back and down (`hood_droop`). At 13 x 11 points the cape costs 2-4 ms per
   visible cloak per physics step here.

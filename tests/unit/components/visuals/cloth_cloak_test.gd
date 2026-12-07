@@ -237,3 +237,35 @@ func test_parted_cut_sweeps_the_front_edges_back_but_stays_tied() -> void:
 		assert_float(parted[edge].z).is_less(closed[edge].z)
 	assert_float(parted[columns * 4].z).is_less(arm.z + 0.05)
 	worn[0].free()
+
+
+func test_arms_at_the_sides_stay_inside_the_closed_cloak() -> void:
+	var worn := _wear()
+	var cloak: ClothCloak = worn[1]
+	var rig := cloak.rig
+	var arms := [rig.find_bone(&"LeftUpperArm"), rig.find_bone(&"RightUpperArm")]
+	for i in 120:
+		# Arms hanging down by the sides (the rest pose holds them out).
+		for side in 2:
+			# Turned down about the body's front-back axis, in skeleton space.
+			var tilt := Quaternion(Vector3.BACK, deg_to_rad(-70.0 if side == 0 else 70.0))
+			var parent := rig.get_bone_parent(arms[side])
+			var parent_rotation := rig.get_bone_global_pose(parent).basis.get_rotation_quaternion()
+			var rest := rig.get_bone_global_rest(arms[side]).basis.get_rotation_quaternion()
+			rig.set_bone_pose_rotation(arms[side], parent_rotation.inverse() * tilt * rest)
+		cloak.step(STEP)
+	assert_float(_deepest(cloak)).is_less(0.005)
+	# Level with each elbow, the cloth beside the arm is outside it.
+	var points := cloak.get_points()
+	var checked := 0
+	for side in 2:
+		var elbow := (rig.global_transform * rig.get_bone_global_pose(arms[side] + 1)).origin
+		var shoulder := (rig.global_transform * rig.get_bone_global_pose(arms[side])).origin
+		assert_float(elbow.y).is_less(shoulder.y - 0.1)
+		for i in range(cloak.get_pinned_count(), points.size()):
+			var p := points[i]
+			if absf(p.y - elbow.y) < 0.08 and absf(p.z - elbow.z) < 0.08:
+				assert_float(absf(p.x)).is_greater(absf(elbow.x))
+				checked += 1
+	assert_int(checked).is_greater(0)
+	worn[0].free()
