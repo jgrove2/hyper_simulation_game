@@ -28,12 +28,13 @@ spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_uppercut"
-hold_time = 0.13
-strike_start_time = 0.2
+clip = &"fist_hook"
+hold_time = 0.2
+strike_start_time = 0.32
 contact_time = 0.4
-end_time = 0.8
+end_time = 0.7
 release_speed = 2.0
+body_weight = 0.5
 spine_weight = 1.0
 
 [resource]

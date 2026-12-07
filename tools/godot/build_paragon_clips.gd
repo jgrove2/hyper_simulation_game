@@ -82,10 +82,10 @@ const CLIPS := {
 	# brace (the same clip from just before the brace).
 	"shield_brace_impact": [["greystone_deflect", 0.067, 0.3]],
 	# Unarmed (Crunch, the brawler): his jogs, his loose idle and his pugilist
-	# guard as the combat stance; straight jab and cross, a rising uppercut
-	# for the heavy; the guard hold and the fast swat that starts the parry.
+	# guard as the combat stance; straight jab and cross (the heavy is the
+	# hook below; Crunch's uppercut leaps off the ground and was cut); the guard hold and the fast swat that starts the parry.
 	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
-	# Ability/Ability_Combo_01_Fast, _02_Fast, Ability_Uppercut,
+	# Ability/Ability_Combo_01_Fast, _02_Fast,
 	# Ability/Ability_DashingCross_Start
 	"jog_forward": [["crunch_jog", 0.0, -1.0]],
 	"jog_backward": [["crunch_jog_bwd", 0.0, -1.0]],
@@ -95,7 +95,6 @@ const CLIPS := {
 	"fists_combat_idle": [["crunch_idle_combat", 0.0, -1.0]],
 	"fist_jab": [["crunch_combo_01_fast", 0.0, -1.0]],
 	"fist_cross": [["crunch_combo_02_fast", 0.0, -1.0]],
-	"fist_uppercut": [["crunch_uppercut", 0.0, 1.1]],
 	"fist_parry": [["crunch_dashcross_start", 0.0, 0.17], ["crunch_idle_combat", 1.0, 1.6]],
 	# Sword in hand (Aurora, one-handed sword): the blade carried low and
 	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}

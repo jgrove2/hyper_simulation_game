@@ -41,7 +41,6 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/jab_right.res" id="61_jab_right"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_jab.res" id="62_fist_jab"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_cross.res" id="62_fist_cross"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_uppercut.res" id="62_fist_uppercut"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/fist_parry.res" id="62_fist_parry"]
 
 [resource]
@@ -87,6 +86,5 @@ _data = {
 &"jab_right": ExtResource("61_jab_right"),
 &"fist_jab": ExtResource("62_fist_jab"),
 &"fist_cross": ExtResource("62_fist_cross"),
-&"fist_uppercut": ExtResource("62_fist_uppercut"),
 &"fist_parry": ExtResource("62_fist_parry")
 }

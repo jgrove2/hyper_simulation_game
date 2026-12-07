@@ -87,7 +87,6 @@ func test_combat_clips_are_loaded() -> void:
 		"shield_brace_impact",
 		"fist_jab",
 		"fist_cross",
-		"fist_uppercut",
 		"fist_parry",
 		"sword_draw_reversed"
 	]:
