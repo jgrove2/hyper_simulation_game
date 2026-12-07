@@ -110,10 +110,15 @@ func _hooded() -> EquipmentData:
 	return hooded
 
 
-func test_the_linen_cloak_is_cloth_with_a_hood() -> void:
+func test_the_linen_cloak_is_cloth_with_its_hood_always_up() -> void:
 	var creature := _spawn()
+	var hood_signals := []
+	creature.clothing.hood_changed.connect(func(up: bool) -> void: hood_signals.append(up))
 	creature.clothing.set_worn(CLOAK, CAPE)
-	assert_bool(creature.clothing.has_hood()).is_true()
+	# Nothing to toggle, but the hood covers the hair as soon as it goes on.
+	assert_bool(creature.clothing.has_hood()).is_false()
+	assert_bool(creature.clothing.covers_hair()).is_true()
+	assert_int(hood_signals.size()).is_equal(1)
 	var nodes := creature.clothing.get_slot_nodes(CLOAK)
 	# The cape once (game world), the hood on both model copies.
 	assert_int(nodes.size()).is_equal(3)
@@ -121,21 +126,31 @@ func test_the_linen_cloak_is_cloth_with_a_hood() -> void:
 	assert_int(cloaks.size()).is_equal(1)
 	var material := (cloaks[0] as ClothCloak).material_override as ShaderMaterial
 	assert_object(material.shader).is_same(ClothingVisualComponent.CLOTH_SHADER)
+	creature.clothing.toggle_hood()
+	assert_bool(creature.clothing.covers_hair()).is_true()
 	creature.clothing.set_worn(CLOAK, null)
+	assert_bool(creature.clothing.covers_hair()).is_false()
+	assert_int(hood_signals.size()).is_equal(3)
 	assert_int(creature.find_children("Clothing_*_cloth", "", true, false).size()).is_equal(0)
 	assert_int(creature.find_children("Clothing_*_hood", "", true, false).size()).is_equal(0)
 	creature.free()
 
 
 func test_raising_the_cloth_hood_keeps_the_cape_swinging() -> void:
+	# A cloth cape whose hood can go up and down (the linen cloak's can't).
+	var cape := CAPE.duplicate() as EquipmentData
+	cape.cloth = CAPE.cloth.duplicate() as ClothCloakData
+	cape.cloth.hood_always_up = false
 	var creature := _spawn()
-	creature.clothing.set_worn(CLOAK, CAPE)
-	var cape := _cloth_of(creature)
+	creature.clothing.set_worn(CLOAK, cape)
+	assert_bool(creature.clothing.has_hood()).is_true()
+	assert_bool(creature.clothing.covers_hair()).is_false()
+	var cloth := _cloth_of(creature)
 	var hoods := _hoods_of(creature)
 	assert_int(hoods.size()).is_equal(2)
 	creature.clothing.toggle_hood()
 	assert_bool(creature.clothing.covers_hair()).is_true()
-	assert_object(_cloth_of(creature)).is_same(cape)
+	assert_object(_cloth_of(creature)).is_same(cloth)
 	var raised := _hoods_of(creature)
 	assert_int(raised.size()).is_equal(2)
 	for hood: MeshInstance3D in raised:
@@ -145,7 +160,7 @@ func test_raising_the_cloth_hood_keeps_the_cape_swinging() -> void:
 	for hood in hoods:
 		assert_bool(is_instance_valid(hood)).is_false()
 	creature.clothing.toggle_hood()
-	assert_object(_cloth_of(creature)).is_same(cape)
+	assert_object(_cloth_of(creature)).is_same(cloth)
 	assert_int(_hoods_of(creature).size()).is_equal(2)
 	creature.free()
 

@@ -23,7 +23,9 @@ extends Node
 ## skin's clothing_mask), so the body never shows through as it moves.
 ##
 ## A hooded garment shows its hood down until [member hood_up] is set
-## ([method toggle_hood]; the player's PlayerController binds "toggle_hood").
+## ([method toggle_hood]; the player's PlayerController binds "toggle_hood"),
+## unless its hood is always up (ClothCloakData.hood_always_up, as on the
+## linen cloak).
 ## While a hood is up, VoidAppearanceComponent hides hair that does not fit
 ## under it ([method covers_hair]).
 
@@ -69,12 +71,16 @@ func _ready() -> void:
 
 ## Shows [param item] in [param slot] (null or a mesh-less item = nothing).
 func set_worn(slot: int, item: ItemData) -> void:
+	var covered := covers_hair()
 	var garment := item as EquipmentData
 	if garment != null and garment.has_visual():
 		_worn[slot] = garment
 	else:
 		_worn.erase(slot)
 	_rebuild_slot(slot)
+	# A garment whose hood is always up covers the hair as it goes on.
+	if covers_hair() != covered:
+		hood_changed.emit(hood_up)
 
 
 ## The garment drawn in [param slot], or null.
@@ -97,7 +103,12 @@ func has_hood() -> bool:
 ## True while a hood is up over the head: hair that does not fit under it
 ## should hide.
 func covers_hair() -> bool:
-	return hood_up and has_hood()
+	if hood_up and has_hood():
+		return true
+	for item in _worn.values():
+		if (item as EquipmentData).wears_hood_up():
+			return true
+	return false
 
 
 ## Garment mesh nodes attached for [param slot], in every model copy.
@@ -135,7 +146,7 @@ func _rebuild_all() -> void:
 func _rebuild_hoods() -> void:
 	for slot in _worn.keys():
 		var item := _worn[slot]
-		if not item.has_hood():
+		if not item.has_hood() or item.wears_hood_up():
 			continue
 		if item.cloth != null and item.hood_up_mesh_scene == null:
 			var kept: Array = []
@@ -248,8 +259,9 @@ func _attach_cloth(item: EquipmentData) -> Array:
 	return []
 
 
-## Puts the cloth cape's hood (ClothHood), up or down as [member hood_up],
-## on every model copy, like a skinned garment.
+## Puts the cloth cape's hood (ClothHood), up or down as [member hood_up]
+## (always up if the cape says so), on every model copy, like a skinned
+## garment.
 func _attach_cloth_hood(item: EquipmentData) -> Array:
 	var nodes: Array = []
 	for copy in model.get_model_copies():
@@ -258,7 +270,7 @@ func _attach_cloth_hood(item: EquipmentData) -> Array:
 		if skeletons.is_empty() or not ClothHood.fits(skeletons[0]):
 			continue
 		var skeleton := skeletons[0] as Skeleton3D
-		var hood := ClothHood.create(item.cloth, skeleton, hood_up)
+		var hood := ClothHood.create(item.cloth, skeleton, hood_up or item.wears_hood_up())
 		hood.name = "Clothing_%s_hood" % item.id
 		hood.set_meta(&"cloth_hood", true)
 		skeleton.add_child(hood)

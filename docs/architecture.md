@@ -1178,17 +1178,22 @@ past-tense signals.
   it out after the constraint passes; only `world_inertia` (35%) of the
   wearer's travel reaches the cloth, so a jog sways it rather than streaming
   it; a jump of over 1 m in a step hangs it afresh; off screen it is carried
-  along unsolved (`simulate_off_screen` for tests). About 1 ms per visible
-  cloak per physics step in GDScript (9 x 11 points, 3 passes). The old
+  along unsolved (`simulate_off_screen` for tests). The old
   baked cloak meshes are gone, though `build_linen_clothing.py` can still
   build them and `hides_clothes_under` / `bake_cloak_cover.py` still work
   for a meshed cloak. `ClothCloakData.hood` adds a `ClothHood`: a skinned,
   unsimulated shell round the head (Head-weighted, blended to UpperChest up
   the neck) or, hood down, a flat pouch on the upper back, plus a short
   mantle over the shoulders that covers the cape's top edge. It goes on both
-  model copies like a garment; `EquipmentData.has_hood()` counts it, and the
-  `hood_up` setter swaps only the hood nodes (meta `cloth_hood`), so the cape
-  keeps its motion.
+  model copies like a garment. With `hood_always_up` (the linen cloak, a
+  dark charcoal cloak wrapped 125° round the shoulders with a deep hood whose
+  front edges fall down the chest, after Justin's reference images) the hood
+  is up whenever it is worn: `has_hood()` is false (H does nothing),
+  `EquipmentData.wears_hood_up()` and `covers_hair()` are true, and
+  `set_worn` sends `hood_changed` so hair hides. Otherwise `has_hood()` counts
+  it and the `hood_up` setter swaps only the hood nodes (meta `cloth_hood`),
+  so the cape keeps its motion. At 13 x 11 points the cape costs 2-4 ms per
+  visible cloak per physics step here.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

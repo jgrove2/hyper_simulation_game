@@ -50,10 +50,12 @@ static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool)
 	var hips := _rest(on_skeleton, &"Hips")
 	var left_arm := _rest(on_skeleton, &"LeftUpperArm")
 	var right_arm := _rest(on_skeleton, &"RightUpperArm")
-	var scale := hips.y / ClothCloak.REFERENCE_HIP_HEIGHT * data.hood_size
-	# The skull sits a little above and behind the head joint.
-	var centre := head + Vector3(0.0, 0.045, -0.015) * scale
-	var radius := Vector3(0.115, 0.135, 0.13) * scale
+	var scale := hips.y / ClothCloak.REFERENCE_HIP_HEIGHT
+	var size := scale * data.hood_size
+	# A deep hood: roomy round the skull and set forward, so its rim stands
+	# out ahead of the face and the face sits in its shadow.
+	var centre := head + Vector3(0.0, 0.05 * size, data.hood_reach * size)
+	var radius := Vector3(0.13, 0.155, 0.15) * size
 	var opening := deg_to_rad(data.hood_opening_degrees)
 	var lowest := deg_to_rad(-38.0)
 	var shoulder_y := lerpf((left_arm.y + right_arm.y) * 0.5, neck.y, 0.7)
@@ -63,17 +65,22 @@ static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool)
 		var elevation := lerpf(deg_to_rad(84.0), lowest, float(row) / float(DOWN - 1))
 		for column in AROUND:
 			var azimuth := lerpf(-PI + opening, PI - opening, float(column) / float(AROUND - 1))
-			# A slight point at the back of the crown.
-			var peak := maxf(0.0, cos(azimuth)) * maxf(0.0, sin(elevation)) * 0.03 * scale
+			var back := maxf(0.0, cos(azimuth))
+			var front := maxf(0.0, -cos(azimuth))
+			var high := maxf(0.0, sin(elevation))
+			# A point at the back of the crown, and the front of the crown
+			# drawn forward and down over the brow.
+			var peak := back * high * 0.035 * size
+			var brow := front * front * high * data.hood_overhang * size
 			points.append(centre + Vector3(
 				radius.x * cos(elevation) * sin(azimuth),
-				radius.y * sin(elevation) + peak,
-				-(radius.z + peak) * cos(elevation) * cos(azimuth)
+				radius.y * sin(elevation) + peak - brow * 0.4,
+				-(radius.z + peak) * cos(elevation) * cos(azimuth) + brow
 			))
 	if not up:
 		points = _lowered(data, neck, scale)
-	# The mantle: from the neck ring out and down over the shoulders, wide
-	# enough to lie over the cape's top edge.
+	# The mantle: from the neck ring out over the shoulders, its front edges
+	# falling in a V down the chest like a cowl.
 	var ring := points.slice((DOWN - 1) * AROUND, DOWN * AROUND) if up else _neck_ring(
 		data, on_skeleton
 	)
@@ -81,14 +88,15 @@ static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool)
 		var t := float(row + 1) / float(MANTLE)
 		for column in AROUND:
 			var azimuth := lerpf(-PI + opening, PI - opening, float(column) / float(AROUND - 1))
-			# Out over the shoulder joints and a little down them.
+			var front := maxf(0.0, -cos(azimuth))
+			# Out past the shoulders (over a tunic's sleeves), lying on them.
 			var out := Vector3(
-				sin(azimuth) * (shoulder_x + 0.01 * scale),
-				shoulder_y - 0.05 * scale,
-				neck.z - cos(azimuth) * (0.165 * scale) - 0.01 * scale
+				sin(azimuth) * (shoulder_x + 0.09 * scale) * (1.0 - 0.5 * front * front),
+				shoulder_y - (0.015 + data.hood_cowl * front * front) * scale,
+				neck.z - cos(azimuth) * (0.18 * scale) - 0.01 * scale
 			)
 			var from := ring[column]
-			points.append(from.lerp(out, t) + Vector3(0.0, sin(t * PI) * 0.025 * scale, 0.0))
+			points.append(from.lerp(out, t) + Vector3(0.0, sin(t * PI) * 0.04 * scale, 0.0))
 	return points
 
 

@@ -10,33 +10,42 @@ extends Resource
 
 @export_group("Cut")
 ## Colours at the shoulders and at the hem, blended down the cape.
-@export var top_color: Color = Color("737c4c")
-@export var hem_color: Color = Color("4b5233")
+@export var top_color: Color = Color("33363d")
+@export var hem_color: Color = Color("24262b")
 ## Where the hem hangs, as a fraction of the hip height above the feet
 ## (0 = the ground, 1 = the hips).
-@export_range(0.0, 1.0) var hem_height: float = 0.4
+@export_range(0.0, 1.0) var hem_height: float = 0.3
 ## Half the top edge's width, as a fraction of the shoulder joints' spread.
-@export_range(0.3, 1.5) var top_width: float = 1.1
+@export_range(0.3, 1.5) var top_width: float = 1.35
 ## How far round the shoulders the top edge reaches, in degrees from the
 ## middle of the back (90 = the top of the shoulders).
-@export_range(20.0, 100.0) var top_wrap_degrees: float = 66.0
+@export_range(20.0, 130.0) var top_wrap_degrees: float = 125.0
 ## Half the hem's width over half the top edge's width.
-@export_range(1.0, 3.0) var flare: float = 1.65
+@export_range(1.0, 3.0) var flare: float = 1.45
 ## How far the hem stands off the back, in metres, beyond the top edge's depth.
 @export_range(0.0, 0.5) var hem_depth: float = 0.12
 ## Grid of cloth points: across the cape and down it.
-@export_range(3, 40) var columns: int = 9
+@export_range(3, 40) var columns: int = 13
 @export_range(3, 40) var rows: int = 11
 
 @export_group("Hood")
 ## A hood (ClothHood) with a short mantle over the shoulders, worn up or down
 ## (ClothingVisualComponent.hood_up).
 @export var hood: bool = true
-@export var hood_color: Color = Color("6c7547")
-## Scales the hood round the head (1 = snug on void_male's skull).
+## The hood is always up while the cape is worn (the toggle does nothing).
+@export var hood_always_up: bool = true
+@export var hood_color: Color = Color("383b43")
+## Scales the hood round the head (1 = roomy on void_male's skull).
 @export_range(0.8, 1.5) var hood_size: float = 1.0
 ## Half the face opening, in degrees round the head from straight ahead.
-@export_range(20.0, 90.0) var hood_opening_degrees: float = 48.0
+@export_range(20.0, 90.0) var hood_opening_degrees: float = 40.0
+## How far forward the hood sits on the head, in metres: more puts the face
+## deeper in it.
+@export_range(-0.05, 0.1) var hood_reach: float = 0.035
+## How far the front of the crown is drawn forward over the brow, in metres.
+@export_range(0.0, 0.15) var hood_overhang: float = 0.08
+## How far the hood's front edges fall down the chest, in metres.
+@export_range(0.0, 0.3) var hood_cowl: float = 0.14
 
 @export_group("Cloth")
 ## Constraint passes per physics step: more = stiffer, less stretchy linen.
@@ -54,11 +63,11 @@ extends Resource
 @export_group("Body colliders")
 ## Collider radii in metres for a body as tall as void_male; scaled with the
 ## wearer's hip height. They keep the cloth off the torso, legs and arms.
-@export var torso_radius: float = 0.14
+@export var torso_radius: float = 0.15
 @export var hips_radius: float = 0.16
 @export var upper_leg_radius: float = 0.1
 @export var lower_leg_radius: float = 0.07
-@export var upper_arm_radius: float = 0.06
-@export var lower_arm_radius: float = 0.05
+@export var upper_arm_radius: float = 0.085
+@export var lower_arm_radius: float = 0.06
 ## Gap kept between the cloth and a collider, in metres.
-@export var thickness: float = 0.02
+@export var thickness: float = 0.03

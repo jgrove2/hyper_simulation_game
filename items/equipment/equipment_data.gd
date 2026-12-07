@@ -45,9 +45,14 @@ func has_visual() -> bool:
 	return mesh_scene != null or cloth != null
 
 
-## Whether this garment has a hood that can be put up.
+## Whether this garment has a hood that can be put up and down.
 func has_hood() -> bool:
-	return hood_up_mesh_scene != null or (cloth != null and cloth.hood)
+	return hood_up_mesh_scene != null or (cloth != null and cloth.hood and not cloth.hood_always_up)
+
+
+## Whether this garment's hood is up whenever it is worn.
+func wears_hood_up() -> bool:
+	return cloth != null and cloth.hood and cloth.hood_always_up
 
 
 ## The mesh to draw on a body: [param female] picks the void_female fit,
