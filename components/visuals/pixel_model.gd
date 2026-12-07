@@ -381,6 +381,7 @@ var _fist := {&"Left": 0.0, &"Right": 0.0}
 var _fist_modifiers: Array[FistModifier] = []
 var _torso_modifiers: Array[TorsoAimModifier] = []
 var _body_modifiers: Array[BodyMotionModifier] = []
+var _recoil_modifiers: Array[HitRecoilModifier] = []
 ## The current action may move the legs (see upper_body_actions).
 var _action_full_body: bool = true
 ## The current action's own action_body_weight (-1 = none, see
@@ -442,6 +443,8 @@ func _process(delta: float) -> void:
 	_update_death(delta)
 	_update_locomotion(delta)
 	_update_body_motion(delta)
+	for recoil_modifier in _recoil_modifiers:
+		recoil_modifier.advance(delta)
 	_update_fists(delta)
 	_apply_pose()
 	_sync_light()
@@ -510,6 +513,25 @@ func update_turn(delta: float) -> void:
 ## Forward direction the model faces now, on the ground plane.
 func get_forward() -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP, yaw)
+
+
+## Jolts the body with a blow traveling along [param world_push] (world
+## space, the attacker towards this body) that lands at [param height],
+## [param strength] 0..1 (see HitRecoilModifier). Nothing once dead.
+func recoil(world_push: Vector3, height: HitData.Height, strength: float) -> void:
+	if state == &"death" or _ragdolling:
+		return
+	var forward := get_forward()
+	var left := Vector3.UP.cross(forward)
+	# Model space: front +Z, the body's left +X.
+	var local := Vector3(world_push.dot(left), 0.0, world_push.dot(forward))
+	for recoil_modifier in _recoil_modifiers:
+		recoil_modifier.kick(local, height, strength)
+
+
+## The recoil modifiers (one per copy of the model).
+func get_recoil_modifiers() -> Array[HitRecoilModifier]:
+	return _recoil_modifiers
 
 
 # --- Capture ----------------------------------------------------------------
@@ -698,6 +720,8 @@ func get_ragdoll_focus() -> Vector3:
 ## piece (see set_ragdoll_motion).
 func begin_ragdoll(root_bone: int) -> void:
 	_ragdolling = true
+	for recoil_modifier in _recoil_modifiers:
+		recoil_modifier.reset()
 	_ragdoll_root = root_bone
 	_ragdoll_motion = Transform3D.IDENTITY
 	_ragdoll_focus = global_position + Vector3.UP * capture_center_height
@@ -1691,6 +1715,7 @@ func _rebuild_models() -> void:
 	_fist_modifiers.clear()
 	_torso_modifiers.clear()
 	_body_modifiers.clear()
+	_recoil_modifiers.clear()
 	for pivot in [_capture_pivot, _shadow_pivot]:
 		for old in pivot.get_child(0).get_children():
 			old.free()
@@ -1750,6 +1775,10 @@ func _add_modifiers(model: Node3D) -> void:
 	body.name = "BodyMotion"
 	skeletons[0].add_child(body)
 	_body_modifiers.append(body)
+	var recoil_modifier := HitRecoilModifier.new()
+	recoil_modifier.name = "HitRecoil"
+	skeletons[0].add_child(recoil_modifier)
+	_recoil_modifiers.append(recoil_modifier)
 	var torso := TorsoAimModifier.new()
 	torso.name = "TorsoAim"
 	skeletons[0].add_child(torso)

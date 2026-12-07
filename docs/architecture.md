@@ -1526,10 +1526,26 @@ Creature)
 
 - On the hurtbox's `hit_received`: freezes its body's CombatHitStop, then
   (not blocked, swinging, stunned or dead) plays a flinch picked by the side
-  the blow came from (`direction_of`) and its weight:
-  `hit_<front|back|left|right>_<light|heavy>` when the library has it, else
-  `hit_light` / `hit_heavy`, at `reaction_speed` (1.6). `flinched` signal.
-  Took over the hit reaction CombatAnimator used to play.
+  the blow came from (`direction_of`), where it lands (`HitData.height`) and
+  its weight: `hit_<side>_<high|low>_<light|heavy>`, else
+  `hit_<side>_<light|heavy>`, else `hit_light` / `hit_heavy`, at
+  `reaction_speed` (1.6). `flinched` signal. Took over the hit reaction
+  CombatAnimator used to play. The library has back/left/right for light
+  (Paragon Crunch) and heavy (Greystone); the front is Mixamo's.
+- Every hit (blocked or busy ones weaker) also calls
+  `PixelModel.recoil(push, height, strength)`: `HitRecoilModifier` (one per
+  model copy, after BodyMotion) springs the spine, head, hips and shoulder
+  turn along the exact attacker-to-victim line; high snaps the head, low
+  folds over the gut. It runs on the body's own clock, so the hit-stop holds
+  it.
+- On the hurtbox's `knocked_back(strength, source)`:
+  `MovementComponent.push(line * strength * knockback_speed)`. The push rides
+  on top of walking and root motion and decays by `knockback_decay` (9/s,
+  distance = speed / decay).
+- `HitData.height` (MID, HIGH, LOW) comes from the attack's
+  `AttackAnimation.hit_height`, set by CombatAnimator on
+  `WeaponComponent.attack_performed`. Hooks and the sword overhead are high,
+  the dual rising cut low, the rest mid.
 
 ### RootMotionComponent and RootMotionBaker
 

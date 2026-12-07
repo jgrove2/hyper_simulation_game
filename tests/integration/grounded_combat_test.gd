@@ -385,6 +385,10 @@ func test_player_input_and_ai_play_the_same_swing() -> void:
 	npc_brain.stun = npc.stun
 	npc_brain.root_motion = npc.root_motion
 	npc_brain.aim_override = null
+	# The dummies stand their ground: a knock-back would carry the NPC's out
+	# of reach and its brain would walk after it, which the player doesn't.
+	player_dummy.receiver.movement = null
+	npc_dummy.receiver.movement = null
 	npc_dummy.add_to_group(&"parity_target")
 	npc_brain.target_group = &"parity_target"
 	npc_brain.attack_pause = 10.0

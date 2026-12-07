@@ -73,3 +73,25 @@ func test_moving_signals() -> void:
 	_movement.move(Vector2.ZERO, 0.0, 0.016)
 	assert_array(events).contains_exactly(["start", "stop"])
 	assert_vector(_movement.move_direction).is_equal(Vector3.RIGHT)
+
+
+func test_push_carries_the_body_and_dies_away() -> void:
+	var body := CharacterBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = CapsuleShape3D.new()
+	body.add_child(shape)
+	add_child(body)
+	_movement.body = body
+	_movement.push(Vector3(3.0, 5.0, 0.0))
+	assert_vector(_movement.knockback_velocity).is_equal(Vector3(3.0, 0.0, 0.0))
+	# move_and_slide steps by the frame's own delta outside physics, so
+	# add up the shove each step hands it instead of reading the position.
+	var travelled := 0.0
+	for i in 600:
+		travelled += _movement.knockback_velocity.x / 600.0
+		_movement.move(Vector2.ZERO, 0.0, 1.0 / 600.0)
+	assert_float(travelled).is_equal_approx(_movement.get_knockback_distance(3.0), 0.01)
+	assert_vector(_movement.knockback_velocity).is_equal(Vector3.ZERO)
+	# The walking underneath kept its own pace: nothing left over.
+	assert_float(Vector3(body.velocity.x, 0, body.velocity.z).length()).is_less(0.01)
+	body.free()
