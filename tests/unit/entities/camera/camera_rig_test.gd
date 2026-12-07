@@ -107,3 +107,32 @@ func test_far_hits_do_not_shake_and_it_can_be_off() -> void:
 	_rig.shake_enabled = false
 	_rig.add_shake(1.0, _target.global_position)
 	assert_float(_rig.trauma).is_equal(0.0)
+
+
+## How far (radians) the camera is from looking straight at [param node].
+func _lock_error(node: Node3D) -> float:
+	var to := node.global_position - _rig.camera.global_position
+	return absf(angle_difference(_rig.yaw, atan2(-to.x, -to.z)))
+
+
+func test_lock_target_turns_the_view_towards_it() -> void:
+	var enemy := Node3D.new()
+	add_child(enemy)
+	enemy.global_position = _target.global_position + Vector3(6, 0, 0)  # east
+	_rig.lock_target = enemy
+	for i in 90:
+		_rig._process(1.0 / 60.0)
+	# The camera (out on the shoulder) looks right at it, roughly east.
+	assert_float(_lock_error(enemy)).is_less(0.05)
+	assert_float(absf(angle_difference(_rig.yaw, -PI / 2.0))).is_less(0.5)
+	# Looking away holds for the grace time, then it swings back.
+	_rig.look(Vector2(-90, 0))
+	_rig._look_grace_left = _rig.lock_look_grace
+	var looked := _rig.yaw
+	_rig._process(1.0 / 60.0)
+	assert_float(_rig.yaw).is_equal_approx(looked, 0.001)
+	for i in 150:
+		_rig._process(1.0 / 60.0)
+	assert_float(_lock_error(enemy)).is_less(0.05)
+	_rig.lock_target = null
+	enemy.free()

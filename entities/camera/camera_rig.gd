@@ -9,6 +9,10 @@ extends Node3D
 ## only turns the view; whether the player turns with it is up to
 ## PlayerController.
 ##
+## While [member lock_target] is set (the player's lock-on), the rig keeps
+## turning to look from the player towards it. The mouse or stick can still
+## look away for a moment; the rig swings back once they stop.
+##
 ## Structure: CameraRig (yaw, follows target) > Pitch > Camera3D (pushed to
 ## the shoulder along +X and back along +Z by the zoom distance).
 
@@ -40,6 +44,13 @@ const WORLD_MASK := 1
 @export var collision_margin: float = 0.2
 @export var handle_input: bool = true
 
+@export_group("Lock-on")
+## How fast the view turns to a locked target (higher = snappier).
+@export var lock_turn_speed: float = 5.0
+## Seconds after the player last looked around before the view swings back
+## to the locked target.
+@export var lock_look_grace: float = 0.6
+
 @export_group("Shake")
 ## Hits shake the camera (HitEffectsComponent calls add_shake).
 @export var shake_enabled: bool = true
@@ -62,6 +73,11 @@ var yaw: float = 0.0
 ## Current shake, 0..1. The camera moves by its square, so small hits stay
 ## small.
 var trauma: float = 0.0
+## Creature the view keeps turning towards, or null (the player's lock-on).
+var lock_target: Node3D = null
+
+## Seconds left before the view swings back to the lock target.
+var _look_grace_left: float = 0.0
 
 var _shake_time: float = 0.0
 var _shake_noise: FastNoiseLite
@@ -98,7 +114,10 @@ func _input(event: InputEvent) -> void:
 	if not handle_input or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		look((event as InputEventMouseMotion).screen_relative * mouse_sensitivity)
+		var motion := (event as InputEventMouseMotion).screen_relative
+		look(motion * mouse_sensitivity)
+		if absf(motion.x) > 2.0:
+			_look_grace_left = lock_look_grace
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,7 +134,10 @@ func _process(delta: float) -> void:
 		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 		if stick != Vector2.ZERO:
 			look(stick * stick_turn_speed * delta)
+			if absf(stick.x) > 0.2:
+				_look_grace_left = lock_look_grace
 	_follow(delta)
+	_turn_to_lock(delta)
 	if not is_equal_approx(zoom_distance, target_zoom):
 		zoom_distance = lerpf(zoom_distance, target_zoom, minf(zoom_ease_speed * delta, 1.0))
 		if absf(zoom_distance - target_zoom) < 0.01:
@@ -160,6 +182,32 @@ func get_shake() -> Vector3:
 		_shake_noise.get_noise_2d(0.0, t) * shake_offset * power,
 		deg_to_rad(_shake_noise.get_noise_2d(t, 100.0) * shake_roll * power)
 	)
+
+
+## Yaw that points the camera itself (out on the shoulder) at
+## [member lock_target], or null when there is no usable target. Aiming from
+## the camera rather than the rig keeps the target in the middle of the
+## screen and the player off to the side, not in front of it.
+func get_lock_yaw() -> Variant:
+	if lock_target == null or not is_instance_valid(lock_target) or not lock_target.is_inside_tree():
+		return null
+	var to := lock_target.global_position - global_position
+	to.y = 0.0
+	var distance := to.length()
+	if distance < 0.1:
+		return null
+	# Turned left by this much, the target sits straight ahead of a camera
+	# that is [code]side[/code] metres right of the rig.
+	var side := camera.position.x if camera != null else shoulder_offset
+	return atan2(-to.x, -to.z) + asin(clampf(side / distance, -1.0, 1.0))
+
+
+func _turn_to_lock(delta: float) -> void:
+	_look_grace_left = maxf(_look_grace_left - delta, 0.0)
+	var goal: Variant = get_lock_yaw()
+	if goal == null or _look_grace_left > 0.0:
+		return
+	yaw = wrapf(lerp_angle(yaw, goal, 1.0 - exp(-lock_turn_speed * delta)), -PI, PI)
 
 
 func zoom_by(amount: float) -> void:

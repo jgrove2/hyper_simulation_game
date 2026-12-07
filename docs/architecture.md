@@ -642,7 +642,18 @@ uses).
   attack or block held) it aims where the camera looks, so mouse look turns
   the player and attacks and blocks go that way. Standing at ease it has no
   aim, so the camera looks around a still player. Attack is the
-  `attack` action (left mouse button, right trigger).
+  `attack` action (left mouse button, right trigger). While its
+  `lock_on` (LockOnComponent) holds a target it always aims at that target
+  and hands it to the camera rig as `lock_target`.
+- `LockOnComponent` (`components/targeting/`, player only): Witcher-style
+  target lock on the `lock_on` action (middle click, Q, right stick click).
+  Press: lock onto the nearest living creature within `lock_range` (12 m),
+  preferring ones inside `view_cone_degrees` of the camera. Tap while
+  locked: move to the closest creature that hasn't had the lock in this run
+  of taps (wraps round). Hold `release_hold_time` (0.4 s): let go. A dead
+  target hands the lock to the nearest creature left; past `keep_range`
+  (18 m) or on the player's death it lets go. `LockOnMarker`
+  (`ui/lock_on/`) draws a small red dot on the target's capsule centre.
 - `NpcController` (below), `WolfController`, and `SkittishAnimalController`
   plug into the same slot.
 
@@ -865,6 +876,10 @@ stateDiagram-v2
   `pitch_min`..`pitch_max`, -5..70). Mouse motion (`mouse_sensitivity`) and
   the right stick (`stick_turn_speed`) call it.
 - World geometry (physics layer 1; creatures ignored) pulls the camera in.
+- `lock_target` (set by PlayerController's lock-on): the yaw eases
+  (`lock_turn_speed`) to point the shoulder camera straight at the target,
+  so it sits mid-screen with the player off to the left. Looking around with
+  the mouse or stick pauses this for `lock_look_grace` (0.6 s).
 - Captures the mouse while running; releases it while the tree is paused
   (menus, death screen) and when it leaves the tree. `handle_input = false`
   turns off both input and capture (tests).
