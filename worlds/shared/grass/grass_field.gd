@@ -24,8 +24,29 @@ extends Node3D
 
 @export_group("Look")
 @export var blade_size := Vector2(0.58, 0.56)
-## Camera distance in metres at which even the sparsest tufts disappear. 0 disables thinning.
-@export var detail_distance := 20.0
+
+@export_group("Range")
+## Camera distance in metres where the last tufts fade out. Chunks stream in
+## within it. 0 draws every chunk at full density.
+@export var draw_distance := 48.0
+## Camera distance in metres where the grass has thinned to far_density.
+## Tufts are drawn at full density inside 40 % of it.
+@export var detail_distance := 24.0
+## Share of the tufts that remain from detail_distance out to the faded edge.
+## The shader widens the ones that remain so the far field still reads as grass.
+@export_range(0.05, 1.0) var far_density := 0.5
+## Share of draw_distance over which the far field fades out.
+@export_range(0.05, 0.9) var edge_fade := 0.2
+
+@export_group("Wind")
+## Metres a gust covers along the wind. Larger means broader, softer waves.
+@export var wind_wavelength := 9.0
+## Metres per second that gusts travel across the field.
+@export var wind_speed := 1.1
+## How far a full gust bends the tips, in metres per metre of blade height.
+@export var wind_strength := 0.24
+## Gust direction across the ground (XZ).
+@export var wind_direction := Vector2(0.94, -0.34)
 
 class Chunk:
 	var node: MultiMeshInstance3D
@@ -35,7 +56,11 @@ class Chunk:
 
 const LEVELS := 5.0
 const WIND_REACH := 0.25
-const CHUNKS_PER_FRAME := 1
+## Widest a thinned far tuft grows (grass.gdshader MAX_SPREAD).
+const MAX_SPREAD := 1.7
+const CHUNKS_PER_FRAME := 2
+## Chunks just outside the view are built after the visible ones, ready for a turn.
+const FRUSTUM_MARGIN := 2.0
 const DENSITY_STEPS := 8
 
 var density_image: Image
@@ -58,8 +83,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera and detail_distance > 0.0:
-		_update_visible_chunks(camera.global_position)
+	if camera and draw_distance > 0.0:
+		_update_visible_chunks(camera.global_position, CHUNKS_PER_FRAME, camera.get_frustum())
 
 
 func _physics_process(delta: float) -> void:
@@ -96,14 +121,23 @@ func rebuild() -> void:
 
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://worlds/shared/grass/grass.gdshader")
+	_material.set_shader_parameter(&"draw_distance", draw_distance)
 	_material.set_shader_parameter(&"detail_distance", detail_distance)
+	_material.set_shader_parameter(&"far_density", far_density)
+	_material.set_shader_parameter(&"edge_fade", edge_fade)
+	_material.set_shader_parameter(&"wind_wavelength", wind_wavelength)
+	_material.set_shader_parameter(&"wind_speed", wind_speed)
+	_material.set_shader_parameter(&"wind_strength", wind_strength)
+	_material.set_shader_parameter(&"wind_direction", wind_direction.normalized())
+	# One smooth gust shape per texture tile: three or four soft blobs across it.
 	var wind := NoiseTexture2D.new()
 	wind.width = 128
 	wind.height = 128
 	wind.seamless = true
 	var noise := FastNoiseLite.new()
 	noise.seed = random_seed
-	noise.frequency = 0.035
+	noise.frequency = 0.022
+	noise.fractal_octaves = 2
 	wind.noise = noise
 	_material.set_shader_parameter(&"wind_noise", wind)
 
@@ -111,15 +145,26 @@ func rebuild() -> void:
 	_height_noise.seed = random_seed + 11
 	_height_noise.frequency = 0.82
 	_tuft_mesh = _build_tuft_mesh()
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera and detail_distance > 0.0:
-		_update_visible_chunks(camera.global_position)
-	elif detail_distance <= 0.0 or get_map_size().length() <= 2.0 * detail_distance * map_resolution:
-		# Small scenes and headless callers can use the grass before a camera is active.
+	if draw_distance <= 0.0 or size.length() <= 2.0 * draw_distance:
+		# A field that fits in the view range is built whole, so nothing pops in
+		# on the first frames. Headless callers also get grass without a camera.
 		var last := _chunk_at(get_map_size() - Vector2i.ONE)
 		for y in last.y + 1:
 			for x in last.x + 1:
 				_refresh_chunk(Vector2i(x, y))
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera and draw_distance > 0.0:
+		_update_visible_chunks(camera.global_position, CHUNKS_PER_FRAME, camera.get_frustum())
+
+
+## Share of tufts drawn at a camera distance. The grass shader uses the same curve.
+func density_at_distance(distance: float) -> float:
+	if draw_distance <= 0.0:
+		return 1.0
+	var detail := minf(detail_distance, draw_distance)
+	var near := 1.0 - (1.0 - far_density) * smoothstep(detail * 0.4, detail, distance)
+	var fade_start := draw_distance * (1.0 - edge_fade)
+	return near * (1.0 - smoothstep(fade_start, draw_distance, distance))
 
 
 func get_map_size() -> Vector2i:
@@ -195,10 +240,14 @@ func _build_surfaces() -> void:
 		_surface_nodes.append(patch)
 
 
-func _update_visible_chunks(camera_position: Vector3, build_budget: int = CHUNKS_PER_FRAME) -> void:
+## Streams chunks within draw_distance of the camera. Chunks in the view frustum
+## are built first; the renderer culls the rest by each chunk's AABB.
+func _update_visible_chunks(
+	camera_position: Vector3, build_budget: int = CHUNKS_PER_FRAME, frustum: Array[Plane] = []
+) -> void:
 	var local := to_local(camera_position)
 	var position_xz := Vector2(local.x, local.z)
-	var radius := Vector2.ONE * (detail_distance + 2.0)
+	var radius := Vector2.ONE * (draw_distance + 2.0)
 	var first := _chunk_at(_local_to_map(position_xz - radius)).max(Vector2i.ZERO)
 	var last := _chunk_at(_local_to_map(position_xz + radius)).min(
 		_chunk_at(get_map_size() - Vector2i.ONE)
@@ -222,8 +271,11 @@ func _update_visible_chunks(camera_position: Vector3, build_budget: int = CHUNKS
 				pending.append(key)
 	if not pending.is_empty():
 		var camera_chunk := _chunk_at(_local_to_map(position_xz))
+		var priority := func(key: Vector2i) -> float:
+			var distance := float((key - camera_chunk).length_squared())
+			return distance if _chunk_in_frustum(key, frustum) else distance + 1.0e6
 		pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			return (a - camera_chunk).length_squared() < (b - camera_chunk).length_squared()
+			return priority.call(a) < priority.call(b)
 		)
 		for i in mini(pending.size(), build_budget):
 			_refresh_chunk(pending[i])
@@ -234,14 +286,38 @@ func _update_visible_chunks(camera_position: Vector3, build_budget: int = CHUNKS
 		var chunk := _chunks[key]
 		var bounds := chunk.node.custom_aabb
 		var nearest := local.clamp(bounds.position, bounds.end)
-		var distance := local.distance_to(nearest)
-		var fraction := 1.0 - smoothstep(detail_distance * 0.31, detail_distance, distance)
+		var fraction := density_at_distance(local.distance_to(nearest))
 		# Submit ranks in steps; the shader fills in the transitions per tuft.
 		var band := ceilf(fraction * DENSITY_STEPS) / DENSITY_STEPS
 		var instances := chunk.node.multimesh
 		var count := ceili(instances.instance_count * band)
 		if instances.visible_instance_count != count:
 			instances.visible_instance_count = count
+
+
+## Whether a chunk's ground rectangle is within the frustum, with a margin.
+## An empty frustum counts every chunk as visible.
+func _chunk_in_frustum(key: Vector2i, frustum: Array[Plane]) -> bool:
+	if frustum.is_empty():
+		return true
+	var origin := key * _chunk_texels
+	var start := _map_to_local(Vector2(origin)) - Vector2.ONE * FRUSTUM_MARGIN
+	var end := _map_to_local(Vector2(origin + Vector2i.ONE * _chunk_texels)) + Vector2.ONE * FRUSTUM_MARGIN
+	var height := blade_size.y * 1.3
+	for plane in frustum:
+		var inside := false
+		for corner in 8:
+			var point := to_global(Vector3(
+				end.x if corner & 1 else start.x,
+				height if corner & 2 else 0.0,
+				end.y if corner & 4 else start.y
+			))
+			if not plane.is_point_over(point):
+				inside = true
+				break
+		if not inside:
+			return false
+	return true
 
 
 func _remove_chunk(key: Vector2i) -> void:
@@ -274,7 +350,7 @@ func _refresh_chunk(key: Vector2i) -> void:
 		chunk.node = MultiMeshInstance3D.new()
 		chunk.node.material_override = material
 		chunk.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var margin := blade_size.x * 0.62 + WIND_REACH
+		var margin := blade_size.x * 0.62 * MAX_SPREAD + WIND_REACH
 		chunk.node.custom_aabb = AABB(
 			Vector3(start.x - margin, 0.0, start.y - margin),
 			Vector3(end.x - start.x + margin * 2.0, blade_size.y * 1.3,

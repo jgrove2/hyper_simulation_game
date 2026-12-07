@@ -50,9 +50,10 @@ func test_same_seed_same_placements() -> void:
 
 func test_camera_replaces_distant_chunks_and_thins_the_outer_band() -> void:
 	_grass.size = Vector2(160, 160)
+	_grass.draw_distance = 20.0
 	_grass.rebuild()
 	_grass._update_visible_chunks(Vector3(-52, 2, 0))
-	assert_int(_grass._chunks.size()).is_equal(1)
+	assert_int(_grass._chunks.size()).is_equal(GrassField.CHUNKS_PER_FRAME)
 	_grass._update_visible_chunks(Vector3(-52, 2, 0), 64)
 	var first: Array[Vector2i] = _grass._chunks.keys()
 	assert_int(first.size()).is_between(4, 64)
@@ -65,6 +66,40 @@ func test_camera_replaces_distant_chunks_and_thins_the_outer_band() -> void:
 	assert_int(_grass._chunks.size()).is_between(4, 64)
 	for key in first:
 		assert_bool(_grass._chunks.has(key)).is_false()
+
+
+func test_density_falls_from_full_to_far_then_fades_at_draw_distance() -> void:
+	_grass.draw_distance = 48.0
+	_grass.detail_distance = 16.0
+	_grass.far_density = 0.35
+	_grass.edge_fade = 0.2
+	assert_float(_grass.density_at_distance(3.0)).is_equal(1.0)
+	assert_float(_grass.density_at_distance(20.0)).is_equal_approx(0.35, 0.001)
+	assert_float(_grass.density_at_distance(38.0)).is_equal_approx(0.35, 0.001)
+	assert_float(_grass.density_at_distance(44.0)).is_between(0.01, 0.34)
+	assert_float(_grass.density_at_distance(48.0)).is_equal(0.0)
+	_grass.draw_distance = 0.0
+	assert_float(_grass.density_at_distance(500.0)).is_equal(1.0)
+
+
+func test_whole_field_within_draw_distance_builds_at_once() -> void:
+	_grass.size = Vector2(40, 40)
+	_grass.rebuild()
+	assert_int(_grass._chunks.size()).is_equal(25)
+
+
+func test_chunks_in_view_are_built_before_those_behind() -> void:
+	_grass.size = Vector2(160, 160)
+	_grass.rebuild()
+	var camera := Camera3D.new()
+	add_child(camera)
+	# Over the field's centre, looking towards -Z.
+	camera.global_transform = Transform3D(Basis.from_euler(Vector3(-0.4, 0, 0)), Vector3(0, 2, 0))
+	_grass._update_visible_chunks(camera.global_position, 12, camera.get_frustum())
+	for key: Vector2i in _grass._visited_chunks:
+		assert_bool(_grass._chunk_in_frustum(key, camera.get_frustum())).is_true()
+	assert_bool(_grass._chunk_in_frustum(Vector2i(10, 14), camera.get_frustum())).is_false()
+	camera.free()
 
 
 func test_density_has_six_levels() -> void:
