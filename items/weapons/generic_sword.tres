@@ -44,6 +44,7 @@ spine_weight = 1.0
 [sub_resource type="Resource" id="Resource_heavy"]
 script = ExtResource("8_attack_anim")
 clip = &"sword_heavy_chop"
+hit_height = 1
 fade_in = 0.15
 hold_time = 0.42
 strike_start_time = 0.5

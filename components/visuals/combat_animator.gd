@@ -111,6 +111,8 @@ func _ready() -> void:
 		attack.struck.connect(_on_struck)
 		attack.attack_finished.connect(_on_attack_finished)
 		attack.chained.connect(func() -> void: _chaining = true)
+	if weapon != null:
+		weapon.attack_performed.connect(_on_attack_performed)
 	if parry != null:
 		parry.parry_started.connect(_on_parry_started)
 		parry.recovery_started.connect(_on_parry_recovery)
@@ -275,6 +277,12 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 		model.set_action_body_weight(current.body_weight)
 	model.set_action_speed(get_clip_speed())
 	animation_changed.emit(current)
+
+
+## The blow lands where the playing attack aims it (high, mid or low).
+func _on_attack_performed(_kind: WeaponComponent.AttackKind, hit: HitData) -> void:
+	if hit != null and current != null:
+		hit.height = current.hit_height
 
 
 func _on_struck(_kind: WeaponComponent.AttackKind, _targets: Array[HurtboxComponent]) -> void:

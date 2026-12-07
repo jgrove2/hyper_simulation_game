@@ -7,6 +7,7 @@
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
 clip = &"jab_right"
+hit_height = 1
 strike_start_time = 0.22
 contact_time = 0.3
 end_time = 0.62
@@ -18,6 +19,7 @@ spine_weight = 1.0
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
 clip = &"jab_left"
+hit_height = 1
 strike_start_time = 0.22
 contact_time = 0.3
 end_time = 0.62
@@ -29,6 +31,7 @@ spine_weight = 1.0
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
 clip = &"hook_right"
+hit_height = 1
 hold_time = 0.24
 strike_start_time = 0.36
 contact_time = 0.44
@@ -41,6 +44,7 @@ spine_weight = 1.0
 [sub_resource type="Resource" id="Resource_hook_left"]
 script = ExtResource("3_attack_anim")
 clip = &"hook_left"
+hit_height = 1
 hold_time = 0.24
 strike_start_time = 0.36
 contact_time = 0.44

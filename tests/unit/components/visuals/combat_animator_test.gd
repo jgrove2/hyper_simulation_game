@@ -423,3 +423,22 @@ func test_three_dagger_presses_play_the_sword_swings() -> void:
 		assert_bool(creature.attack.is_busy()).is_false()
 	assert_array(played).contains_exactly(["sword_swing_a", "sword_swing_b", "sword_swing_c"])
 	creature.free()
+
+
+func test_a_blow_lands_at_its_attacks_height() -> void:
+	var creature := _spawn()
+	var heights: Array = []
+	creature.weapon.attack_performed.connect(
+		func(_k: WeaponComponent.AttackKind, hit: HitData) -> void: heights.append(hit.height)
+	)
+	# Fists: the hooks go to the head.
+	_tap(creature)
+	_step(creature, 0.6)
+	assert_array(heights).is_equal([HitData.Height.HIGH])
+	# Sword: the swings to the body, the overhead heavy to the head.
+	creature.weapon.equip(SWORD)
+	_step(creature, 1.0)
+	_tap(creature)
+	_step(creature, 0.8)
+	assert_int(heights.back()).is_equal(HitData.Height.MID)
+	creature.free()
