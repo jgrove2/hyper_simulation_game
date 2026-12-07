@@ -233,6 +233,10 @@ const LEFT_HAND_TURN := {
 ## Murdock's guard leans the chest back and drops the head 15 degrees, so on
 ## the void the chin sinks into the chest.
 const HEAD_LEVEL: Array[String] = ["shield_guard", "shield_impact"]
+## Clip -> share of the chest's forward lean taken out (the spine bends back
+## upright, the head going with it): Crunch's guard stands bent forward from
+## the hips with the neck reaching out of it.
+const STRAIGHTEN := {"idle": 0.75, "fists_combat_idle": 0.75}
 ## Clips whose head pitch is left as the animator keyed it (a stun's slump).
 const KEEP_HEAD: Array[String] = ["stun_wobble"]
 ## Clip to write -> the built clip it mirrors left to right.
@@ -271,6 +275,8 @@ func _initialize() -> void:
 			_level_feet(clip)
 			# Every clip looks straight ahead: Paragon's necks reach forward
 			# on the void's longer neck (the "craning" in a guard or a jog).
+			if STRAIGHTEN.has(clip_name):
+				_straighten_spine(clip, STRAIGHTEN[clip_name])
 			if clip_name not in KEEP_HEAD:
 				_level_head(clip)
 		if candidates:
@@ -384,6 +390,26 @@ func _global_pose(clip: Animation, bone: String, time: float) -> Transform3D:
 	if parent == "" or parent == "Root" or bone == "Hips":
 		return local
 	return _global_pose(clip, parent, time) * local
+
+
+## Takes [param amount] of the chest's forward lean out at every key, by
+## turning the Spine bone about the model's side-to-side axis.
+func _straighten_spine(clip: Animation, amount: float) -> void:
+	var spine := clip.find_track(NodePath("%GeneralSkeleton:Spine"), Animation.TYPE_ROTATION_3D)
+	if spine < 0:
+		return
+	for key in clip.track_get_key_count(spine):
+		var time := clip.track_get_key_time(spine, key)
+		var parent := Quaternion.IDENTITY
+		parent *= _pose(clip, "Hips", time)
+		var chest := parent * _pose(clip, "Spine", time)
+		for bone in ["Chest", "UpperChest"]:
+			chest *= _pose(clip, bone, time)
+		var up := Basis(chest) * Vector3.UP
+		var lean := atan2(up.z, up.y)
+		var turn := Quaternion(Vector3.RIGHT, -lean * amount)
+		var local: Quaternion = clip.track_get_key_value(spine, key)
+		clip.track_set_key_value(spine, key, (parent.inverse() * turn * parent * local).normalized())
 
 
 ## Pitches the neck at every key so the head looks level ahead (its turn to

@@ -137,6 +137,20 @@ func test_sword_swings_close_the_free_hand_but_a_shield_keeps_its_own() -> void:
 	creature.free()
 
 
+func test_bare_heavies_take_turns_right_hook_then_left() -> void:
+	var creature := _spawn()
+	var seen: Array[String] = []
+	for i in 3:
+		_holding = true
+		creature.attack.update(true, 0.0)
+		_step(creature, 0.25)  # past the hold threshold -> heavy
+		seen.append(String(creature.visual.get_action_clip()))
+		_holding = false
+		_step(creature, 1.5)
+	assert_array(seen).contains_exactly(["fist_hook", "fist_hook_left", "fist_hook"])
+	creature.free()
+
+
 func test_fist_attacks_have_their_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)

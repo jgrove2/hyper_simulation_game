@@ -88,6 +88,8 @@ func _run() -> void:
 		"fist_parry": _fist_parry,
 		"fists_stance": _fists_stance,
 		"fists_holster": _fists_holster,
+		"side_idle": _side_idle,
+		"heavies": _heavies,
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -484,6 +486,29 @@ func _fist_parry() -> void:
 		await _wait(0.9)
 		_controller.block_override = false
 		await _wait(0.7)
+
+
+## Bare hands: two held heavy punches (a right hook, then a left).
+func _heavies() -> void:
+	await _wait(0.4)
+	for i in 2:
+		await _tap_attack(0.7)
+		await _wait(1.1)
+
+
+## Side-on, close: loose idle, then the fists raised, then holstered.
+func _side_idle() -> void:
+	_camera_offset = Vector3(0.0, 0.0, 2.4)
+	await _wait(1.2)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(2.0)
+	_controller.toggle_weapon_override = true
+	await _wait(0.1)
+	_controller.toggle_weapon_override = false
+	await _wait(1.5)
+	_camera_offset = CAMERA_OFFSET
 
 
 ## Bare hands: the weapon key raises the fists, then holsters them again.

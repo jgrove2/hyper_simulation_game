@@ -121,6 +121,9 @@ enum ParryMode {
 ## a short pause).
 @export var light_attacks: Array[AttackAnimation] = []
 @export var heavy_attack: AttackAnimation
+## Optional second heavy, played in turn with heavy_attack (a left hook
+## after a right one).
+@export var heavy_attack_alt: AttackAnimation
 ## Dual wielding: the attacks played when this weapon is held in the off
 ## hand alongside a main-hand weapon (both hands strike). Data only for now:
 ## nothing equips an off-hand weapon or picks these yet.

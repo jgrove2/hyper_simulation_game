@@ -37,6 +37,18 @@ release_speed = 2.0
 body_weight = 0.5
 spine_weight = 1.0
 
+[sub_resource type="Resource" id="Resource_hook_left"]
+script = ExtResource("3_attack_anim")
+clip = &"fist_hook_left"
+hold_time = 0.2
+strike_start_time = 0.32
+contact_time = 0.4
+end_time = 0.7
+release_speed = 2.0
+body_weight = 0.5
+spine_weight = 1.0
+mirror_slash = true
+
 [resource]
 script = ExtResource("2_ayruf")
 base_damage = 4.0
@@ -50,6 +62,7 @@ heavy_charge_time = 0.45
 heavy_recovery = 0.4
 light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_left"), SubResource("Resource_punch_right")])
 heavy_attack = SubResource("Resource_hook")
+heavy_attack_alt = SubResource("Resource_hook_left")
 parry_mode = 0
 parry_clip = &"fist_parry"
 parry_guard_time = 0.3

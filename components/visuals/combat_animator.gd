@@ -62,6 +62,8 @@ const ACTION_FADE_OUT := 0.2
 
 ## The attack clip playing now (null when none).
 var current: AttackAnimation
+## The next heavy plays WeaponData.heavy_attack_alt (they take turns).
+var _heavy_flip: bool = true
 ## Index of the next light attack.
 var light_index: int = 0
 
@@ -240,6 +242,10 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	if data != null:
 		if kind == WeaponComponent.AttackKind.HEAVY:
 			current = heavy_attack
+			if data.heavy_attack_alt != null:
+				_heavy_flip = not _heavy_flip
+				if _heavy_flip:
+					current = data.heavy_attack_alt
 			# A shield on the arm can bring its own heavy (one that keeps the
 			# shield tucked in).
 			var shield := off_hand.shield if off_hand != null else null
