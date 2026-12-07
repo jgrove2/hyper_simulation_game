@@ -6,7 +6,7 @@ Add three reusable storage props to the Game Zoo training ground. Use the existi
 
 | Prop | Proposed starting capacity | Interaction and contents |
 | --- | --- | --- |
-| Chest | 12 slots in three rows | General-purpose stash near the clothing display. Start empty so players can practice depositing gear. Animate the hinged lid on open and close. |
+| Chest | 12 slots in three rows | General-purpose stash near the clothing display. Start empty so players can practice depositing gear. Animate the hinged lid on open and close to reveal a plain wood interior. |
 | Supply box | 4 slots in one row | Small general-purpose container near the supplies display. Seed it with bread and a potion. Use a static crate for the first pass. |
 | Weapon rack | 3 slots in one row | Use the existing iron display frame near the training-ground displays. Seed it with the Zoo's existing sword, dagger, and spear item resources. Show each stored weapon in its corresponding rack position. |
 
@@ -21,7 +21,7 @@ Use named prompts such as “Open Chest” and “Open Weapon Rack.” Empty pro
 
 ## Models and materials
 
-- **Chest** — Quaternius has an animated low-poly chest listed as CC0 in glTF and FBX. Try the glTF first and check that its opening clip can hold the lid open and play back when the screen closes. If the proportions or finish clash with the Zoo, make a plank body and separate hinged lid in Blender. [Quaternius Chest on Poly Pizza](https://poly.pizza/m/eEcIqgJzJ1)
+- **Chest** — Make a low-poly wooden storage chest with a hollow body and a separate rear-hinged lid. Use the supply box as the reference for wood tone and plank thickness. Animate the lid in Godot and show the plain wooden interior when it opens. Items are represented in the container grid in the first pass. Savino’s CC0 chest is an online starting point with an untextured body and separate lid. [Savino’s chest on OpenGameArt](https://opengameart.org/content/treasure-chest-0)
 - **Supply box** — Quaternius has a CC0 low-poly crate in glTF and FBX. Fit it with a simple box collider and check its size alongside the existing supplies. [Quaternius Crate on Poly Pizza](https://poly.pizza/m/3OEFd1AWfa)
 - **Weapon rack** — Reuse the two posts and crossbar from `TrainingGround/Display/IronRack` in the Zoo scene. That frame already has room for long weapons. Add mounts and tune the finish alongside the chest and box. If we make a matching wood set, ambientCG has a CC0 plank material. [ambientCG Planks 027 A](https://ambientcg.com/view?id=Planks027A)
 
@@ -32,4 +32,4 @@ Import the selected models individually and keep their source and license notes 
 - Through Main Menu → Map Select → Game Zoo, open all three props with the existing interact key and exit through the standard container controls. Verify a nearby ground item and a corpse still work through the same input.
 - Deposit into the empty chest, close and reopen it, and retrieve the same items. Verify the supply box keeps partial transfers and an over-capacity move leaves the remainder in its source. Check that separately placed props have independent contents.
 - Try to put a potion, clothing, and a shield on the rack by dragging and quick-moving. Verify each stays in the bag. Take, return, and swap weapons and check that the rendered models match slot contents. A blocked drop or swap leaves both inventories intact.
-- Extend the existing item transfer and container screen tests and add coverage for the three props in the Zoo integration suite. Run the corpse-looting regression and check lid movement, rack alignment, hitbox-free display models, reach prompts, and path clearance in a rendered Zoo run.
+- Extend the existing item transfer and container screen tests and add coverage for the three props in the Zoo integration suite. Run the corpse-looting regression and check that the lid raises to reveal the plain wooden interior and closes cleanly, then check rack alignment, hitbox-free display models, reach prompts, and path clearance in a rendered Zoo run.
