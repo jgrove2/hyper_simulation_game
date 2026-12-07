@@ -45,6 +45,12 @@ custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "Start Game"
 
+[node name="SettingsButton" type="Button" parent="Center/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Settings"
+
 [node name="ExitButton" type="Button" parent="Center/Layout"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)

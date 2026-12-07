@@ -18,7 +18,7 @@ func _ready() -> void:
 	back_button.pressed.connect(back_pressed.emit)
 	if use_router:
 		map_selected.connect(SceneRouter.goto_map)
-		back_pressed.connect(SceneRouter.goto_main_menu)
+		back_pressed.connect(SceneRouter.goto_character_customization)
 	_build_list()
 
 

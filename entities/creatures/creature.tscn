@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://entities/creatures/creature.gd" id="1_creature"]
 [ext_resource type="Script" path="res://components/health/health_component.gd" id="2_health"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://components/ragdoll/ragdoll_component.gd" id="12_ragdoll"]
 [ext_resource type="Script" path="res://components/combat/stun_component.gd" id="13_stun"]
 [ext_resource type="Script" path="res://components/visuals/stun_indicator.gd" id="14_stun_indicator"]
+[ext_resource type="Script" path="res://components/effects/hit_effects_component.gd" id="90_hit_effects"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.3
@@ -70,3 +71,9 @@ health = NodePath("../HealthComponent")
 script = ExtResource("14_stun_indicator")
 stun = NodePath("../StunComponent")
 height = 1.2
+
+[node name="HitEffectsComponent" type="Node3D" parent="." node_paths=PackedStringArray("hurtbox", "body", "model")]
+script = ExtResource("90_hit_effects")
+hurtbox = NodePath("../HurtboxComponent")
+body = NodePath("..")
+model = NodePath("../Model")

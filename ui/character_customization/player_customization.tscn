@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://ui/character_customization/character_customization.tscn" id="1_editor"]
+[ext_resource type="Script" path="res://ui/character_customization/player_customization.gd" id="2_player"]
+
+[node name="PlayerCustomization" instance=ExtResource("1_editor")]
+script = ExtResource("2_player")
+confirm_text = "Continue"

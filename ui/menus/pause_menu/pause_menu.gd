@@ -28,7 +28,9 @@ func _ready() -> void:
 	main_menu_button.pressed.connect(main_menu_pressed.emit)
 	exit_button.pressed.connect(exit_game_pressed.emit)
 	if use_router:
-		main_menu_pressed.connect(SceneRouter.goto_main_menu)
+		main_menu_pressed.connect(SceneRouter.leave_current_game)
+		if SceneRouter.npc_test_draft != null:
+			main_menu_button.text = "Return to NPC Creator"
 		exit_game_pressed.connect(SceneRouter.quit_game)
 
 

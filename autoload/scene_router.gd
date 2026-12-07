@@ -10,19 +10,65 @@ extends Node
 signal scene_change_requested(path: String)
 
 const MAIN_MENU_PATH := "res://ui/menus/main_menu/main_menu.tscn"
+const CUSTOMIZATION_PATH := "res://ui/character_customization/player_customization.tscn"
 const MAP_SELECT_PATH := "res://ui/menus/map_select/map_select.tscn"
+const SETTINGS_PATH := "res://ui/admin/settings.tscn"
+const ADMIN_TOOLS_PATH := "res://ui/admin/admin_tools.tscn"
+const NPC_CREATOR_PATH := "res://ui/admin/npc_creator.tscn"
+const ZOO := preload("res://worlds/maps/game_zoo.tres")
 const GAME_PATH := "res://game/game.tscn"
 
 ## When false, requests are recorded but no scene is loaded and quit does
 ## nothing. For tests.
 var navigation_enabled: bool = true
+var player_look: CharacterLook
 var current_map: MapData = null
+## The draft and library path survive the round trip to the Zoo.
+var npc_test_draft: CharacterData
+var npc_test_library_path: String = ""
+var npc_test_dirty: bool = false
 var last_requested_path: String = ""
 
 
 func goto_main_menu() -> void:
 	current_map = null
 	_change_scene(MAIN_MENU_PATH)
+
+
+func goto_settings() -> void:
+	_change_scene(SETTINGS_PATH)
+
+
+func goto_admin_tools() -> void:
+	_change_scene(ADMIN_TOOLS_PATH)
+
+
+func goto_npc_creator() -> void:
+	current_map = null
+	_change_scene(NPC_CREATOR_PATH)
+
+
+func test_npc(draft: CharacterData, library_path: String, dirty: bool) -> void:
+	npc_test_draft = draft
+	npc_test_library_path = library_path
+	npc_test_dirty = dirty
+	goto_map(ZOO)
+
+
+func leave_current_game() -> void:
+	if npc_test_draft != null:
+		goto_npc_creator()
+	else:
+		goto_main_menu()
+
+
+func goto_character_customization() -> void:
+	_change_scene(CUSTOMIZATION_PATH)
+
+
+func confirm_player_look(look: CharacterLook) -> void:
+	player_look = look.copy()
+	goto_map_select()
 
 
 func goto_map_select() -> void:

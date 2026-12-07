@@ -27,10 +27,12 @@ const DEFAULT_SCENE_PATH := "res://entities/characters/character.tscn"
 @export var body: CreatureData
 ## Look (humanoids). Null keeps the character's own look, else the body's.
 @export var appearance: VoidAppearance
+## Authored look. When set, uses the body as the base for NPC tuning.
+@export var look: CharacterLook
 ## Gear (humanoids). Null = fists and an empty bag.
 @export var loadout: Loadout
 @export var brain: Brain = Brain.AI
-## Its corpse drops the weapon and can be looted.
+## Drops held gear and makes the corpse inventory accessible on death.
 @export var drops_loot: bool = true
 
 @export_group("Defence")
@@ -58,10 +60,14 @@ func instantiate() -> Creature:
 
 ## Sets the body and look. Safe before or after the creature is ready.
 func apply_body(creature: VoidCreature) -> void:
-	if body != null:
-		creature.data = body
-	if appearance != null:
-		creature.appearance = appearance
+	if look != null and look.race != null:
+		creature.data = look.make_body(body as VoidData)
+		creature.appearance = look.appearance
+	else:
+		if body != null:
+			creature.data = body
+		if appearance != null:
+			creature.appearance = appearance
 	if creature.is_node_ready():
 		creature.apply_data()
 

@@ -46,13 +46,12 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 @export_range(1.0, 8.0, 0.1) var eye_bloom: float = 1.3
 
 @export_subgroup("Void skin")
-## The skin reflects no light: flat black. A rim glow on the silhouette
-## can be turned up with void_rim_strength (0, the default, = none). An
-## appearance's skin shade tints the rim.
+## Violet rim around the dark skin silhouette. An appearance's skin
+## shade tints the rim. A strength of 0 disables it.
 @export var void_rim_color: Color = Color("8a3cff")
-@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 0.0
+@export_range(0.0, 4.0, 0.05) var void_rim_strength: float = 0.7
 ## How far in from the silhouette the rim reaches (0..1).
-@export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.5
+@export_range(0.01, 1.0, 0.01) var void_rim_width: float = 0.68
 
 @export_group("Void")
 ## This kind's look: skin shade, eye colour and body shapes ("hair",
@@ -61,6 +60,12 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 @export var appearance: VoidAppearance
 
 
-## Every void has the humanoid skeleton, so they share its ragdoll.
+## Void blood: dark purple.
+const VOID_BLOOD := Color(0.3, 0.05, 0.45)
+
+
+## Every void has the humanoid skeleton, so they share its ragdoll, and the
+## same dark purple blood.
 func _init() -> void:
+	blood_color = VOID_BLOOD
 	ragdoll_profile = preload("res://assets/characters/shared/humanoid_ragdoll.tres")

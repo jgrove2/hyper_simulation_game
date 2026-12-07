@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The main menu: its buttons and routing to map select.
+## The main menu: its buttons and routing to customization.
 
 const MAIN_MENU := preload("res://ui/menus/main_menu/main_menu.tscn")
 
@@ -35,11 +35,11 @@ func test_exit_button_emits_signal() -> void:
 	assert_int(count[0]).is_equal(1)
 
 
-func test_routes_to_map_select() -> void:
+func test_routes_to_customization() -> void:
 	SceneRouter.navigation_enabled = false
 	var routed := MAIN_MENU.instantiate() as MainMenu
 	add_child(routed)
 	routed.start_button.pressed.emit()
-	assert_str(SceneRouter.last_requested_path).is_equal(SceneRouter.MAP_SELECT_PATH)
+	assert_str(SceneRouter.last_requested_path).is_equal(SceneRouter.CUSTOMIZATION_PATH)
 	routed.free()
 	SceneRouter.navigation_enabled = true

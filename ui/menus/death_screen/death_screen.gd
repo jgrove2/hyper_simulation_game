@@ -41,7 +41,9 @@ func _ready() -> void:
 	main_menu_button.pressed.connect(main_menu_pressed.emit)
 	if use_router:
 		retry_pressed.connect(SceneRouter.reload_current_map)
-		main_menu_pressed.connect(SceneRouter.goto_main_menu)
+		main_menu_pressed.connect(SceneRouter.leave_current_game)
+		if SceneRouter.npc_test_draft != null:
+			main_menu_button.text = "Return to NPC Creator"
 	if health != null and not health.died.is_connected(_on_died):
 		health.died.connect(_on_died)
 

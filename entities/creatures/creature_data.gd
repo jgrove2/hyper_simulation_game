@@ -22,11 +22,16 @@ extends Resource
 ## Playback speed of the idle animation (1 = the clip's own speed). Lower = a
 ## slower, calmer idle.
 @export_range(0.1, 2.0, 0.05) var idle_animation_speed: float = 0.5
-## Seconds the hurt reaction lasts after a hit: the hurt animation if the art
-## has one, otherwise a red flash.
+## Seconds the hurt animation lasts after a hit (art with a "hurt" state).
 @export var hurt_duration: float = 0.25
-## Flash colour for creatures without hurt art.
-@export var hurt_flash_color: Color = Color(1.0, 0.45, 0.45)
+
+@export_group("Blood")
+## This species bleeds when struck (HitEffectsComponent). Off for bodies
+## with no blood in them.
+@export var bleeds: bool = true
+## Colour of the blood burst and the stains it leaves on the body and the
+## ground. Each species sets its own (voids: dark purple, see VoidData).
+@export var blood_color: Color = Color(0.55, 0.03, 0.03)
 
 @export_group("Death")
 ## Bodies and tuning of the ragdoll. Null (or a model with no skeleton) = the

@@ -130,6 +130,11 @@ func unequip(slot: Slot) -> ItemData:
 	return _take_off(slot, true, true)
 
 
+## Removes an equipped item directly, for a world pickup.
+func remove_equipped(slot: Slot) -> ItemData:
+	return _take_off(slot, false, true)
+
+
 ## Empties [param slot] into inventory cell [param index]. If that cell
 ## holds an item that fits the slot, the two swap. Returns the item taken
 ## off.

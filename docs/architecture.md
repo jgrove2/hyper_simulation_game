@@ -369,10 +369,10 @@ and `pixel_display.gdshader`
 - The void's skin reflects no light. PixelModel gives every surface whose
   imported material is named `void_surface` (`void_creature.tscn` sets
   `&"void_skin"`) the void skin instead of toon shading: flat unshaded
-  black (no bands, highlights, received shadows or fog). The default
-  `void_rim_strength` is 0: pure black, as Justin asked on 2026-12-04.
-  Above 0 it adds a fresnel rim in `void_rim_color` (#8a3cff) with a slow
-  noise pulse (and the pixel outline takes the rim colour).
+  black (no bands, highlights, received shadows or fog) with a violet
+  Fresnel rim and a slow noise pulse. `VoidData` provides the rim strength
+  and width for both gameplay and the character preview. A strength of 0
+  turns it off. The pixel outline takes the rim colour.
   The eyes (`void_eye`) keep the toon shader and their glow. Body shapes
   use `void_skin`, so beards and hair turn void too.
 - An appearance's skin shade no longer colours the skin; `set_surface_color`
@@ -1257,13 +1257,12 @@ flowchart LR
   model's root bone, since a ragdoll lands away from the body's origin, else
   the body). `notify_opened/closed()`, `is_open`, `opened`, `closed`,
   `lootable_changed`.
-- `DropOnDeathComponent` (`Node`): on `died` it takes the main-hand weapon
-  and an off-hand shield off and drops each as an ItemPickup from where the
-  model held it (in the hand, or on the back if holstered), tossed a little
-  sideways; collisions with the corpse's ragdoll bones are ignored (they are
-  freed when it settles). With `stow_worn_items` (on) the rest of the worn
-  items go into the bag. Fists drop nothing. Deferred to the end of the
-  frame (deaths come mid-physics); `drop_now()` does it at once. `dropped`.
+- `DropOnDeathComponent` (`Node`): on `died` it captures the positions of
+  the drawn weapon and shield and drops each as an ItemPickup. Pickups ignore
+  the corpse's ragdoll bones until it settles. With `stow_worn_items` enabled,
+  worn and stowed gear join the corpse inventory. Fists drop nothing.
+  The transfer is deferred because deaths can occur during physics.
+  `drop_now()` transfers immediately. `dropped` reports the ground pickups.
 - `LootComponent` (`Node`, on `character.tscn` (player brain)): each physics step (before the
   PickupComponent) picks `target`, the lootable within `reach` (1.8 m) with
   the best score (ground distance + `facing_weight` per radian off the
@@ -1620,12 +1619,14 @@ button so keyboard and gamepad work without a mouse.
 
 `autoload/scene_router.gd`
 
-- `goto_main_menu()`, `goto_map_select()`, `goto_map(map)`,
+- `goto_main_menu()`, `goto_character_customization()`, `goto_map_select()`, `goto_map(map)`,
   `reload_current_map()`, `quit_game()`. `goto_map` remembers the map and
   loads the Game scene (`GAME_PATH`), which loads the map's world. Each scene change unpauses the tree
   and emits `scene_change_requested(path)`.
 - Remembers `current_map` so Retry reloads the right map (dying in the zoo
-  resets the map). Going to the main menu forgets it.
+  resets the map). Going to the main menu forgets the map. The confirmed
+  `player_look` lasts until the process exits. Game applies it to a copy of
+  its player profile when spawning into a routed map.
 - `navigation_enabled = false` records `last_requested_path` without loading
   anything, for tests.
 
@@ -1644,7 +1645,22 @@ button so keyboard and gamepad work without a mouse.
 `ui/menus/main_menu/` · `Control`, the project's main scene
 
 - Title, Start Game, Exit Game. Signals `start_game_pressed`,
-  `exit_game_pressed` → router goes to map select / quits.
+  `exit_game_pressed` → router opens character customization or quits.
+
+### Character customization
+
+`ui/character_customization/` · `Control`
+
+- `CharacterCustomization` accepts a catalog of `CharacterRace` resources,
+  a base `VoidData`, and an optional initial `CharacterLook`. It edits a
+  draft with a live preview and emits `confirmed(look)` or `canceled`.
+- `CharacterRace` supplies body models and the compatible hair and facial
+  hair styles. `CharacterLook.apply_to(profile)` copies a player or NPC
+  profile, applies the body model, gait and appearance, and preserves the
+  caller's stats and loadout.
+- `PlayerCustomization` seeds the editor from `SceneRouter.player_look`.
+  Continue confirms the draft and opens Map Select. Back and Escape return
+  to the main menu.
 
 ### MapSelect
 
@@ -1652,7 +1668,7 @@ button so keyboard and gamepad work without a mouse.
 
 - Builds one button per `MapData` in `catalog` (tooltip = description), then
   Back. `map_selected(map)` → `SceneRouter.goto_map`; Back or `ui_cancel` →
-  main menu.
+  character customization.
 
 ### PauseMenu
 
@@ -1864,3 +1880,23 @@ so a failing test never hides the tests after it in its suite.
    `EquipmentData.mesh_scene`. NPC bags and corpse looting done (Looting and
    containers); chests next, using LootableComponent and the ContainerScreen.
 6. Vision, hearing and AI components for enemies.
+
+### NPC authoring and playtests
+
+Main Menu → Settings → Admin Tools → NPC Creator opens the shared humanoid
+appearance controls with an NPC library and a starting loadout editor.
+Saved drafts live under `user://npc_library`. Exported `CharacterData` resources
+can be assigned directly to a map spawner's `character_data`. An authored
+`CharacterLook` chooses the model and appearance using the profile's body
+resource for stats. Existing profiles can continue to supply their body and
+appearance directly.
+
+A loadout has fixed equipment, guaranteed bag entries and independent
+inventory pool entries with a chance and quantity range. Each new character
+rolls the pool into its own inventory. On death, drawn hand items become
+ground pickups. Stowed gear and worn equipment join the existing inventory in
+the corpse loot window.
+
+Test in Zoo takes the current draft into a temporary map session and spawns
+it with the normal character setup. The playtest's pause and death menus can
+return to the same draft. Named NPCs use the profile's `unique` flag.

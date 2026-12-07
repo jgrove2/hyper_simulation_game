@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://ui/admin/settings.tscn" id="1_settings"]
+
+[node name="AdminTools" instance=ExtResource("1_settings")]
+admin_tools = true

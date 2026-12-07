@@ -54,11 +54,26 @@ func load_world(scene: PackedScene) -> void:
 	if camera_rig == null:
 		_spawn_camera_rig()
 	_face_spawn()
+	if SceneRouter.npc_test_draft != null:
+		_spawn_test_npc()
 	inventory_screen.drop_parent = world
 	help_label.text = _controls_text
 	if not world.hint.is_empty():
 		help_label.text += " " + world.hint
+	if SceneRouter.npc_test_draft != null:
+		help_label.text = "NPC playtest · %s · Pause to return to NPC Creator" % SceneRouter.npc_test_draft.display_name
 	world_loaded.emit(world)
+
+
+func _spawn_test_npc() -> void:
+	var npc := SceneRouter.npc_test_draft.instantiate() as Character
+	var forward := camera_rig.get_forward()
+	forward.y = 0.0
+	var spawn_position := player.global_position + forward.normalized() * 3.0
+	npc.position = world.to_local(spawn_position)
+	npc.name = "NpcPlaytest"
+	world.add_child(npc)
+	npc.facing.face_towards(-forward)
 
 
 ## Puts the camera behind the player, both looking the way the spawn does.
@@ -69,7 +84,10 @@ func _face_spawn() -> void:
 
 
 func _spawn_player() -> void:
-	player = player_data.instantiate() as Character
+	var profile := player_data
+	if SceneRouter.player_look != null and SceneRouter.current_map != null:
+		profile = SceneRouter.player_look.apply_to(player_data)
+	player = profile.instantiate() as Character
 	player.name = "Player"
 	add_child(player)
 	death_screen.ragdoll = player.ragdoll
