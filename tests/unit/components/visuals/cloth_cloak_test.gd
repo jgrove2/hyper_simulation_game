@@ -1,0 +1,150 @@
+extends GdUnitTestSuite
+## The linen cloak as runtime cloth: cut to each body, pinned to the upper
+## back and shoulders, kept out of the body by the bone colliders, carried
+## along when the wearer moves and hung afresh after a teleport.
+
+const VOID := preload("res://entities/void_creature/void_creature.tscn")
+const FEMALE := preload("res://entities/void_creature/generic_void_female.tres")
+const CAPE := preload("res://items/equipment/linen_hooded_cape.tres")
+const CLOAK := EquipmentComponent.Slot.CLOAK
+const STEP := 1.0 / 60.0
+
+
+func _wear(female: bool = false) -> Array:
+	var creature := VOID.instantiate() as VoidCreature
+	if female:
+		creature.data = FEMALE
+	add_child(creature)
+	creature.clothing.set_worn(CLOAK, CAPE)
+	var cloak := creature.clothing.get_slot_nodes(CLOAK)[0] as ClothCloak
+	cloak.simulate_off_screen = true
+	cloak.set_physics_process(false)
+	return [creature, cloak]
+
+
+func _settle(cloak: ClothCloak, steps: int = 90) -> void:
+	for i in steps:
+		cloak.step(STEP)
+
+
+## The deepest any free point sits inside a collider (0 = none inside).
+func _deepest(cloak: ClothCloak) -> float:
+	var points := cloak.get_points()
+	var deepest := 0.0
+	for collider: Array in cloak.get_colliders():
+		var a: Vector3 = collider[0]
+		var ab: Vector3 = collider[1] - a
+		for i in range(CAPE.cloth.columns, points.size()):
+			var t := 0.0
+			if ab.length_squared() > 0.0:
+				t = clampf((points[i] - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			deepest = maxf(deepest, float(collider[2]) - points[i].distance_to(a + ab * t))
+	return deepest
+
+
+func test_cape_is_cut_to_each_body() -> void:
+	var widths := []
+	for female in [false, true]:
+		var worn := _wear(female)
+		var cloak: ClothCloak = worn[1]
+		var skeleton := cloak.rig
+		var rest := ClothCloak.rest_points(CAPE.cloth, skeleton)
+		var columns := CAPE.cloth.columns
+		assert_int(rest.size()).is_equal(columns * CAPE.cloth.rows)
+		var hips := skeleton.get_bone_global_rest(skeleton.find_bone(&"Hips")).origin
+		var neck := skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin
+		# The top edge sits between the hips and the neck, behind the body;
+		# the hem hangs below the hips and further back.
+		for column in columns:
+			assert_float(rest[column].y).is_between(hips.y, neck.y)
+		var hem := rest[rest.size() - columns / 2 - 1]
+		assert_float(hem.y).is_less(hips.y)
+		assert_float(hem.z).is_less(rest[columns / 2].z)
+		assert_float(rest[columns / 2].z).is_less(neck.z)
+		widths.append(rest[columns - 1].x - rest[0].x)
+		worn[0].free()
+	# The female body's narrower shoulders make a narrower cape.
+	assert_float(widths[1]).is_less(widths[0])
+
+
+func test_cloth_hangs_from_the_pins_and_stays_out_of_the_body() -> void:
+	for female in [false, true]:
+		var worn := _wear(female)
+		var cloak: ClothCloak = worn[1]
+		var top := cloak.get_points().slice(0, CAPE.cloth.columns)
+		_settle(cloak)
+		var points := cloak.get_points()
+		for column in CAPE.cloth.columns:
+			assert_float(points[column].distance_to(top[column])).is_less(0.001)
+		assert_float(_deepest(cloak)).is_less(0.005)
+		# The sheet has fallen into a hang: the hem is under the top edge.
+		var middle := CAPE.cloth.columns / 2
+		assert_float(points[points.size() - middle - 1].y).is_less(points[middle].y - 0.5)
+		worn[0].free()
+
+
+func test_cloth_keeps_its_length() -> void:
+	var worn := _wear()
+	var cloak: ClothCloak = worn[1]
+	var columns := CAPE.cloth.columns
+	var rest := ClothCloak.rest_points(CAPE.cloth, cloak.rig)
+	var rest_length := 0.0
+	for row in CAPE.cloth.rows - 1:
+		rest_length += rest[row * columns].distance_to(rest[(row + 1) * columns])
+	_settle(cloak)
+	var points := cloak.get_points()
+	var length := 0.0
+	for row in CAPE.cloth.rows - 1:
+		length += points[row * columns].distance_to(points[(row + 1) * columns])
+	assert_float(length).is_between(rest_length * 0.9, rest_length * 1.1)
+	worn[0].free()
+
+
+func test_cape_comes_along_when_the_wearer_moves() -> void:
+	var worn := _wear()
+	var creature: VoidCreature = worn[0]
+	var cloak: ClothCloak = worn[1]
+	_settle(cloak, 30)
+	var before := _centre(cloak.get_points())
+	for i in 60:
+		creature.global_position.x += 0.02
+		cloak.step(STEP)
+	_settle(cloak, 60)
+	assert_float(_centre(cloak.get_points()).x - before.x).is_between(1.1, 1.3)
+	assert_float(_deepest(cloak)).is_less(0.005)
+	creature.free()
+
+
+func test_a_teleport_hangs_the_cape_afresh() -> void:
+	var worn := _wear()
+	var creature: VoidCreature = worn[0]
+	var cloak: ClothCloak = worn[1]
+	_settle(cloak, 30)
+	creature.global_position += Vector3(20.0, 0.0, -5.0)
+	cloak.step(STEP)
+	var centre := _centre(cloak.get_points())
+	assert_float(Vector2(centre.x, centre.z).distance_to(Vector2(20.0, -5.0))).is_less(0.5)
+	creature.free()
+
+
+func test_cape_never_goes_under_the_ground() -> void:
+	var data := CAPE.cloth.duplicate() as ClothCloakData
+	data.hem_height = -0.5
+	var creature := VOID.instantiate() as VoidCreature
+	add_child(creature)
+	var skeleton := creature.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var cloak := ClothCloak.create(data, skeleton)
+	cloak.simulate_off_screen = true
+	skeleton.add_child(cloak)
+	cloak.set_physics_process(false)
+	_settle(cloak, 30)
+	for point in cloak.get_points():
+		assert_float(point.y).is_greater_equal(skeleton.global_position.y)
+	creature.free()
+
+
+func _centre(points: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for point in points:
+		sum += point
+	return sum / points.size()

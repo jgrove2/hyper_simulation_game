@@ -1160,10 +1160,29 @@ past-tense signals.
   also hides the parts of other clothes baked as lying under it
   (`bake_clothing_mask.py`'s sibling `bake_cloak_cover.py` stores them in
   the garment's vertex alpha; toon_model.gdshader `hide_under_cloak`).
-  Linen clothes (tunic, shirt, trousers, breeches, shorts, a cloth-simulated
-  open-front hooded cloak clasped at the throat) are built by
+  Linen clothes (tunic, shirt, trousers, breeches, shorts) are built by
   `tools/blender/build_linen_clothing.py` (see its docstring) and lie in the
-  zoo.
+  zoo. The linen cloak (`linen_hooded_cape.tres`, no hood any more) is cloth
+  simulated at runtime instead: an EquipmentData with `cloth`
+  (`ClothCloakData`: cut as fractions of the wearer's skeleton, solver and
+  collider settings) gets one `ClothCloak` (components/visuals) hung on the
+  game-world copy's skeleton only; it draws and casts the shadow itself with
+  `cloth_toon.gdshader` (toon_model's two-sided variant; both share
+  `toon_model.gdshaderinc`), so in the pixel art modes it only casts the
+  shadow. ClothCloak follows Kmitt's "How to make a Cloak/Cape in Godot 3.3"
+  (a subdivided sheet pinned to bones, colliders on bones) but steps the
+  sheet itself: Godot 4.6's SoftBody3D flapped like a flag at any damping.
+  Verlet points with structure, shear and bend constraints; the top row is
+  pinned to UpperChest and Left/RightShoulder; capsules on spine, hips, legs
+  and arms (radii scaled by hip height) plus the wearer's floor height push
+  it out after the constraint passes; only `world_inertia` (35%) of the
+  wearer's travel reaches the cloth, so a jog sways it rather than streaming
+  it; a jump of over 1 m in a step hangs it afresh; off screen it is carried
+  along unsolved (`simulate_off_screen` for tests). About 1 ms per visible
+  cloak per physics step in GDScript (9 x 11 points, 3 passes). The old
+  baked cloak meshes are gone, though `build_linen_clothing.py` can still
+  build them and `hides_clothes_under` / `bake_cloak_cover.py` still work
+  for a meshed cloak.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)
   as `nearby` and keeps one `focused`. Score (`ReachScore`, shared with the

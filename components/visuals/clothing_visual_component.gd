@@ -12,6 +12,11 @@ extends Node
 ## like a held weapon (toon shading, outline, shadow). The fit follows the
 ## body: void_female gets EquipmentData.female_mesh_scene.
 ##
+## A garment with EquipmentData.cloth is a cape simulated at runtime: one
+## ClothCloak is hung on the skeleton of the copy in the game world only (it
+## draws and casts the shadow itself), so the cloth is stepped once. In the
+## pixel art modes it then only casts the shadow.
+##
 ## Skin under what is worn is hidden (EquipmentData.hides_body sets the void
 ## skin's clothing_mask), so the body never shows through as it moves.
 ##
@@ -22,6 +27,8 @@ extends Node
 
 ## Sent when the hood goes up or down.
 signal hood_changed(up: bool)
+
+const CLOTH_SHADER := preload("res://components/visuals/cloth_toon.gdshader")
 
 @export var model: PixelModel
 ## Optional. Left empty, a sibling named EquipmentComponent is used if the
@@ -61,7 +68,7 @@ func _ready() -> void:
 ## Shows [param item] in [param slot] (null or a mesh-less item = nothing).
 func set_worn(slot: int, item: ItemData) -> void:
 	var garment := item as EquipmentData
-	if garment != null and garment.mesh_scene != null:
+	if garment != null and garment.has_visual():
 		_worn[slot] = garment
 	else:
 		_worn.erase(slot)
@@ -158,10 +165,13 @@ func _clear_slot(slot: int) -> void:
 func _attach(slot: int, item: EquipmentData) -> void:
 	if model == null or not model.is_node_ready():
 		return
+	var nodes: Array = []
+	if item.cloth != null:
+		nodes.append_array(_attach_cloth(item))
 	var scene := item.get_mesh_scene(is_female_body(), hood_up)
 	if scene == null:
+		_nodes[slot] = nodes
 		return
-	var nodes: Array = []
 	for copy in model.get_model_copies():
 		var root: Node3D = copy[0]
 		var skeletons := root.find_children("*", "Skeleton3D", true, false)
@@ -185,6 +195,31 @@ func _attach(slot: int, item: EquipmentData) -> void:
 			nodes.append(mesh)
 		garment.free()
 	_nodes[slot] = nodes
+
+
+## Hangs a ClothCloak cut from [param item]'s cloth on the game-world copy.
+func _attach_cloth(item: EquipmentData) -> Array:
+	for copy in model.get_model_copies():
+		if copy[1]:
+			continue
+		var root: Node3D = copy[0]
+		var skeletons := root.find_children("*", "Skeleton3D", true, false)
+		if skeletons.is_empty():
+			continue
+		var skeleton := skeletons[0] as Skeleton3D
+		var cloak := ClothCloak.create(item.cloth, skeleton)
+		cloak.name = "Clothing_%s_cloth" % item.id
+		skeleton.add_child(cloak)
+		model.dress(cloak, false)
+		# The cloak rebuilds its mesh every step, which drops surface
+		# overrides: the toon material goes on as the override for the node.
+		var material := cloak.get_surface_override_material(0) as ShaderMaterial
+		if material != null:
+			material.shader = CLOTH_SHADER
+			cloak.material_override = material
+			cloak.set_surface_override_material(0, null)
+		return [cloak]
+	return []
 
 
 ## A copy of [param skin] whose binds name [param target]'s bones, taking

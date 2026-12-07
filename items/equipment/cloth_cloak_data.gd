@@ -1,0 +1,53 @@
+class_name ClothCloakData
+extends Resource
+## The cut and cloth settings of a cape simulated at runtime (ClothCloak).
+##
+## The cape is a single sheet hung behind the shoulders: its top edge curves
+## round the back of the neck from one shoulder to the other, it widens and
+## stands off the back towards the hem. Sizes are fractions of the wearer's
+## own skeleton, so the same data fits void_male and void_female.
+
+@export_group("Cut")
+## Colours at the shoulders and at the hem, blended down the cape.
+@export var top_color: Color = Color("737c4c")
+@export var hem_color: Color = Color("4b5233")
+## Where the hem hangs, as a fraction of the hip height above the feet
+## (0 = the ground, 1 = the hips).
+@export_range(0.0, 1.0) var hem_height: float = 0.4
+## Half the top edge's width, as a fraction of the shoulder joints' spread.
+@export_range(0.3, 1.5) var top_width: float = 0.95
+## How far round the shoulders the top edge reaches, in degrees from the
+## middle of the back (90 = the top of the shoulders).
+@export_range(20.0, 100.0) var top_wrap_degrees: float = 60.0
+## Half the hem's width over half the top edge's width.
+@export_range(1.0, 3.0) var flare: float = 1.5
+## How far the hem stands off the back, in metres, beyond the top edge's depth.
+@export_range(0.0, 0.5) var hem_depth: float = 0.12
+## Grid of cloth points: across the cape and down it.
+@export_range(3, 40) var columns: int = 9
+@export_range(3, 40) var rows: int = 11
+
+@export_group("Cloth")
+## Constraint passes per physics step: more = stiffer, less stretchy linen.
+@export_range(1, 20) var iterations: int = 3
+## Share of each step's velocity lost (air and fabric friction).
+@export_range(0.0, 1.0) var damping: float = 0.06
+## How much of the wearer's own travel the cloth feels, 0 to 1. At 1 a jog
+## streams the cape out behind like a flag; lower keeps it hanging and only
+## swinging with turns, strides and blows.
+@export_range(0.0, 1.0) var world_inertia: float = 0.35
+## Folding stiffness, 0 to 1 (0 = crumples freely).
+@export_range(0.0, 1.0) var bend_stiffness: float = 0.25
+@export var gravity: float = 9.8
+
+@export_group("Body colliders")
+## Collider radii in metres for a body as tall as void_male; scaled with the
+## wearer's hip height. They keep the cloth off the torso, legs and arms.
+@export var torso_radius: float = 0.14
+@export var hips_radius: float = 0.16
+@export var upper_leg_radius: float = 0.1
+@export var lower_leg_radius: float = 0.07
+@export var upper_arm_radius: float = 0.06
+@export var lower_arm_radius: float = 0.05
+## Gap kept between the cloth and a collider, in metres.
+@export var thickness: float = 0.02

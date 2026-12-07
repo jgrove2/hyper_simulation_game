@@ -1,0 +1,443 @@
+class_name ClothCloak
+extends MeshInstance3D
+## A cape simulated as cloth at runtime, cut from a ClothCloakData and hung
+## on a humanoid Skeleton3D.
+##
+## The setup follows Kmitt's "How to make a Cloak/Cape in Godot 3.3": a
+## subdivided sheet whose top edge is pinned to bones, and colliders riding on
+## bones so the cloth can't sink into the body. The sheet is built in code
+## from the skeleton's rest pose, so one ClothCloakData fits every body:
+## - the top row is pinned to UpperChest (the middle of the back) and
+##   Left/RightShoulder (the ends over the shoulders), so the cape turns,
+##   leans and shrugs with the torso;
+## - capsules round the spine, hips, legs and arms push the cloth out of the
+##   body, so a swinging arm or a stride moves the cape instead of passing
+##   through it; the hem also stays above the wearer's feet.
+##
+## The video's SoftBody3D flaps like a flag in Godot 4.6's physics, whatever
+## its damping, so the sheet is stepped here instead: Verlet points held
+## together by distance constraints (structure, shear and a softer bend),
+## solved [member ClothCloakData.iterations] times per physics step. Only a
+## share of the wearer's own travel reaches the cloth
+## ([member ClothCloakData.world_inertia]), the rest carries it along, so a
+## jog sways the cape without streaming it out behind.
+##
+## The node is top level and draws the points where they are in the world.
+## A jump of the upper back further than [constant TELEPORT_DISTANCE] in one
+## step (a respawn, a teleport) hangs the cape afresh.
+
+## A jump of the upper back further than this in one physics step hangs the
+## cape afresh instead of letting it stretch after the body.
+const TELEPORT_DISTANCE := 1.0
+## void_male's hip height: collider radii in ClothCloakData are for it.
+const REFERENCE_HIP_HEIGHT := 0.81
+## The bone the cape hangs from.
+const ANCHOR_BONE := &"UpperChest"
+## Colliders: [bone, tip bone or "" for a sphere, ClothCloakData radius].
+const COLLIDERS: Array = [
+	[&"Spine", &"Neck", &"torso_radius"],
+	[&"Hips", &"", &"hips_radius"],
+	[&"LeftUpperLeg", &"LeftLowerLeg", &"upper_leg_radius"],
+	[&"RightUpperLeg", &"RightLowerLeg", &"upper_leg_radius"],
+	[&"LeftLowerLeg", &"LeftFoot", &"lower_leg_radius"],
+	[&"RightLowerLeg", &"RightFoot", &"lower_leg_radius"],
+	[&"LeftUpperArm", &"LeftLowerArm", &"upper_arm_radius"],
+	[&"RightUpperArm", &"RightLowerArm", &"upper_arm_radius"],
+	[&"LeftLowerArm", &"LeftHand", &"lower_arm_radius"],
+	[&"RightLowerArm", &"RightHand", &"lower_arm_radius"],
+]
+
+var data: ClothCloakData
+var rig: Skeleton3D
+## Step the cloth even when no camera sees it (tests, headless runs).
+var simulate_off_screen: bool = false
+
+var _columns: int = 0
+var _rows: int = 0
+## Points in skeleton rest space (top row first), now and a step ago (world).
+var _rest: PackedVector3Array = []
+var _pos: PackedVector3Array = []
+var _prev: PackedVector3Array = []
+## The top row: bone index and offset in that bone's space per column.
+var _pin_bones: PackedInt32Array = []
+var _pin_offsets: PackedVector3Array = []
+## Distance constraints: point pairs, rest length, stiffness.
+var _link_a: PackedInt32Array = []
+var _link_b: PackedInt32Array = []
+var _link_length: PackedFloat32Array = []
+var _link_stiffness: PackedFloat32Array = []
+## Colliders: bone, tip bone (-1 = sphere), radius, sphere offset in bone space.
+var _collider_bones: PackedInt32Array = []
+var _collider_tips: PackedInt32Array = []
+var _collider_radii: PackedFloat32Array = []
+var _collider_offsets: PackedVector3Array = []
+## Collider segments this step, in the world.
+var _segment_a: PackedVector3Array = []
+var _segment_b: PackedVector3Array = []
+## Colliders near the cloth this step (indices into the collider arrays).
+var _near_colliders: PackedInt32Array = []
+## Follows the body (a child of the skeleton, the cloak itself is top level)
+## and says whether the cape could be on screen; it is not stepped while not.
+var _on_screen: VisibleOnScreenNotifier3D
+var _anchor: int = -1
+var _last_anchor: Vector3
+var _indices: PackedInt32Array = []
+var _colors: PackedColorArray = []
+var _uvs: PackedVector2Array = []
+var _sheet: ArrayMesh
+var _built: bool = false
+
+
+## A cape cut from [param cloak_data] for [param on_skeleton]. Add it as a
+## child of the skeleton.
+static func create(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> ClothCloak:
+	var cloak := ClothCloak.new()
+	cloak.name = "ClothCloak"
+	cloak.data = cloak_data
+	cloak.rig = on_skeleton
+	return cloak
+
+
+func _ready() -> void:
+	if rig == null:
+		rig = get_parent() as Skeleton3D
+	if data == null or rig == null or rig.find_bone(ANCHOR_BONE) == -1:
+		push_warning("ClothCloak: needs ClothCloakData and a humanoid Skeleton3D")
+		return
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	_anchor = rig.find_bone(ANCHOR_BONE)
+	_columns = data.columns
+	_rows = data.rows
+	_rest = rest_points(data, rig)
+	_build_sheet()
+	_build_links()
+	_build_pins()
+	_build_colliders()
+	_on_screen = VisibleOnScreenNotifier3D.new()
+	_on_screen.name = "ClothCloakOnScreen"
+	_on_screen.aabb = AABB(Vector3(-1.5, -0.2, -1.5), Vector3(3.0, 2.4, 3.0))
+	rig.add_child.call_deferred(_on_screen)
+	_built = true
+	reset()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_on_screen):
+		_on_screen.queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	if not _built:
+		return
+	step(delta)
+
+
+## Hangs the cape afresh where the body is now, at rest.
+func reset() -> void:
+	if not _built:
+		return
+	var anchor_rest := rig.get_bone_global_rest(_anchor)
+	var posed := _bone_world(_anchor) * anchor_rest.affine_inverse()
+	for i in _rest.size():
+		_pos[i] = posed * _rest[i]
+	_prev = _pos.duplicate()
+	_last_anchor = _bone_world(_anchor).origin
+	_update_mesh()
+
+
+## Advances the cloth by [param delta] seconds and redraws it.
+func step(delta: float) -> void:
+	var anchor := _bone_world(_anchor).origin
+	var travel := anchor - _last_anchor
+	if travel.length() > TELEPORT_DISTANCE:
+		reset()
+		return
+	_last_anchor = anchor
+	if not simulate_off_screen and _on_screen != null and not _on_screen.is_on_screen():
+		# Nobody sees it: carry it along unchanged instead of solving.
+		for i in _pos.size():
+			_pos[i] += travel
+			_prev[i] += travel
+		return
+	_integrate(delta, travel * (1.0 - data.world_inertia))
+	_place_pins()
+	_place_colliders()
+	_cull_colliders()
+	for i in data.iterations:
+		_relax()
+	# Colliders last, so the drawn cloth is never inside the body.
+	_collide()
+	_update_mesh()
+
+
+## The cloth's points in the world (top row first, [member ClothCloakData.columns] per row).
+func get_points() -> PackedVector3Array:
+	return _pos
+
+
+## Collider segments this step in the world: [start, end, radius] each (a
+## sphere has start == end).
+func get_colliders() -> Array:
+	var colliders := []
+	for i in _collider_radii.size():
+		colliders.append([_segment_a[i], _segment_b[i], _collider_radii[i]])
+	return colliders
+
+
+## The cape's points in [param on_skeleton]'s rest space, top row first: a
+## sheet whose top edge curves round the back of the neck between the
+## shoulders and which widens and stands off the back towards the hem.
+static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> PackedVector3Array:
+	var hips := _rest_origin(on_skeleton, &"Hips")
+	var neck := _rest_origin(on_skeleton, &"Neck")
+	var left_arm := _rest_origin(on_skeleton, &"LeftUpperArm")
+	var right_arm := _rest_origin(on_skeleton, &"RightUpperArm")
+	var body_scale := hips.y / REFERENCE_HIP_HEIGHT
+	# The top edge lies over the shoulder blades, most of the way from the
+	# arm joints up to the neck.
+	var top_y := lerpf((left_arm.y + right_arm.y) * 0.5, neck.y, 0.7)
+	var hem_y := hips.y * cloak_data.hem_height
+	var half_width := absf(left_arm.x - right_arm.x) * 0.5 * cloak_data.top_width
+	var top_depth := 0.14 * body_scale
+	var wrap := deg_to_rad(cloak_data.top_wrap_degrees)
+	var points := PackedVector3Array()
+	for row in cloak_data.rows:
+		var v := float(row) / float(cloak_data.rows - 1)
+		var spread := pow(v, 0.8)
+		var radius_x := half_width * lerpf(1.0, cloak_data.flare, spread)
+		var radius_z := top_depth + cloak_data.hem_depth * body_scale * spread
+		var y := lerpf(top_y, hem_y, v)
+		for column in cloak_data.columns:
+			var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
+			points.append(Vector3(sin(angle) * radius_x, y, neck.z - cos(angle) * radius_z))
+	return points
+
+
+static func _rest_origin(on_skeleton: Skeleton3D, bone: StringName) -> Vector3:
+	var index := on_skeleton.find_bone(bone)
+	return on_skeleton.get_bone_global_rest(index).origin if index != -1 else Vector3.ZERO
+
+
+func _bone_world(bone: int) -> Transform3D:
+	return rig.global_transform * rig.get_bone_global_pose(bone)
+
+
+func _build_sheet() -> void:
+	var count := _rest.size()
+	_pos.resize(count)
+	_prev.resize(count)
+	for row in _rows:
+		var v := float(row) / float(_rows - 1)
+		for column in _columns:
+			# Vertex colours reach the shader as they are: linear.
+			_colors.append(data.top_color.lerp(data.hem_color, v).srgb_to_linear())
+			_uvs.append(Vector2(float(column) / float(_columns - 1), v))
+	for row in _rows - 1:
+		for column in _columns - 1:
+			var a := row * _columns + column
+			var c := a + _columns
+			_indices.append_array([a, a + 1, c, a + 1, c + 1, c])
+	# Faces must look away from the back (-Z in a humanoid's rest pose).
+	var middle := (_rows / 2) * _columns + _columns / 2
+	var face := (_rest[middle + 1] - _rest[middle]).cross(_rest[middle + _columns] - _rest[middle])
+	if face.z > 0.0:
+		for i in range(0, _indices.size(), 3):
+			var swap := _indices[i + 1]
+			_indices[i + 1] = _indices[i + 2]
+			_indices[i + 2] = swap
+	_sheet = ArrayMesh.new()
+	mesh = _sheet
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if material_override == null:
+		var material := StandardMaterial3D.new()
+		material.resource_name = "cloak_linen"
+		material.vertex_color_use_as_albedo = true
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material_override = material
+
+
+func _build_links() -> void:
+	var bend := data.bend_stiffness
+	for row in _rows:
+		for column in _columns:
+			var i := row * _columns + column
+			if column + 1 < _columns:
+				_link(i, i + 1, 1.0)
+			if row + 1 < _rows:
+				_link(i, i + _columns, 1.0)
+			if column + 1 < _columns and row + 1 < _rows:
+				_link(i, i + _columns + 1, 0.6)
+				_link(i + 1, i + _columns, 0.6)
+			if column + 2 < _columns:
+				_link(i, i + 2, bend)
+			if row + 2 < _rows:
+				_link(i, i + _columns * 2, bend)
+
+
+func _link(a: int, b: int, stiffness: float) -> void:
+	if stiffness <= 0.0:
+		return
+	_link_a.append(a)
+	_link_b.append(b)
+	_link_length.append(_rest[a].distance_to(_rest[b]))
+	_link_stiffness.append(stiffness)
+
+
+func _build_pins() -> void:
+	var left := rig.find_bone(&"LeftShoulder")
+	var right := rig.find_bone(&"RightShoulder")
+	for column in _columns:
+		var u := float(column) / float(_columns - 1)
+		# The middle of the back follows the upper chest, the ends the
+		# shoulders (+X is the body's left in a humanoid rest pose).
+		var bone := _anchor
+		if absf(u - 0.5) > 0.3:
+			bone = left if _rest[column].x > 0.0 else right
+			if bone == -1:
+				bone = _anchor
+		_pin_bones.append(bone)
+		_pin_offsets.append(rig.get_bone_global_rest(bone).affine_inverse() * _rest[column])
+
+
+func _build_colliders() -> void:
+	var body_scale := _rest_origin(rig, &"Hips").y / REFERENCE_HIP_HEIGHT
+	for entry: Array in COLLIDERS:
+		var bone := rig.find_bone(entry[0])
+		var tip := rig.find_bone(entry[1]) if entry[1] != &"" else -1
+		if bone == -1 or (entry[1] != &"" and tip == -1):
+			continue
+		_collider_bones.append(bone)
+		_collider_tips.append(tip)
+		_collider_radii.append(float(data.get(entry[2])) * body_scale + data.thickness)
+		# The seat sticks out behind and under the hip joint.
+		var offset := Vector3(0.0, -0.02, -0.03) * body_scale if tip == -1 else Vector3.ZERO
+		var rest := rig.get_bone_global_rest(bone)
+		_collider_offsets.append(rest.basis.inverse() * offset)
+	_segment_a.resize(_collider_radii.size())
+	_segment_b.resize(_collider_radii.size())
+
+
+func _integrate(delta: float, carry: Vector3) -> void:
+	var fall := Vector3(0.0, -data.gravity * delta * delta, 0.0)
+	var keep := 1.0 - data.damping
+	var pos := _pos
+	var prev := _prev
+	for i in range(_columns, pos.size()):
+		var p := pos[i]
+		var velocity := (p - prev[i]) * keep
+		prev[i] = p + carry
+		pos[i] = p + velocity + fall + carry
+	_pos = pos
+	_prev = prev
+
+
+func _place_pins() -> void:
+	for column in _columns:
+		_pos[column] = _bone_world(_pin_bones[column]) * _pin_offsets[column]
+
+
+func _place_colliders() -> void:
+	for i in _collider_radii.size():
+		var start := _bone_world(_collider_bones[i])
+		_segment_a[i] = start * _collider_offsets[i]
+		var tip := _collider_tips[i]
+		_segment_b[i] = _bone_world(tip).origin if tip != -1 else _segment_a[i]
+
+
+## Keeps the colliders whose capsule can reach the cloth's bounds this step
+## (an arm held out in front or overhead is skipped).
+func _cull_colliders() -> void:
+	_near_colliders.clear()
+	var bounds := AABB(_pos[0], Vector3.ZERO)
+	for p in _pos:
+		bounds = bounds.expand(p)
+	bounds = bounds.grow(0.1)
+	for c in _collider_radii.size():
+		var reach := AABB(_segment_a[c], Vector3.ZERO).expand(_segment_b[c]).grow(_collider_radii[c])
+		if reach.intersects(bounds):
+			_near_colliders.append(c)
+
+
+## One pass over every distance constraint. Hot: works on local copies of
+## the arrays (GDScript reads locals much faster than members).
+func _relax() -> void:
+	var pos := _pos
+	var link_a := _link_a
+	var link_b := _link_b
+	var lengths := _link_length
+	var stiffness := _link_stiffness
+	var pinned := _columns
+	for k in link_a.size():
+		var a := link_a[k]
+		var b := link_b[k]
+		var pa := pos[a]
+		var d := pos[b] - pa
+		var length := d.length()
+		if length < 0.000001:
+			continue
+		var correction := d * ((length - lengths[k]) / length * stiffness[k])
+		if a < pinned:
+			pos[b] -= correction
+		elif b < pinned:
+			pos[a] = pa + correction
+		else:
+			correction *= 0.5
+			pos[a] = pa + correction
+			pos[b] -= correction
+	_pos = pos
+
+
+## Pushes the cloth out of the near colliders and above the floor.
+func _collide() -> void:
+	var pos := _pos
+	var pinned := _columns
+	var count := pos.size()
+	for c in _near_colliders:
+		var a := _segment_a[c]
+		var ab := _segment_b[c] - a
+		var ab_squared := ab.length_squared()
+		var radius := _collider_radii[c]
+		var radius_squared := radius * radius
+		var low := minf(a.y, a.y + ab.y) - radius
+		var high := maxf(a.y, a.y + ab.y) + radius
+		for i in range(pinned, count):
+			var p := pos[i]
+			if p.y < low or p.y > high:
+				continue
+			var closest := a
+			if ab_squared > 0.0:
+				closest = a + ab * clampf((p - a).dot(ab) / ab_squared, 0.0, 1.0)
+			var out := p - closest
+			var distance_squared := out.length_squared()
+			if distance_squared < radius_squared and distance_squared > 0.0000001:
+				pos[i] = closest + out * (radius / sqrt(distance_squared))
+	var floor_y := rig.global_position.y + data.thickness
+	for i in range(pinned, count):
+		if pos[i].y < floor_y:
+			pos[i].y = floor_y
+	_pos = pos
+
+
+func _update_mesh() -> void:
+	var normals := PackedVector3Array()
+	normals.resize(_pos.size())
+	for i in range(0, _indices.size(), 3):
+		var a := _indices[i]
+		var b := _indices[i + 1]
+		var c := _indices[i + 2]
+		var face := (_pos[b] - _pos[a]).cross(_pos[c] - _pos[a])
+		normals[a] += face
+		normals[b] += face
+		normals[c] += face
+	for i in normals.size():
+		normals[i] = normals[i].normalized()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _pos
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	arrays[Mesh.ARRAY_INDEX] = _indices
+	_sheet.clear_surfaces()
+	_sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
