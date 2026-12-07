@@ -139,17 +139,17 @@ static func mantle_point(
 			var ring := neck_ring_point(data, on_skeleton, azimuth)
 			var centre := (neck_ring_point(data, on_skeleton, 0.0) + neck_ring_point(data, on_skeleton, PI)) * 0.5
 			top = centre + (ring - centre) * 1.1 - Vector3(0.0, 0.006 * scale, 0.0)
-			edge_y = shoulder_y + 0.035 * scale
+			edge_y = shoulder_y + 0.05 * scale
 			edge = Vector2(shoulder_x * 0.78 + reach * 0.3, 0.135 * scale + 0.03 * scale * front)
 		1:
-			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.6, 0.115 * scale), shoulder_y + 0.065 * scale)
-			edge_y = shoulder_y - 0.03 * scale
+			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.6, 0.115 * scale), shoulder_y + 0.075 * scale)
+			edge_y = shoulder_y - 0.008 * scale
 			edge = Vector2(shoulder_x + 0.03 * scale + reach * 0.6, 0.165 * scale + 0.02 * scale * front)
 		_:
-			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.85, 0.14 * scale), shoulder_y + 0.025 * scale)
-			edge_y = shoulder_y - 0.095 * scale
+			top = _ellipse(azimuth, neck.z, Vector2(shoulder_x * 0.85, 0.14 * scale), shoulder_y + 0.04 * scale)
+			edge_y = shoulder_y - 0.055 * scale
 			edge = Vector2(shoulder_x + 0.085 * scale + reach, 0.195 * scale + 0.01 * scale * front)
-	var bottom := _ellipse(azimuth, neck.z, edge, edge_y - 0.045 * scale * front)
+	var bottom := _ellipse(azimuth, neck.z, edge, edge_y - 0.03 * scale * front)
 	var t := minf(level, 1.0)
 	var point := top.lerp(bottom, t)
 	# Domed a little between top and edge, out from the neck.

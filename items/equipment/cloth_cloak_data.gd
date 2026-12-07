@@ -43,11 +43,11 @@ extends Resource
 @export var hood_always_up: bool = true
 ## A buckle at the throat and rivets on the shoulders (ClothHood.create_clasp).
 @export var clasp: bool = true
-@export var hood_color: Color = Color("74472a")
-## The mantle's leather, the darker colour of its edges and straps, and the
-## buckle's and rivets' brass.
-@export var mantle_color: Color = Color("7a4b2b")
-@export var mantle_edge_color: Color = Color("4a2c18")
+@export var hood_color: Color = Color("363940")
+## The mantle's colour (the cape's, so they read as one), the darker colour
+## of its edges and straps, and the buckle's and rivets' brass.
+@export var mantle_color: Color = Color("363940")
+@export var mantle_edge_color: Color = Color("24262b")
 @export var metal_color: Color = Color("b08a3e")
 ## How much further out over the shoulders the mantle's lowest tier reaches,
 ## in metres.

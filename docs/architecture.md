@@ -1208,7 +1208,12 @@ past-tense signals.
   wrist over the hand) keep the cloth on their outside: cloth within an
   arm's radius sideways and up to 0.3 m on the torso side is put on the far
   side of the arm, level, away from the torso's axis. An arm reaching
-  forward or held out sideways only collides normally. At 13 x 11 points
+  forward or held out sideways only collides normally. A point that swings
+  more than 40° past the cut's wrap round the torso (a fast turn) is turned
+  back round the torso's axis (`_keep_round_the_back`), so the arms can't
+  trap the cape across the front. The hood and mantle are the cape's
+  charcoal (Justin, after the leather reference), the tiers ending about at
+  the shoulder joints. At 13 x 11 points
   the cape costs 2-4 ms per visible cloak per physics step here.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)

@@ -61,6 +61,9 @@ const ARM_SHADOW := 0.3
 ## and the way out to the arm) is out through the open front: the cloth
 ## only collides with it.
 const FORWARD_LIMIT := 0.45
+## How far past the cut's own wrap round the body the cape may swing before
+## it is turned back (radians).
+const FRONT_SLACK := deg_to_rad(40.0)
 
 var data: ClothCloakData
 var rig: Skeleton3D
@@ -303,6 +306,13 @@ func _bone_world(bone: int) -> Transform3D:
 	return rig.global_transform * rig.get_bone_global_pose(bone)
 
 
+## The upper body's axes in the world as posed now: X the body's left, Y
+## up, Z its front (a humanoid's rest axes, turned as the upper chest is).
+func _body_basis() -> Basis:
+	var turn := rig.get_bone_global_pose(_anchor).basis * rig.get_bone_global_rest(_anchor).basis.inverse()
+	return (rig.global_transform.basis * turn).orthonormalized()
+
+
 func _build_sheet() -> void:
 	var count := _rest.size()
 	_pos.resize(count)
@@ -501,7 +511,7 @@ func _collide() -> void:
 	var axis_a := _segment_a[0] if arms_inside else Vector3.ZERO
 	var axis := (_segment_b[0] - axis_a) if arms_inside else Vector3.ZERO
 	# An arm reaching forward goes out through the cloak's open front.
-	var forward := _bone_world(_anchor).basis.z
+	var forward := _body_basis().z
 	forward.y = 0.0
 	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.ZERO
 	for c in _near_colliders:
@@ -553,11 +563,51 @@ func _collide() -> void:
 			var distance_squared := out.length_squared()
 			if distance_squared < radius_squared and distance_squared > 0.0000001:
 				pos[i] = closest + out * (radius / sqrt(distance_squared))
+	_keep_round_the_back(pos, pinned)
 	var floor_y := rig.global_position.y + data.thickness
 	for i in range(pinned, count):
 		if pos[i].y < floor_y:
 			pos[i].y = floor_y
 	_pos = pos
+
+
+## Keeps the cape round the back: a point that has swung further round the
+## body than [constant FRONT_SLACK] past the cut's own wrap (a fast turn can
+## whip it round to the front, where the arms would then hold it) is turned
+## back round the torso's axis, at the same height and distance.
+func _keep_round_the_back(pos: PackedVector3Array, pinned: int) -> void:
+	if _collider_radii.is_empty():
+		return
+	var wrap := lerpf(deg_to_rad(data.top_wrap_degrees), deg_to_rad(data.parted_wrap_degrees), _part)
+	var limit := minf(wrap + FRONT_SLACK, deg_to_rad(165.0))
+	var basis := _body_basis()
+	var right := basis.x
+	var back := -basis.z
+	right.y = 0.0
+	back.y = 0.0
+	if right.length_squared() < 0.0001 or back.length_squared() < 0.0001:
+		return
+	right = right.normalized()
+	back = back.normalized()
+	var axis_a := _segment_a[0]
+	var axis := _segment_b[0] - axis_a
+	var axis_squared := axis.length_squared()
+	for i in range(pinned, pos.size()):
+		var p := pos[i]
+		var core := axis_a
+		if axis_squared > 0.0:
+			core = axis_a + axis * clampf((p - axis_a).dot(axis) / axis_squared, 0.0, 1.0)
+		var flat := p - core
+		flat.y = 0.0
+		var distance := flat.length()
+		if distance < 0.01:
+			continue
+		var angle := atan2(flat.dot(right), flat.dot(back))
+		if absf(angle) <= limit:
+			continue
+		var turned := signf(angle) * limit
+		var target := (back * cos(turned) + right * sin(turned)) * distance
+		pos[i] = Vector3(core.x + target.x, p.y, core.z + target.z)
 
 
 func _update_mesh() -> void:
