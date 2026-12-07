@@ -18,6 +18,10 @@ const VIEWS := {
 	"sheathed_side": [false, 120.0, 2.6],
 	"drawn_front": [true, 20.0, 2.6],
 	"drawn_side": [true, 80.0, 2.6],
+	"hand_front": [true, 0.0, 0.9, true],
+	"hand_side": [true, 90.0, 0.9, true],
+	"hand_back": [true, 180.0, 0.9, true],
+	"hand_top": [true, 90.0, 0.9, true, 70.0],
 }
 
 var _weapon_path := "res://items/weapons/generic_spear.tres"
@@ -54,7 +58,7 @@ func _run() -> void:
 			visual.draw(false)
 		elif not spec[0] and visual.get("drawn"):
 			visual.sheathe(false)
-		_place(body, spec[1], spec[2])
+		_place(body, spec[1], spec[2], spec.size() > 3, spec[4] if spec.size() > 4 else 0.0)
 		for i in SETTLE_FRAMES:
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -99,11 +103,19 @@ func _add_set(stage: Node3D) -> void:
 
 ## Camera [param distance] metres from the void, [param yaw] degrees round
 ## from its front (+Z), looking at its chest.
-func _place(body: Node3D, yaw: float, distance: float) -> void:
+func _place(body: Node3D, yaw: float, distance: float, on_hand := false, pitch := 0.0) -> void:
 	var forward := body.global_basis.z
 	forward.y = 0.0
 	forward = forward.normalized() if forward.length() > 0.01 else Vector3.BACK
 	var offset := forward.rotated(Vector3.UP, deg_to_rad(yaw)) * distance
 	var target := body.global_position + Vector3(0, 1.0, 0)
+	if on_hand:
+		var skeleton := body.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var bone := skeleton.find_bone("RightHand")
+		target = (skeleton.global_transform * skeleton.get_bone_global_pose(bone)).origin
+		offset = offset.rotated(offset.cross(Vector3.UP).normalized(), deg_to_rad(pitch))
+		_camera.global_position = target + offset
+		_camera.look_at(target)
+		return
 	_camera.global_position = target + offset + Vector3(0, 0.4, 0)
 	_camera.look_at(target)
