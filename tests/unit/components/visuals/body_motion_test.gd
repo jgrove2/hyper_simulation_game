@@ -245,3 +245,49 @@ func test_mirroring_a_clip_twice_gives_it_back() -> void:
 	assert_bool(
 		(back.track_get_key_value(0, 0) as Quaternion).is_equal_approx(clip.track_get_key_value(0, 0))
 	).is_true()
+
+
+## Runs forward at walk speed for [param frames] and returns the model.
+func _run_forward(creature: VoidCreature, frames: int) -> PixelModel:
+	var model := creature.visual
+	model.set_state(&"walk")
+	for i in frames:
+		model.move_velocity = model.get_forward() * 3.5
+		model._process(STEP)
+	return model
+
+
+func _draw_sword(creature: VoidCreature) -> void:
+	creature.weapon.equip(load("res://items/weapons/generic_sword.tres"))
+	creature.off_hand.equip(load("res://items/shields/wooden_shield.tres"))
+	creature.weapon_visual.draw(false)
+
+
+func test_armed_run_plays_its_longer_strides_slower() -> void:
+	var bare := _spawn()
+	var bare_scale := _run_forward(bare, 120).get_locomotion_time_scale()
+	var armed := _spawn()
+	_draw_sword(armed)
+	var model := _run_forward(armed, 120)
+	assert_float(model.get_armed_body_weight()).is_equal_approx(1.0, 0.001)
+	assert_float(model.get_locomotion_time_scale()).is_equal_approx(
+		bare_scale / model.armed_stride_scale, 0.01
+	)
+	bare.free()
+	armed.free()
+
+
+func test_armed_run_leans_forward_and_the_bare_jog_does_not() -> void:
+	var bare := _spawn()
+	assert_float(absf(_run_forward(bare, 240).body_lean.x)).is_less(deg_to_rad(0.5))
+	var armed := _spawn()
+	_draw_sword(armed)
+	var model := _run_forward(armed, 240)
+	assert_float(model.body_lean.x).is_equal_approx(deg_to_rad(model.armed_run_lean_degrees), deg_to_rad(0.5))
+	# Standing again, the lean goes.
+	model.move_velocity = Vector3.ZERO
+	model.set_state(&"idle")
+	_run(model, 240)
+	assert_float(absf(model.body_lean.x)).is_less(deg_to_rad(0.5))
+	bare.free()
+	armed.free()

@@ -221,6 +221,14 @@ enum PixelMode {
 ## Ground speed (m/s) the jog clips show at normal playback. Faster or
 ## slower movement speeds the clips up or down so the feet don't slide.
 @export var locomotion_speed: float = 2.4
+## How many times farther the armed jog clips (armed_jog_*) carry the body
+## per second than the bare jogs at the same playback: the armed run takes
+## longer strides, so it plays slower for the same ground speed. Measured
+## from the stance foot's travel in the two forward jogs.
+@export var armed_stride_scale: float = 1.6
+## Degrees the spine tips forward running with the armed set, at full
+## forward speed (less on a strafe, none running backwards).
+@export_range(0.0, 30.0) var armed_run_lean_degrees: float = 11.0
 ## How quickly the blend follows a change of direction (higher = snappier).
 @export var locomotion_smoothing: float = 10.0
 ## Turning on the spot steps the feet: the locomotion blends this far
@@ -852,7 +860,21 @@ func get_locomotion_time_scale() -> float:
 	if state != &"walk" or locomotion_speed <= 0.0:
 		return 1.0
 	var ground := Vector2(move_velocity.x, move_velocity.z).length()
-	return clampf(ground / locomotion_speed, 0.5, 2.0)
+	var clip_speed := locomotion_speed * lerpf(1.0, armed_stride_scale, get_armed_body_weight())
+	return clampf(ground / clip_speed, 0.5, 2.0)
+
+
+## How much the whole-body armed locomotion set plays now (0..1).
+func get_armed_body_weight() -> float:
+	return smoothstep(0.0, 1.0, _armed_body_blend)
+
+
+## Forward lean (radians) the armed run adds to the spine now.
+func get_run_lean() -> float:
+	if state != &"walk":
+		return 0.0
+	var forward := clampf(locomotion_blend.y, 0.0, 1.0)
+	return deg_to_rad(armed_run_lean_degrees) * forward * get_armed_body_weight()
 
 
 ## The AnimationTrees playing locomotion (one per model copy).
@@ -1063,7 +1085,8 @@ func _update_body_motion(delta: float) -> void:
 	var limit := deg_to_rad(max_lean_degrees)
 	var per := deg_to_rad(lean_degrees_per_speed)
 	var target := Vector2(
-		clampf(change.dot(forward) * per, -limit, limit), clampf(change.dot(right) * per, -limit, limit)
+		clampf(change.dot(forward) * per, -limit, limit) + get_run_lean(),
+		clampf(change.dot(right) * per, -limit, limit)
 	)
 	if not alive:
 		target = Vector2.ZERO

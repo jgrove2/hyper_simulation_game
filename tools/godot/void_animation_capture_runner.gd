@@ -81,6 +81,7 @@ func _run() -> void:
 		"jog_sword": _jog_attacks.bind("sword"),
 		"jog_dagger": _jog_attacks.bind("dagger"),
 		"jog_shield": _jog_attacks.bind("shield"),
+		"run_sword_shield": _run_sword_shield,
 		"jog_dual": _jog_attacks.bind("dual"),
 		"draw_dagger": _draw_sheathe_with.bind("dagger"),
 		"draw_shield": _draw_sheathe_with.bind("shield"),
@@ -325,6 +326,16 @@ func _jog_attacks(loadout: String) -> void:
 		_controller.block_override = false
 	_move(Vector3.ZERO)
 	await _wait(0.6)
+
+
+## Sword and shield drawn, a steady run at walk speed, then a stop: the
+## armed jog's cadence and lean.
+func _run_sword_shield() -> void:
+	await _equip_sword(true, true)
+	_move(Vector3.RIGHT)
+	await _wait(3.0)
+	_move(Vector3.ZERO)
+	await _wait(0.8)
 
 
 ## Draw, then sheathe, through the game's own flow. Dual: the sword draws,
