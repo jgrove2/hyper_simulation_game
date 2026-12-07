@@ -10,12 +10,14 @@ extends Node
 signal scene_change_requested(path: String)
 
 const MAIN_MENU_PATH := "res://ui/menus/main_menu/main_menu.tscn"
+const CUSTOMIZATION_PATH := "res://ui/character_customization/player_customization.tscn"
 const MAP_SELECT_PATH := "res://ui/menus/map_select/map_select.tscn"
 const GAME_PATH := "res://game/game.tscn"
 
 ## When false, requests are recorded but no scene is loaded and quit does
 ## nothing. For tests.
 var navigation_enabled: bool = true
+var player_look: CharacterLook
 var current_map: MapData = null
 var last_requested_path: String = ""
 
@@ -23,6 +25,15 @@ var last_requested_path: String = ""
 func goto_main_menu() -> void:
 	current_map = null
 	_change_scene(MAIN_MENU_PATH)
+
+
+func goto_character_customization() -> void:
+	_change_scene(CUSTOMIZATION_PATH)
+
+
+func confirm_player_look(look: CharacterLook) -> void:
+	player_look = look.copy()
+	goto_map_select()
 
 
 func goto_map_select() -> void:

@@ -11,6 +11,7 @@ const VOID_SCENE := preload("res://entities/void_creature/void_creature.tscn")
 
 ## Radians the copy turns per pixel dragged.
 @export var turn_per_pixel: float = 0.012
+@export var drag_requires_ctrl: bool = true
 ## Drawn behind the creature; matches the inventory panel. It is opaque
 ## because the eye glow is additive and vanishes over transparent pixels.
 @export var background: Color = Color(0.09, 0.085, 0.115)
@@ -62,7 +63,7 @@ func _gui_input(event: InputEvent) -> void:
 	# Ctrl is read per event, so letting go of it mid-drag stops the turning.
 	if (
 		event is InputEventMouseMotion
-		and event.ctrl_pressed
+		and (event.ctrl_pressed or not drag_requires_ctrl)
 		and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 		and not get_viewport().gui_is_dragging()
 	):
@@ -78,10 +79,28 @@ func show_creature(creature: VoidCreature) -> void:
 		return
 	# The screen only resyncs on main-hand changes; follow the shield here.
 	creature.off_hand.shield_changed.connect(_on_source_shield_changed)
+	_show_body(creature.data, creature.appearance, start_yaw)
+	sync_weapon()
+	sync_clothing()
+
+
+## Shows a body and look without an inventory or a live creature to copy.
+func show_body(data: CreatureData, appearance: VoidAppearance) -> void:
+	var angle := yaw if body != null else start_yaw
+	clear()
+	_show_body(data, appearance, angle)
+
+
+func frame(height: float, center: float) -> void:
+	_camera.size = height
+	_camera.look_at_from_position(Vector3(0, center + 0.25, 3.0), Vector3(0, center, 0))
+
+
+func _show_body(data: CreatureData, appearance: VoidAppearance, angle: float) -> void:
 	body = VOID_SCENE.instantiate() as VoidCreature
 	body.name = "PreviewBody"
-	body.data = creature.data
-	body.appearance = creature.appearance
+	body.data = data
+	body.appearance = appearance
 	_viewport.add_child(body)
 	# A display copy: no physics, no grass trampling, no ring.
 	body.set_physics_process(false)
@@ -90,12 +109,9 @@ func show_creature(creature: VoidCreature) -> void:
 	body.facing_indicator.visible = false
 	body.collision_layer = 0
 	body.hurtbox.collision_layer = 0
-	yaw = start_yaw
+	yaw = angle
 	_apply_yaw()
-	# Start already turned (no swing round from the default facing).
 	body.visual.yaw = FacingComponent.yaw_of(body.facing.aim_vector)
-	sync_weapon()
-	sync_clothing()
 
 
 ## Copies the source's weapon, shield and whether the weapon is drawn, so
@@ -129,6 +145,7 @@ func clear() -> void:
 	):
 		source.off_hand.shield_changed.disconnect(_on_source_shield_changed)
 	if body != null:
+		_viewport.remove_child(body)
 		body.queue_free()
 	body = null
 	source = null

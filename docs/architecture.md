@@ -1620,12 +1620,14 @@ button so keyboard and gamepad work without a mouse.
 
 `autoload/scene_router.gd`
 
-- `goto_main_menu()`, `goto_map_select()`, `goto_map(map)`,
+- `goto_main_menu()`, `goto_character_customization()`, `goto_map_select()`, `goto_map(map)`,
   `reload_current_map()`, `quit_game()`. `goto_map` remembers the map and
   loads the Game scene (`GAME_PATH`), which loads the map's world. Each scene change unpauses the tree
   and emits `scene_change_requested(path)`.
 - Remembers `current_map` so Retry reloads the right map (dying in the zoo
-  resets the map). Going to the main menu forgets it.
+  resets the map). Going to the main menu forgets the map. The confirmed
+  `player_look` lasts until the process exits. Game applies it to a copy of
+  its player profile when spawning into a routed map.
 - `navigation_enabled = false` records `last_requested_path` without loading
   anything, for tests.
 
@@ -1644,7 +1646,22 @@ button so keyboard and gamepad work without a mouse.
 `ui/menus/main_menu/` · `Control`, the project's main scene
 
 - Title, Start Game, Exit Game. Signals `start_game_pressed`,
-  `exit_game_pressed` → router goes to map select / quits.
+  `exit_game_pressed` → router opens character customization or quits.
+
+### Character customization
+
+`ui/character_customization/` · `Control`
+
+- `CharacterCustomization` accepts a catalog of `CharacterRace` resources,
+  a base `VoidData`, and an optional initial `CharacterLook`. It edits a
+  draft with a live preview and emits `confirmed(look)` or `canceled`.
+- `CharacterRace` supplies body models and the compatible hair and facial
+  hair styles. `CharacterLook.apply_to(profile)` copies a player or NPC
+  profile, applies the body model, gait and appearance, and preserves the
+  caller's stats and loadout.
+- `PlayerCustomization` seeds the editor from `SceneRouter.player_look`.
+  Continue confirms the draft and opens Map Select. Back and Escape return
+  to the main menu.
 
 ### MapSelect
 
@@ -1652,7 +1669,7 @@ button so keyboard and gamepad work without a mouse.
 
 - Builds one button per `MapData` in `catalog` (tooltip = description), then
   Back. `map_selected(map)` → `SceneRouter.goto_map`; Back or `ui_cancel` →
-  main menu.
+  character customization.
 
 ### PauseMenu
 

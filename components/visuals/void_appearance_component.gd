@@ -15,6 +15,13 @@ extends Node
 const SKIN_MATERIAL := &"void_skin"
 const EYE_MATERIAL := &"void_eye"
 
+## The shapes were sculpted around the original void_creature.glb skull.
+## The newer skulls sit farther forward, and the female model is shorter.
+const SHAPE_REST_OFFSETS := {
+	"res://assets/characters/void_creature/void_male.glb": Vector3(0, 0, 0.050),
+	"res://assets/characters/void_creature/void_female.glb": Vector3(0, -0.0833, 0.043),
+}
+
 @export var model: PixelModel
 ## Optional. Left empty, a sibling named EquipmentComponent is used if the
 ## void has one (the player does; NPCs may later).
@@ -81,6 +88,8 @@ func is_top_hidden() -> bool:
 
 
 func _attach(shape: VoidBodyShape) -> void:
+	var model_path := model.model_scene.resource_path if model.model_scene != null else ""
+	var offset: Vector3 = SHAPE_REST_OFFSETS.get(model_path, Vector3.ZERO)
 	for copy in model.get_model_copies():
 		var root: Node3D = copy[0]
 		var skeletons := root.find_children("*", "Skeleton3D", true, false)
@@ -101,11 +110,9 @@ func _attach(shape: VoidBodyShape) -> void:
 		skeleton.add_child(attachment)
 		var mesh := shape.scene.instantiate() as Node3D
 		attachment.add_child(mesh)
-		# The mesh is in the model's own space at rest: undo the skeleton's
-		# place in the model and the bone's rest, so it sits where it was built.
-		mesh.transform = (
-			(_transform_in(root, skeleton) * skeleton.get_bone_global_rest(bone)).affine_inverse()
-		)
+		# Convert the fitted model-space mesh to the attachment's rest space.
+		var bone_rest := _transform_in(root, skeleton) * skeleton.get_bone_global_rest(bone)
+		mesh.transform = bone_rest.affine_inverse() * Transform3D(Basis.IDENTITY, offset)
 		model.dress(attachment, copy[1])
 		_shapes.append({region = shape.region, node = attachment, shape = shape})
 

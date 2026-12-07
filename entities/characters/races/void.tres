@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterRace" format=3]
+
+[ext_resource type="Script" path="res://entities/characters/character_race.gd" id="1_race"]
+[ext_resource type="Script" path="res://entities/void_creature/void_body_shape.gd" id="2_shape"]
+[ext_resource type="Script" path="res://entities/void_creature/void_data.gd" id="3_body"]
+[ext_resource type="Resource" path="res://entities/void_creature/generic_void_female.tres" id="4_female"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/crest.tres" id="crest"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/side_swept.tres" id="side_swept"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/spiked_crown.tres" id="spiked_crown"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/swept_back.tres" id="swept_back"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/topknot.tres" id="topknot"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/twin_knots.tres" id="twin_knots"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/brow_ridge.tres" id="brow_ridge"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/chin_spike.tres" id="chin_spike"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/full_beard.tres" id="full_beard"]
+[ext_resource type="Resource" path="res://entities/void_creature/body_shapes/mutton_chops.tres" id="mutton_chops"]
+
+[sub_resource type="Resource" id="Resource_male"]
+script = ExtResource("3_body")
+
+[resource]
+script = ExtResource("1_race")
+display_name = "Void"
+male = SubResource("Resource_male")
+female = ExtResource("4_female")
+hair_styles = Array[ExtResource("2_shape")]([ExtResource("crest"), ExtResource("side_swept"), ExtResource("spiked_crown"), ExtResource("swept_back"), ExtResource("topknot"), ExtResource("twin_knots")])
+facial_hair_styles = Array[ExtResource("2_shape")]([ExtResource("brow_ridge"), ExtResource("chin_spike"), ExtResource("full_beard"), ExtResource("mutton_chops")])
