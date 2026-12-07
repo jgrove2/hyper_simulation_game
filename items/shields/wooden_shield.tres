@@ -22,6 +22,7 @@ holster_position = Vector3(0, 0, -0.08)
 holster_rotation_degrees = Vector3(0, 180, 15)
 block_idle_clip = &"shield_brace"
 block_clip = &"shield_brace_impact"
+block_clip_time = 0.24
 heavy_attack = SubResource("Resource_shield_heavy")
 id = &"wooden_shield"
 display_name = "Wooden Shield"

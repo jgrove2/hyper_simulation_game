@@ -1,10 +1,7 @@
 extends SceneTree
-## Authors the light strikes: a swipe left to right, a swipe right to left
-## and a thrust (the character's own left and right), and the bare-fisted
-## jabs. Each is a few key
-## moments of where the sword hand is, where the blade points and how far the
-## chest turns; the right arm is solved to reach them and every frame is
-## baked. Everything else holds the idle. Re-run after changing STRIKES:
+## Authors sword strikes, bare-fisted jabs and hooks, and the fists guard.
+## The arm is solved from hand targets and the hooks shift the hips over
+## planted feet. Re-run after changing STRIKES:
 ##   godot --headless --path . -s tools/godot/build_strike_clips.gd
 
 const OUT := "res://assets/characters/void_creature/animations/strikes/"
@@ -12,6 +9,7 @@ const ANIMS := "res://assets/characters/void_creature/animations/"
 const MODEL := "res://assets/characters/void_creature/void_male.glb"
 const FPS := 30.0
 const LENGTH := 0.72
+const HOOK_LENGTH := 1.08
 ## generic_sword.tres hand_position and hand_rotation_degrees.
 const HAND_POSITION := Vector3(0.077, 0.0, -0.031)
 const HAND_ROTATION := Vector3(10.0, 0.0, -25.0)
@@ -20,6 +18,7 @@ const HAND_ROTATION := Vector3(10.0, 0.0, -25.0)
 ## from a point between the shoulders (x = the character's left, y = up,
 ## z = front), blade the way it points, chest degrees (+ = to the left) and
 ## elbow the way the elbow bends out. Start and end are the armed guard.
+## Hook keys also carry hip yaw, sideways shift, and vertical shift.
 const STRIKES := {
 	"swipe_left_to_right":
 	[
@@ -60,16 +59,16 @@ const STRIKES := {
 	[
 		[0.14, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
 	],
-	# Heavy hook: the fist winds out wide and back with the chest turned away,
-	# swings in an arc across the front and lands in front of the face, elbow
-	# out and level; the left one is this mirrored.
+	# Load the striking side, turn through contact, then unwind into guard.
 	"hook_right":
 	[
-		[0.10, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
-		[0.24, Vector3(-0.52, 0.02, 0.02), Vector3(0.0, 1.0, 0.0), -38.0, Vector3(-1.0, -0.5, -0.3)],
-		[0.36, Vector3(-0.40, 0.04, 0.40), Vector3(0.0, 1.0, 0.0), -4.0, Vector3(-1.0, -0.4, 0.0)],
-		[0.44, Vector3(0.00, 0.04, 0.50), Vector3(0.0, 1.0, 0.0), 30.0, Vector3(-0.9, -0.4, 0.2)],
-		[0.60, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -6.0, Vector3(-0.2, -1, 0)],
+		[0.10, Vector3(-0.13, 0.07, 0.20), Vector3(0, 1, 0.25), -12.0, Vector3(-0.2, -1, 0), Vector3.ZERO],
+		[0.24, Vector3(-0.37, 0.02, 0.07), Vector3.UP, -29.0, Vector3(-1, -0.45, -0.3), Vector3(-15, -0.05, -0.045)],
+		[0.36, Vector3(-0.31, 0.04, 0.32), Vector3.UP, -5.0, Vector3(-1, -0.25, 0), Vector3(4, -0.015, -0.040)],
+		[0.44, Vector3(0.03, 0.02, 0.39), Vector3.UP, 22.0, Vector3(-1, -0.15, 0.2), Vector3(18, 0.045, -0.030)],
+		[0.58, Vector3(0.20, -0.04, 0.27), Vector3(0.05, 1, 0.15), 34.0, Vector3(-0.9, -0.4, 0.1), Vector3(23, 0.070, -0.045)],
+		[0.69, Vector3(0.14, -0.06, 0.22), Vector3(0.05, 1, 0.20), 27.0, Vector3(-0.8, -0.55, 0.15), Vector3(17, 0.055, -0.040)],
+		[0.91, Vector3(-0.13, 0.07, 0.20), Vector3(0, 1, 0.25), -12.0, Vector3(-0.2, -1, 0), Vector3.ZERO],
 	],
 }
 ## Clip to write -> the built strike it mirrors left to right.
@@ -99,19 +98,22 @@ func _initialize() -> void:
 	_blade_local = BoneFrames.bone_offset(model, _skeleton, hand, held).basis.y.normalized()
 	_read_guard()
 	DirAccess.make_dir_recursive_absolute(OUT)
+	var baked: Dictionary[String, Animation] = {}
 	var failed := false
 	for strike: String in STRIKES:
 		var path := OUT + strike + ".res"
-		var clip := _build(STRIKES[strike], strike in FIST_STRIKES)
+		var length := HOOK_LENGTH if strike == "hook_right" else LENGTH
+		var clip := _build(STRIKES[strike], strike in FIST_STRIKES, length)
 		if strike in LOOPS:
 			clip.loop_mode = Animation.LOOP_LINEAR
 		if ResourceSaver.save(clip, path) != OK:
 			push_error("build_strike_clips: could not write " + path)
 			failed = true
 			continue
+		baked[strike] = clip
 		print("built " + path)
 	for strike: String in MIRROR:
-		var source := load(OUT + MIRROR[strike] + ".res") as Animation
+		var source := baked.get(MIRROR[strike]) as Animation
 		var path := OUT + strike + ".res"
 		if source == null or ResourceSaver.save(PixelModel.mirror_clip(source), path) != OK:
 			push_error("build_strike_clips: could not write " + path)
@@ -148,7 +150,7 @@ func _read_guard() -> void:
 				_hips.z = 0.0
 
 
-func _build(keys: Array, fists: bool = false) -> Animation:
+func _build(keys: Array, fists: bool, length: float) -> Animation:
 	_pose_guard()
 	var centre := _chest_centre()
 	var hand := _bone("RightHand")
@@ -166,11 +168,11 @@ func _build(keys: Array, fists: bool = false) -> Animation:
 	var all: Array = [guard]
 	all.append_array(keys)
 	var last := guard.duplicate()
-	last[0] = LENGTH
+	last[0] = length
 	all.append(last)
 
 	var out := Animation.new()
-	out.length = LENGTH
+	out.length = length
 	var tracks := {}
 	for bone: String in _guard:
 		var track := out.add_track(Animation.TYPE_ROTATION_3D)
@@ -179,16 +181,19 @@ func _build(keys: Array, fists: bool = false) -> Animation:
 	var hips := out.add_track(Animation.TYPE_POSITION_3D)
 	out.track_set_path(hips, NodePath("%GeneralSkeleton:Hips"))
 
-	var steps := roundi(LENGTH * FPS)
+	var steps := roundi(length * FPS)
 	for step in steps + 1:
-		var time := LENGTH * step / steps
+		var time := length * step / steps
 		_pose_guard()
-		_pose_arm(_sample(all, time), centre)
+		var pose := _sample(all, time)
+		if pose.size() > 5:
+			_shift_hook_weight(pose[5])
+		_pose_arm(pose, centre)
 		if fists:
 			_pose_off_fist(centre)
 		for bone: String in tracks:
 			out.rotation_track_insert_key(tracks[bone], time, _skeleton.get_bone_pose_rotation(_bone(bone)))
-		out.position_track_insert_key(hips, time, _hips)
+		out.position_track_insert_key(hips, time, _skeleton.get_bone_pose_position(_bone("Hips")))
 	return out
 
 
@@ -214,6 +219,8 @@ func _sample(keys: Array, time: float) -> Array:
 	out.append((b[2] as Vector3).normalized().slerp((c[2] as Vector3).normalized(), t))
 	out.append(lerpf(b[3], c[3], t))
 	out.append((b[4] as Vector3).lerp(c[4], t).normalized())
+	if b.size() > 5:
+		out.append((b[5] as Vector3).lerp(c[5], t))
 	return out
 
 
@@ -224,22 +231,12 @@ func _pose_arm(key: Array, centre: Vector3) -> void:
 	for bone: String in ["Spine", "Chest", "UpperChest"]:
 		_turn_bone(bone, Quaternion(Vector3.UP, turn / 3.0))
 	# The head keeps looking ahead.
-	_turn_bone("Neck", Quaternion(Vector3.UP, -turn * 0.4))
-	_turn_bone("Head", Quaternion(Vector3.UP, -turn * 0.4))
+	var hip_turn := deg_to_rad((key[5] as Vector3).x) if key.size() > 5 else 0.0
+	var look := Quaternion(Vector3.UP, -turn * 0.4 - hip_turn * 0.5)
+	_turn_bone("Neck", look)
+	_turn_bone("Head", look)
 
-	var shoulder := _origin("RightUpperArm")
-	var upper := shoulder.distance_to(_origin("RightLowerArm"))
-	var lower := _origin("RightLowerArm").distance_to(_origin("RightHand"))
-	var target: Vector3 = centre + (key[1] as Vector3)
-	var reach := target - shoulder
-	var distance := clampf(reach.length(), absf(upper - lower) + 0.01, (upper + lower) * 0.995)
-	var along := reach.normalized()
-	var pole: Vector3 = key[4]
-	pole = (pole - along * pole.dot(along)).normalized()
-	var angle := acos(clampf((upper * upper + distance * distance - lower * lower) / (2.0 * upper * distance), -1.0, 1.0))
-	var elbow := shoulder + (along * cos(angle) + pole * sin(angle)) * upper
-	_aim("RightUpperArm", "RightLowerArm", elbow)
-	_aim("RightLowerArm", "RightHand", shoulder + along * distance)
+	_solve_limb("RightUpperArm", "RightLowerArm", "RightHand", centre + (key[1] as Vector3), key[4])
 	var hand := _bone("RightHand")
 	var blade := _global(hand).basis.orthonormalized() * _blade_local
 	_turn_bone("RightHand", Quaternion(blade.normalized(), (key[2] as Vector3).normalized()))
@@ -247,17 +244,44 @@ func _pose_arm(key: Array, centre: Vector3) -> void:
 
 ## The left fist up at the chin (OFF_FIST), the arm solved to reach it.
 func _pose_off_fist(centre: Vector3) -> void:
-	var shoulder := _origin("LeftUpperArm")
-	var upper := shoulder.distance_to(_origin("LeftLowerArm"))
-	var lower := _origin("LeftLowerArm").distance_to(_origin("LeftHand"))
-	var reach: Vector3 = centre + (OFF_FIST[0] as Vector3) - shoulder
+	_solve_limb(
+		"LeftUpperArm", "LeftLowerArm", "LeftHand", centre + (OFF_FIST[0] as Vector3), OFF_FIST[1]
+	)
+
+
+## Shift over the planted feet and keep both soles on their guard pose.
+func _shift_hook_weight(shift: Vector3) -> void:
+	if shift.is_zero_approx():
+		return
+	var feet := [_global(_bone("LeftFoot")), _global(_bone("RightFoot"))]
+	_skeleton.set_bone_pose_position(_bone("Hips"), _hips + Vector3(shift.y, shift.z, 0.0))
+	_turn_bone("Hips", Quaternion(Vector3.UP, deg_to_rad(shift.x)))
+	var sides := ["Left", "Right"]
+	for i in sides.size():
+		var side: String = sides[i]
+		var thigh := side + "UpperLeg"
+		var shin := side + "LowerLeg"
+		var foot := side + "Foot"
+		var planted: Transform3D = feet[i]
+		_solve_limb(thigh, shin, foot, planted.origin, _origin(shin) - _origin(thigh))
+		var rotation := _global(_bone(foot)).basis.get_rotation_quaternion()
+		_turn_bone(foot, planted.basis.get_rotation_quaternion() * rotation.inverse())
+
+
+## Place the end of a limb as close to the target as its length allows.
+func _solve_limb(
+	upper_bone: String, lower_bone: String, end_bone: String, target: Vector3, bend: Vector3
+) -> void:
+	var joint := _origin(upper_bone)
+	var upper := joint.distance_to(_origin(lower_bone))
+	var lower := _origin(lower_bone).distance_to(_origin(end_bone))
+	var reach := target - joint
 	var distance := clampf(reach.length(), absf(upper - lower) + 0.01, (upper + lower) * 0.995)
 	var along := reach.normalized()
-	var pole: Vector3 = OFF_FIST[1]
-	pole = (pole - along * pole.dot(along)).normalized()
+	var pole := (bend - along * bend.dot(along)).normalized()
 	var angle := acos(clampf((upper * upper + distance * distance - lower * lower) / (2.0 * upper * distance), -1.0, 1.0))
-	_aim("LeftUpperArm", "LeftLowerArm", shoulder + (along * cos(angle) + pole * sin(angle)) * upper)
-	_aim("LeftLowerArm", "LeftHand", shoulder + along * distance)
+	_aim(upper_bone, lower_bone, joint + (along * cos(angle) + pole * sin(angle)) * upper)
+	_aim(lower_bone, end_bone, joint + along * distance)
 
 
 ## Turns [param bone] so that [param child] points at [param target].

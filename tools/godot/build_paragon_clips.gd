@@ -78,22 +78,16 @@ const CLIPS := {
 	# static loop, legs wide and bent, the shield forearm locked in front.
 	# GreystoneManny/Deflect_InPlace @ 0.3 s. See HOLD.
 	"shield_brace": [["greystone_deflect", 0.3, 0.3]],
-	# A hit on the braced shield: the arm whips up and settles back into the
-	# brace (the same clip from just before the brace).
-	"shield_brace_impact": [["greystone_deflect", 0.067, 0.3]],
-	# Unarmed: Kwang's no-weapon jogs and Aurora's upright idle (Crunch's own
-	# idles and jogs hold the arms back at the chest line, which reads as
-	# broken on the void); the guard, jabs and hooks are hand built
-	# (build_strike_clips.gd). Crunch clips tried and cut: straight jab and cross (the heavy is the
+	# Recoil from the held brace and settle back into that same pose.
+	"shield_brace_impact": [["greystone_deflect", 0.3, 0.19], ["greystone_deflect", 0.19, 0.3]],
+	# Unarmed: the generic Mixamo idle and jogs (animations/idle.res, jog_*.res);
+	# the guard, jabs and hooks are hand built (build_strike_clips.gd). Paragon
+	# idles and jogs for bare hands were tried and cut (Crunch's hold the arms
+	# back at the chest line; Kwang's and Aurora's were not wanted). Crunch clips: straight jab and cross (the heavy is the
 	# hook below; Crunch's uppercut leaps off the ground and was cut); the guard hold and the fast swat that starts the parry.
 	# CrunchManny/Jog/Jog_{Fwd,Bwd,Left,Right}, Idle_TravelMode, Idle_Combat,
 	# Ability/Ability_Combo_01_Fast, _02_Fast,
 	# Ability/Ability_DashingCross_Start
-	"jog_forward": [["kwang_jog_nowep", 0.0, -1.0]],
-	"jog_backward": [["kwang_jog_bwd_nowep", 0.0, -1.0]],
-	"jog_left": [["kwang_jog_left_nowep", 0.0, -1.0]],
-	"jog_right": [["kwang_jog_right_nowep", 0.0, -1.0]],
-	"idle": [["aurora_idle_straight", 0.0, -1.0]],
 	# Sword in hand (Aurora, one-handed sword): the blade carried low and
 	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
 	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
@@ -110,7 +104,6 @@ const CLIPS := {
 const HOLD := {"shield_brace": 1.0}
 ## Clips that go to the locomotion library (paragon/locomotion/), looped.
 const LOCOMOTION: Array[String] = [
-	"jog_forward", "jog_backward", "jog_left", "jog_right", "idle",
 	"armed_jog_forward", "armed_jog_backward", "armed_jog_left", "armed_jog_right",
 	"armed_idle", "combat_idle",
 ]
@@ -288,10 +281,15 @@ func _initialize() -> void:
 			continue
 		if clip != null and LEFT_HAND_TURN.has(clip_name):
 			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
+		if clip != null and clip_name in ["shield_brace", "shield_brace_impact"]:
+			_lower_shield_arm(clip)
 		if clip != null and clip_name in HEAD_LEVEL:
 			_level_head(clip)
 		if clip != null and TWIST.has(clip_name):
 			_scale_twist(clip, TWIST[clip_name])
+		if clip != null and clip_name == "shield_brace_impact":
+			# Hold the last pose through the handoff to the looping guard.
+			clip.length += 0.30
 		if clip != null and (clip_name in LOOP or clip_name in LOCOMOTION):
 			clip.loop_mode = Animation.LOOP_LINEAR
 		if clip != null and clip_name in ROOT_MOTION:
@@ -340,6 +338,25 @@ func _turn_left_hand(clip: Animation, degrees: Vector3) -> void:
 			)
 		var local: Quaternion = clip.track_get_key_value(hand, key)
 		clip.track_set_key_value(hand, key, (parent.inverse() * turn * parent * local).normalized())
+
+
+## Lower the shield towards the chest without changing where its face points.
+func _lower_shield_arm(clip: Animation) -> void:
+	var arm := clip.find_track(^"%GeneralSkeleton:LeftUpperArm", Animation.TYPE_ROTATION_3D)
+	var hand := clip.find_track(^"%GeneralSkeleton:LeftHand", Animation.TYPE_ROTATION_3D)
+	for key in clip.track_get_key_count(arm):
+		var time := clip.track_get_key_time(arm, key)
+		var shoulder := _global_pose(clip, "LeftUpperArm", time)
+		var wrist := _global_pose(clip, "LeftHand", time)
+		var reach := wrist.origin - shoulder.origin
+		var axis := Vector3.UP.cross(reach).normalized()
+		var tilt := Quaternion(axis, deg_to_rad(14.0))
+		var parent := _global_pose(clip, "LeftShoulder", time).basis.get_rotation_quaternion()
+		var arm_rotation := (parent.inverse() * tilt * shoulder.basis.get_rotation_quaternion()).normalized()
+		clip.track_set_key_value(arm, key, arm_rotation)
+		var forearm := _global_pose(clip, "LeftLowerArm", time).basis.get_rotation_quaternion()
+		var grip := (forearm.inverse() * wrist.basis.get_rotation_quaternion()).normalized()
+		clip.track_set_key_value(hand, key, grip)
 
 
 ## Manny's foot bone points down to the ball (its ankle sits high over a
@@ -483,7 +500,8 @@ func _build(pieces: Array) -> Animation:
 		if raw == null:
 			return null
 		var from: float = piece[1]
-		var length: float = (raw.length if piece[2] < 0.0 else piece[2]) - from
+		var to: float = raw.length if piece[2] < 0.0 else piece[2]
+		var length := absf(to - from)
 		for track in raw.get_track_count():
 			var path := raw.track_get_path(track)
 			var type := raw.track_get_type(track)
@@ -493,17 +511,18 @@ func _build(pieces: Array) -> Animation:
 		# A piece starts on the pose the last one ended on: skip its first key.
 		for step in range(0 if at == 0.0 else 1, steps + 1):
 			var t := length * step / steps
+			var source_time := lerpf(from, to, float(step) / steps)
 			for track in out.get_track_count():
 				var raw_track := raw.find_track(out.track_get_path(track), out.track_get_type(track))
 				if raw_track < 0:
 					continue
 				if out.track_get_type(track) == Animation.TYPE_POSITION_3D:
 					out.position_track_insert_key(
-						track, at + t, raw.position_track_interpolate(raw_track, from + t)
+						track, at + t, raw.position_track_interpolate(raw_track, source_time)
 					)
 				else:
 					out.rotation_track_insert_key(
-						track, at + t, raw.rotation_track_interpolate(raw_track, from + t)
+						track, at + t, raw.rotation_track_interpolate(raw_track, source_time)
 					)
 		at += length
 	out.length = at

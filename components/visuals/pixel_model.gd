@@ -1075,8 +1075,9 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 			_remove_hips_drift(clip, track)
 		# After the drift is gone: half a cycle on must be the same spot.
 		if clip_name in SYMMETRIC_GAITS:
-			# Legs only: an arm carrying a weapon is not its other arm's mirror.
-			symmetrize_gait(clip, true)
+			# The armed gaits mirror the legs only: an arm carrying a weapon is
+			# not its other arm's mirror.
+			symmetrize_gait(clip, String(clip_name).begins_with("armed_"))
 		clean.add_animation(clip_name, clip)
 	return clean
 

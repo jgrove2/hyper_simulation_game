@@ -151,10 +151,36 @@ func test_bare_heavies_take_turns_right_hook_then_left() -> void:
 	creature.free()
 
 
+func test_bare_heavies_release_from_the_current_pose_and_hit_on_contact() -> void:
+	var creature := _spawn()
+	var struck_at: Array[float] = []
+	creature.attack.struck.connect(
+		func(_kind, _targets) -> void: struck_at.append(creature.visual.get_action_time())
+	)
+	for hold_duration: float in [0.27, 0.8]:
+		struck_at.clear()
+		_holding = true
+		creature.attack.update(true, 0.0)
+		_step(creature, hold_duration)
+		var before_release := creature.visual.get_action_time()
+		var animation := _animator(creature).current
+		_holding = false
+		_step(creature, 1.0 / 60.0)
+		assert_array(struck_at).is_empty()
+		assert_float(creature.visual.get_action_time() - before_release).is_between(0.0, 0.07)
+		_step(creature, FISTS.heavy_release_time + 1.0 / 60.0)
+		assert_array(struck_at).has_size(1)
+		if not struck_at.is_empty():
+			assert_float(struck_at[0]).is_equal_approx(animation.contact_time, 0.02)
+		_step(creature, 0.6)
+	creature.free()
+
+
 func test_fist_attacks_have_their_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
 	clips.append(FISTS.heavy_attack)
+	clips.append(FISTS.heavy_attack_alt)
 	var library := (
 		load("res://assets/characters/void_creature/animations/combat.tres") as AnimationLibrary
 	)
