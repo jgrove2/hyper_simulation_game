@@ -148,6 +148,13 @@ func get_clip_speed() -> float:
 	var heavy := _kind == WeaponComponent.AttackKind.HEAVY
 	match attack.phase:
 		MeleeAttackComponent.Phase.WINDUP:
+			if heavy and attack.releasing:
+				# The swing from the held pose to contact at the clip's own
+				# shape, timed to land on the strike.
+				var from := get_hold_time(current)
+				var p := clampf(attack.phase_time / maxf(attack.phase_length, 0.001), 0.0, 1.0)
+				var target := lerpf(from, current.contact_time, p)
+				return AttackTimingWarper.speed_to(time, target, _frame_delta)
 			if heavy:
 				var hold := get_hold_time(current)
 				if time >= hold:
@@ -245,8 +252,9 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 		return
 	if current.spine_weight >= 0.0 and is_nan(_model_spine_weight):
 		_model_spine_weight = model.action_spine_weight
+	var fade_in := current.fade_in if current.fade_in >= 0.0 else ACTION_FADE_IN
 	_serial = model.play_action(
-		current.clip, current.start_time, 0.0, false, ACTION_FADE_IN, ACTION_FADE_OUT
+		current.clip, current.start_time, 0.0, false, fade_in, ACTION_FADE_OUT
 	)
 	if current.body_weight >= 0.0:
 		model.set_action_body_weight(current.body_weight)

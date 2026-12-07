@@ -25,8 +25,8 @@ var relaxed: float = 0.0
 ## folding into the palm. Keys: &"Left", &"Right".
 var gripping: Dictionary = {&"Left": false, &"Right": false}
 ## Finger and outer-finger bend of a hand round a handle.
-@export var grip_curl_degrees: float = 58.0
-@export var grip_tip_curl_degrees: float = 75.0
+@export var grip_curl_degrees: float = 82.0
+@export var grip_tip_curl_degrees: float = 100.0
 ## Where a closed thumb points, as parts of (along the hand, towards the
 ## character's back, down from the T-pose palm).
 @export var thumb_closed: Vector3 = Vector3(0.75, 0.2, 0.6)

@@ -170,7 +170,9 @@ enum PixelMode {
 @export_group("Locomotion")
 ## Idle and jog clips blended by how the character moves relative to where it
 ## faces. Keys: idle, jog_forward, jog_backward, jog_left, jog_right (any
-## missing jog falls back to the others). The clips target Godot's humanoid
+## missing jog falls back to the others). Optional whole-body set for a
+## weapon in hand (see set_armed_idle): armed_idle (at ease), combat_idle
+## (in a fight, see notify_combat) and armed_jog_forward/backward/left/right. The clips target Godot's humanoid
 ## skeleton (%GeneralSkeleton with standard bone names), so they play on any
 ## humanoid model imported with the shared humanoid bone map.
 ## Null = the model holds its rest pose.
@@ -193,6 +195,11 @@ enum PixelMode {
 			_rebuild_locomotion()
 ## Seconds the upper body takes to blend into and out of the armed idle.
 @export var armed_blend_time: float = 0.2
+## Seconds after the last combat event (notify_combat) that an armed body
+## keeps its combat stance before it eases back to the armed idle at ease.
+@export var combat_stance_time: float = 5.0
+## Seconds the stance takes to settle in or out.
+@export var combat_stance_blend_time: float = 0.6
 ## How much the armed idle holds the weapon arm's shoulder and upper arm
 ## (0 = they swing with the jog, 1 = held still). Forearm and hand are held.
 @export_range(0.0, 1.0) var armed_upper_arm_weight: float = 0.5
@@ -363,7 +370,9 @@ var _action_time: float = 0.0
 var _action_slot: int = 0
 ## Locomotion clips whose two steps are made mirror images (symmetrize_gait).
 ## The strafes have no mirror image in themselves (it is the other strafe).
-const SYMMETRIC_GAITS: Array[StringName] = [&"jog_forward", &"jog_backward"]
+const SYMMETRIC_GAITS: Array[StringName] = [
+	&"jog_forward", &"jog_backward", &"armed_jog_forward", &"armed_jog_backward"
+]
 ## The tree's fade runs a couple of frames behind play_action.
 const COVER_MARGIN := 0.05
 ## Seconds until the one-shot under the current one can stop (it is covered).
@@ -371,6 +380,13 @@ var _cover_left: float = 0.0
 var _action_clip: StringName = &""
 var _armed_clip: StringName = &""
 var _armed_blend: float = 0.0
+## The armed idle is the whole-body armed locomotion set (set_armed_idle).
+var _armed_full_body: bool = false
+## 0..1: how much the armed locomotion set plays over the bare one.
+var _armed_body_blend: float = 0.0
+## Seconds of combat stance left (notify_combat), and its blend 0..1.
+var _combat_left: float = 0.0
+var combat_stance: float = 0.0
 var _fist_target := {&"Left": 0.0, &"Right": 0.0}
 ## ShieldVisualComponent holds a shield in the left hand now, so nothing
 ## else should open it.
@@ -856,21 +872,56 @@ func _update_locomotion(delta: float) -> void:
 			_request_action(0, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	var armed_target := 1.0 if _armed_clip != &"" else 0.0
 	_armed_blend = move_toward(_armed_blend, armed_target, delta / maxf(armed_blend_time, 0.001))
-	var armed := smoothstep(0.0, 1.0, _armed_blend)
+	var full_target := 1.0 if _armed_clip != &"" and _armed_full_body and has_armed_locomotion() else 0.0
+	_armed_body_blend = move_toward(
+		_armed_body_blend, full_target, delta / maxf(armed_blend_time * 2.0, 0.001)
+	)
+	_combat_left = maxf(_combat_left - delta, 0.0)
+	combat_stance = move_toward(
+		combat_stance,
+		1.0 if _combat_left > 0.0 else 0.0,
+		delta / maxf(combat_stance_blend_time, 0.001)
+	)
+	var armed_body := smoothstep(0.0, 1.0, _armed_body_blend)
+	# The whole-body set already holds the weapon: the arm layer gives way.
+	var armed := smoothstep(0.0, 1.0, _armed_blend) * (1.0 - armed_body)
 	_update_body_blend(delta)
 	var body := smoothstep(0.0, 1.0, body_blend)
+	var stance := smoothstep(0.0, 1.0, combat_stance)
 	for tree in _locomotion_trees:
-		tree.set(&"parameters/move/blend_position", locomotion_blend)
+		_set_move(tree, "move", armed_body, stance)
 		tree.set(&"parameters/speed/scale", time_scale)
 		if _action_clips != null:
 			tree.set(&"parameters/armed/blend_amount", armed)
 			tree.set(&"parameters/armed_upper/blend_amount", armed * armed_upper_arm_weight)
 			for copy: String in ["spine", "legs"]:
-				tree.set("parameters/%s_move/blend_position" % copy, locomotion_blend)
+				_set_move(tree, copy + "_move", armed_body, stance)
 				tree.set("parameters/%s_speed/scale" % copy, time_scale)
 			tree.set(&"parameters/legs/blend_amount", 1.0 - body)
 			tree.set(&"parameters/spine/blend_amount", (1.0 - action_spine_weight) * (1.0 - body))
 	_advance_trees(delta)
+
+
+## Sets one copy of the move nodes (see _add_move_nodes).
+func _set_move(tree: AnimationTree, move: String, armed_body: float, stance: float) -> void:
+	tree.set("parameters/%s/blend_position" % move, locomotion_blend)
+	if not has_armed_locomotion():
+		return
+	for space in ["_armed", "_combat"]:
+		tree.set("parameters/%s%s/blend_position" % [move, space], locomotion_blend)
+	tree.set("parameters/%s_stance/blend_amount" % move, stance)
+	tree.set("parameters/%s_mix/blend_amount" % move, armed_body)
+
+
+## Whether the locomotion has the whole-body armed set (armed_jog_forward).
+func has_armed_locomotion() -> bool:
+	return _locomotion_clips != null and _locomotion_clips.has_animation(&"armed_jog_forward")
+
+
+## Something combat happened (a swing, a block, a hit): an armed body takes
+## its combat stance for combat_stance_time, then eases back to at ease.
+func notify_combat() -> void:
+	_combat_left = combat_stance_time
 
 
 ## Runs the AnimationTrees [param delta] seconds of this body's own time (they
@@ -909,7 +960,7 @@ func get_root_motion_weight() -> float:
 		return 0.0
 	# Not get_action_body_target(): that lets go of the legs for the clip's
 	# fade-out, but the clip's travel runs to its last frame.
-	var moving := clampf(locomotion_blend.length() / action_body_moving, 0.0, 1.0)
+	var moving := _get_moving()
 	var weight := _action_body_override if _action_body_override >= 0.0 else action_body_weight
 	return weight * (1.0 - smoothstep(0.0, 1.0, moving))
 
@@ -937,9 +988,19 @@ func action_has_root_motion(clip: StringName) -> bool:
 func get_action_body_target() -> float:
 	if not _action_playing or not _action_full_body:
 		return 0.0
-	var moving := clampf(locomotion_blend.length() / action_body_moving, 0.0, 1.0)
+	var moving := _get_moving()
 	var weight := _action_body_override if _action_body_override >= 0.0 else action_body_weight
 	return weight * (1.0 - smoothstep(0.0, 1.0, moving))
+
+
+## How far the legs are walking (0..1, full at action_body_moving). A
+## standing turn's shuffle step is not walking: a full-body action (a braced
+## guard) keeps its legs while the body turns on the spot, or its upper body
+## would hang twisted off the jog's hips.
+func _get_moving() -> float:
+	if state != &"walk" or move_velocity.length() < 0.05:
+		return 0.0
+	return clampf(locomotion_blend.length() / action_body_moving, 0.0, 1.0)
 
 
 ## Overrides action_body_weight for the action playing now (the next
@@ -1021,7 +1082,8 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 			_remove_hips_drift(clip, track)
 		# After the drift is gone: half a cycle on must be the same spot.
 		if clip_name in SYMMETRIC_GAITS:
-			symmetrize_gait(clip)
+			# Legs only: an arm carrying a weapon is not its other arm's mirror.
+			symmetrize_gait(clip, true)
 		clean.add_animation(clip_name, clip)
 	return clean
 
@@ -1055,13 +1117,17 @@ static func mirror_clip(clip: Animation) -> Animation:
 ## Makes a looping gait's two steps mirror images of each other: each pose
 ## is averaged with the mirror of the pose half a cycle on. The Mixamo jog
 ## sinks deeper on its right step and lifts the left foot off the ground
-## sooner, which reads as a limp.
-static func symmetrize_gait(clip: Animation) -> void:
+## sooner, which reads as a limp. [param legs_only]: only the hips and legs
+## (the arms keep their own swing).
+static func symmetrize_gait(clip: Animation, legs_only: bool = false) -> void:
+	_resample_even(clip)
 	var mirrored := mirror_clip(clip)
 	var half := clip.length / 2.0
 	for track in clip.get_track_count():
 		var type := clip.track_get_type(track)
 		if type not in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+			continue
+		if legs_only and not _is_lower_body_bone(clip.track_get_path(track).get_concatenated_subnames()):
 			continue
 		var other := mirrored.find_track(clip.track_get_path(track), type)
 		if other < 0:
@@ -1075,6 +1141,29 @@ static func symmetrize_gait(clip: Animation) -> void:
 			else:
 				var step: Vector3 = mirrored.position_track_interpolate(other, time)
 				clip.track_set_key_value(track, key, ((value as Vector3) + step) / 2.0)
+
+
+## Re-keys every bone track of [param clip] at an even number of steps
+## (about 30 a second), so half the clip lands on a key: a gait of 53 frames
+## put its other step between keys and blurred the mirroring.
+static func _resample_even(clip: Animation) -> void:
+	var steps := maxi(roundi(clip.length * 15.0), 1) * 2
+	for track in clip.get_track_count():
+		var type := clip.track_get_type(track)
+		if type not in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+			continue
+		var values := []
+		for step in steps + 1:
+			var time := clip.length * step / steps
+			values.append(
+				clip.rotation_track_interpolate(track, time)
+				if type == Animation.TYPE_ROTATION_3D
+				else clip.position_track_interpolate(track, time)
+			)
+		while clip.track_get_key_count(track) > 0:
+			clip.track_remove_key(track, 0)
+		for step in steps + 1:
+			clip.track_insert_key(track, clip.length * step / steps, values[step])
 
 
 ## Takes the straight-line travel out of a hips position track, then moves
@@ -1105,17 +1194,20 @@ static func _remove_hips_drift(clip: Animation, track: int) -> void:
 		clip.track_set_key_value(track, key, values[key] - centre)
 
 
-## 2D blend space of the clips: idle in the middle, jogs at the four sides.
-func _make_move_space() -> AnimationNodeBlendSpace2D:
+## 2D blend space of the clips: [param idle] in the middle, the jogs
+## ([param jog_prefix] + jog_forward ...) at the four sides.
+func _make_move_space(
+	idle: StringName = &"idle", jog_prefix: String = ""
+) -> AnimationNodeBlendSpace2D:
 	var space := AnimationNodeBlendSpace2D.new()
 	space.min_space = Vector2(-1, -1)
 	space.max_space = Vector2(1, 1)
 	var points := {
-		&"idle": Vector2.ZERO,
-		&"jog_forward": Vector2(0, 1),
-		&"jog_backward": Vector2(0, -1),
-		&"jog_left": Vector2(-1, 0),
-		&"jog_right": Vector2(1, 0),
+		idle: Vector2.ZERO,
+		StringName(jog_prefix + "jog_forward"): Vector2(0, 1),
+		StringName(jog_prefix + "jog_backward"): Vector2(0, -1),
+		StringName(jog_prefix + "jog_left"): Vector2(-1, 0),
+		StringName(jog_prefix + "jog_right"): Vector2(1, 0),
 	}
 	for clip_name: StringName in points:
 		if _locomotion_clips.has_animation(clip_name):
@@ -1125,13 +1217,34 @@ func _make_move_space() -> AnimationNodeBlendSpace2D:
 	return space
 
 
+## Adds the move nodes named [param move] to [param root] and returns the
+## one to read from: the bare blend space, or with the armed set
+##   <move>_mix    Blend2: bare <move> | <move>_stance (armed_body)
+##   <move>_stance Blend2: <move>_armed (at ease) | <move>_combat
+func _add_move_nodes(root: AnimationNodeBlendTree, move: String) -> StringName:
+	root.add_node(StringName(move), _make_move_space())
+	if not has_armed_locomotion():
+		return StringName(move)
+	var idle := &"armed_idle" if _locomotion_clips.has_animation(&"armed_idle") else &"idle"
+	var combat := &"combat_idle" if _locomotion_clips.has_animation(&"combat_idle") else idle
+	root.add_node(StringName(move + "_armed"), _make_move_space(idle, "armed_"))
+	root.add_node(StringName(move + "_combat"), _make_move_space(combat, "armed_"))
+	root.add_node(StringName(move + "_stance"), AnimationNodeBlend2.new())
+	root.connect_node(StringName(move + "_stance"), 0, StringName(move + "_armed"))
+	root.connect_node(StringName(move + "_stance"), 1, StringName(move + "_combat"))
+	root.add_node(StringName(move + "_mix"), AnimationNodeBlend2.new())
+	root.connect_node(StringName(move + "_mix"), 0, StringName(move))
+	root.connect_node(StringName(move + "_mix"), 1, StringName(move + "_stance"))
+	return StringName(move + "_mix")
+
+
 ## Blend tree: the locomotion blend space feeding a time scale, then the
 ## upper-body layers.
 func _make_locomotion_tree_root() -> AnimationNodeBlendTree:
 	var root := AnimationNodeBlendTree.new()
-	root.add_node(&"move", _make_move_space())
+	var move := _add_move_nodes(root, "move")
 	root.add_node(&"speed", AnimationNodeTimeScale.new())
-	root.connect_node(&"speed", 0, &"move")
+	root.connect_node(&"speed", 0, move)
 	var last := &"speed"
 	if _action_clips != null and not _action_clips.get_animation_list().is_empty():
 		last = _add_action_nodes(root, last)
@@ -1192,9 +1305,9 @@ func _add_action_nodes(root: AnimationNodeBlendTree, input: StringName) -> Strin
 		var layer_name: StringName = layer[0]
 		var move_node := StringName(String(layer_name) + "_move")
 		var speed_node := StringName(String(layer_name) + "_speed")
-		root.add_node(move_node, _make_move_space())
+		var move_out := _add_move_nodes(root, String(move_node))
 		root.add_node(speed_node, AnimationNodeTimeScale.new())
-		root.connect_node(speed_node, 0, move_node)
+		root.connect_node(speed_node, 0, move_out)
 		var blend := AnimationNodeBlend2.new()
 		_filter(blend, layer[1])
 		root.add_node(layer_name, blend)
@@ -1477,10 +1590,13 @@ func get_action_time() -> float:
 
 ## Holds the weapon arm in [param clip] (an armed idle) over the locomotion;
 ## "" lets the arm swing with the locomotion again. Blends over armed_blend_time.
-func set_armed_idle(clip: StringName) -> void:
+## [param full_body]: the locomotion's whole-body armed set plays instead
+## (armed idles and jogs made with the weapon in hand), when it has one.
+func set_armed_idle(clip: StringName, full_body: bool = false) -> void:
 	if clip != &"" and not has_action(clip):
 		clip = &""
 	_armed_clip = clip
+	_armed_full_body = full_body
 	if clip == &"":
 		return
 	for tree in _locomotion_trees:
@@ -1502,7 +1618,9 @@ func get_action_blend() -> float:
 ## the turn the action's own chest makes.
 func _update_torso_aim(delta: float) -> void:
 	var playing := _action_clip != &"" and _aim_clip != null
-	if playing and _action_speed > 0.0:
+	# A looping clip (a held guard) plays until stopped: it never nears its end.
+	var looping := playing and _aim_clip.loop_mode != Animation.LOOP_NONE
+	if playing and not looping and _action_speed > 0.0:
 		# A one-shot starts fading out before its clip ends.
 		playing = (_aim_clip.length - _action_time) / _action_speed > _aim_fade_out
 	_action_playing = playing
@@ -1510,7 +1628,8 @@ func _update_torso_aim(delta: float) -> void:
 	_action_blend = move_toward(_action_blend, 1.0 if playing else 0.0, delta / maxf(fade, 0.001))
 	_aim_mix = move_toward(_aim_mix, 1.0, delta / maxf(_aim_fade_in, 0.001))
 	if _action_blend > 0.0 and _aim_clip != null:
-		var yaws := get_clip_yaws(_aim_clip, _action_time)
+		var clip_time := fposmod(_action_time, _aim_clip.length) if looping else _action_time
+		var yaws := get_clip_yaws(_aim_clip, clip_time)
 		# With the legs in the action its hips turn too: the whole turn is
 		# the clip's own, nothing wrings the waist.
 		var body := smoothstep(0.0, 1.0, body_blend)

@@ -6,24 +6,25 @@
 
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_hook"
-start_time = 0.1
-strike_start_time = 0.32
-contact_time = 0.4
-end_time = 0.7
-body_weight = 0.5
+clip = &"jab_right"
+strike_start_time = 0.22
+contact_time = 0.3
+end_time = 0.62
+strike_frames = 3
+anticipation_hold = 0.1
+body_weight = 0.0
 spine_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
-clip = &"fist_hook_left"
-start_time = 0.1
-strike_start_time = 0.32
-contact_time = 0.4
-end_time = 0.7
-body_weight = 0.5
+clip = &"jab_left"
+strike_start_time = 0.22
+contact_time = 0.3
+end_time = 0.62
+strike_frames = 3
+anticipation_hold = 0.1
+body_weight = 0.0
 spine_weight = 1.0
-mirror_slash = true
 
 [sub_resource type="Resource" id="Resource_hook"]
 script = ExtResource("3_attack_anim")
@@ -42,11 +43,11 @@ hit_radius = 0.9
 hit_arc_degrees = 90.0
 light_stamina_cost = 6.0
 heavy_stamina_cost = 15.0
-light_strike_time = 0.1
-light_recovery = 0.3
+light_strike_time = 0.2
+light_recovery = 0.38
 heavy_charge_time = 0.45
 heavy_recovery = 0.4
-light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_right"), SubResource("Resource_punch_left")])
+light_attacks = Array[ExtResource("3_attack_anim")]([SubResource("Resource_punch_left"), SubResource("Resource_punch_right")])
 heavy_attack = SubResource("Resource_hook")
 parry_mode = 0
 parry_window = 0.25

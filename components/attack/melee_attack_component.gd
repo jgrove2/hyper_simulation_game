@@ -68,6 +68,9 @@ var phase_time: float = 0.0
 var phase_length: float = 0.0
 ## Heavy charge 0..1: grows while charging, kept at its strike value after.
 var charge: float = 0.0
+## A heavy was let go and is swinging (WeaponData.heavy_release_time) on
+## its way to the strike: still the WINDUP phase, but no longer charging.
+var releasing: bool = false
 
 var _was_held: bool = false
 ## Seconds the buffered press has left (0 = none) and how long ago it came.
@@ -84,7 +87,7 @@ func is_busy() -> bool:
 
 
 func is_charging_heavy() -> bool:
-	return phase == Phase.WINDUP and kind == WeaponComponent.AttackKind.HEAVY
+	return phase == Phase.WINDUP and kind == WeaponComponent.AttackKind.HEAVY and not releasing
 
 
 ## The blow's momentum owns the body: a light wind-up and the strike, and
@@ -92,7 +95,7 @@ func is_charging_heavy() -> bool:
 ## committed (the wielder may still shuffle while winding up).
 func is_committed() -> bool:
 	if phase == Phase.WINDUP:
-		return kind == WeaponComponent.AttackKind.LIGHT
+		return kind == WeaponComponent.AttackKind.LIGHT or releasing
 	return phase == Phase.RECOVERY and not is_in_cancel_window()
 
 
@@ -160,10 +163,13 @@ func update(held: bool, delta: float) -> void:
 				_start(WeaponComponent.AttackKind.HEAVY)
 		Phase.WINDUP:
 			phase_time += delta * _speed_multiplier()
-			if kind == WeaponComponent.AttackKind.HEAVY:
+			if releasing:
+				if phase_time >= phase_length:
+					_strike()
+			elif kind == WeaponComponent.AttackKind.HEAVY:
 				charge = clampf(phase_time / maxf(phase_length, 0.001), 0.0, 1.0)
 				if not held:
-					_strike()
+					_release()
 			elif phase_time >= phase_length:
 				_strike()
 		Phase.RECOVERY:
@@ -205,6 +211,7 @@ func cancel() -> void:
 	if phase == Phase.READY:
 		return
 	var was_attacking := is_attacking()
+	releasing = false
 	phase = Phase.READY
 	phase_time = 0.0
 	if facing != null:
@@ -226,6 +233,7 @@ func _start(new_kind: WeaponComponent.AttackKind) -> void:
 	kind = new_kind
 	phase = Phase.WINDUP
 	phase_time = 0.0
+	releasing = false
 	var heavy := kind == WeaponComponent.AttackKind.HEAVY
 	phase_length = data.heavy_charge_time if heavy else data.light_strike_time
 	charge = 1.0 if heavy and phase_length <= 0.0 else 0.0
@@ -239,7 +247,22 @@ func _start(new_kind: WeaponComponent.AttackKind) -> void:
 		_strike()
 
 
+## A charged heavy was let go: swing for the weapon's heavy_release_time,
+## then strike (at once when it is 0).
+func _release() -> void:
+	var data := _data()
+	var swing := data.heavy_release_time if data != null else 0.0
+	if swing <= 0.0:
+		_strike()
+		return
+	releasing = true
+	phase_time = 0.0
+	phase_length = swing
+	strike_in.emit(swing / maxf(_speed_multiplier(), 0.001))
+
+
 func _strike() -> void:
+	releasing = false
 	var data := _data()
 	var hit := weapon.perform_attack(kind, charge)
 	var direction := facing.aim_vector if facing != null else Vector3.FORWARD

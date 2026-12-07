@@ -82,6 +82,11 @@ func test_combat_clips_are_loaded() -> void:
 		"hook_punch_left",
 		"hit_light",
 		"hit_heavy",
+		"sword_heavy_chop",
+		"shield_brace",
+		"shield_brace_impact",
+		"jab_left",
+		"jab_right",
 		"sword_draw_reversed"
 	]:
 		(
@@ -92,17 +97,17 @@ func test_combat_clips_are_loaded() -> void:
 	creature.free()
 
 
-func test_fist_punches_alternate_right_then_left_hook() -> void:
+func test_fist_punches_alternate_left_then_right_jab() -> void:
 	var creature := _spawn()
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook")
-	_step(creature, 0.6)
+	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_left")
+	_step(creature, 0.7)
 	_tap(creature)
-	assert_str(String(creature.visual.get_action_clip())).is_equal("fist_hook_left")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("jab_right")
 	creature.free()
 
 
-func test_fist_attacks_use_paragon_clips() -> void:
+func test_fist_attacks_have_their_clips() -> void:
 	var clips: Array[AttackAnimation] = []
 	clips.assign(FISTS.light_attacks)
 	clips.append(FISTS.heavy_attack)
@@ -112,7 +117,8 @@ func test_fist_attacks_use_paragon_clips() -> void:
 	for anim in clips:
 		var clip := library.get_animation(anim.clip)
 		assert_object(clip).override_failure_message(String(anim.clip)).is_not_null()
-		assert_str(clip.resource_path).contains("/paragon/")
+		# The jabs are hand built (strikes/), the heavy is Paragon's.
+		assert_str(clip.resource_path).contains("/paragon/" if anim == FISTS.heavy_attack else "/strikes/")
 		assert_float(anim.contact_time).is_greater(anim.start_time)
 		assert_float(anim.end_time).is_greater(anim.contact_time)
 		assert_float(anim.end_time).is_less_equal(clip.length)
@@ -223,7 +229,7 @@ func test_heavy_holds_its_windup_while_charged() -> void:
 	_holding = true
 	creature.attack.update(true, 0.0)
 	_step(creature, 0.25)  # past the hold threshold -> heavy
-	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_overhead")
+	assert_str(String(creature.visual.get_action_clip())).is_equal("sword_heavy_chop")
 	_step(creature, SWORD.heavy_charge_time + 0.5)
 	var hold := CombatAnimator.get_hold_time(SWORD.heavy_attack)
 	assert_float(creature.visual.get_action_time()).is_equal_approx(hold, 0.05)

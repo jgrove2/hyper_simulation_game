@@ -29,3 +29,14 @@ uses are committed, built by tools/godot/build_paragon_clips.gd:
   fist_hook_left.res     fist_hook mirrored
   fist_bash.res          Steel    Attack/Steel_Attack_Melee_A_Normal_V1 (twist damped)
   stun_wobble.res        Kallari  Stun_Idle
+  sword_heavy_chop.res   Kwang    Attack/PrimaryAttack_B_Slow 0.2-0.6 s + PrimaryAttack_C_Slow 0.0-1.0 s
+  shield_brace.res       Greystone Deflect_InPlace, the 0.3 s frame held (looped)
+  shield_brace_impact.res Greystone Deflect_InPlace 0.067-0.3 s
+
+  locomotion/ (assets/characters/void_creature/animations/locomotion.tres):
+  jog_forward/backward/left/right.res        Kwang  Jog/Jog_{Fwd,Bwd,Left,Right}_noWep
+  armed_jog_forward/backward/left/right.res  Aurora Jog/Jog_{Fwd,Bwd,Left,Right}
+  armed_idle.res                             Aurora Idle
+  combat_idle.res                            Greystone IdleAO/Idle
+
+The pack's FBX are staged for the build with tools/paragon/stage_paragon.py.

@@ -8,6 +8,10 @@ extends Resource
 
 ## Clip name in VoidData.combat_animations (e.g. sword_slash).
 @export var clip: StringName
+## Seconds the clip blends in over the pose before it (-1 = the animator's
+## default, a quick 0.08). A heavy whose clip starts at the top of the
+## wind-up uses a long one: the blend is the raise.
+@export var fade_in: float = -1.0
 ## Where playback starts (skips a slow lead-in).
 @export var start_time: float = 0.0
 ## Heavy only: the wind-up pose held while charging (0 = contact_time).

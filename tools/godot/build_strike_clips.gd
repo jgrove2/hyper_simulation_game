@@ -1,6 +1,7 @@
 extends SceneTree
-## Authors the three light strikes: a swipe left to right, a swipe right to
-## left and a thrust (the character's own left and right). Each is a few key
+## Authors the light strikes: a swipe left to right, a swipe right to left
+## and a thrust (the character's own left and right), and the bare-fisted
+## jabs. Each is a few key
 ## moments of where the sword hand is, where the blade points and how far the
 ## chest turns; the right arm is solved to reach them and every frame is
 ## baked. Everything else holds the idle. Re-run after changing STRIKES:
@@ -43,7 +44,25 @@ const STRIKES := {
 		[0.28, Vector3(-0.08, -0.07, 0.58), Vector3(0.0, 0.0, 1.0), 18.0, Vector3(-0.7, -1, 0)],
 		[0.40, Vector3(-0.08, -0.07, 0.57), Vector3(0.0, 0.0, 1.0), 18.0, Vector3(-0.7, -1, 0)],
 	],
+	# Bare fists: a straight punch from the chin, the arm along the line of
+	# sight, the chest turning into it; the left one is this mirrored (MIRROR).
+	"jab_right":
+	[
+		# Fist up by the chin, elbow tucked.
+		[0.14, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -12.0, Vector3(-0.2, -1, 0)],
+		[0.30, Vector3(-0.05, 0.03, 0.62), Vector3(0.0, 1.0, 0.0), 14.0, Vector3(-0.4, -1, 0)],
+		[0.40, Vector3(-0.05, 0.03, 0.61), Vector3(0.0, 1.0, 0.0), 14.0, Vector3(-0.4, -1, 0)],
+		[0.56, Vector3(-0.13, 0.07, 0.20), Vector3(0.0, 1.0, 0.25), -6.0, Vector3(-0.2, -1, 0)],
+	],
 }
+## Clip to write -> the built strike it mirrors left to right.
+const MIRROR := {"jab_left": "jab_right"}
+## Bare-fisted strikes: they start and end on their first key (fist at the
+## chin, not the sword idle's hanging arm), and the other fist stays up at
+## the chin (OFF_FIST) instead of hanging.
+const FIST_STRIKES: Array[String] = ["jab_right"]
+## Where the idle fist sits: [hand, elbow], as in STRIKES (left side).
+const OFF_FIST := [Vector3(0.11, 0.06, 0.20), Vector3(0.2, -1, 0)]
 
 var _skeleton: Skeleton3D
 ## Bone name -> its rotation in the guard pose.
@@ -64,11 +83,19 @@ func _initialize() -> void:
 	var failed := false
 	for strike: String in STRIKES:
 		var path := OUT + strike + ".res"
-		if ResourceSaver.save(_build(STRIKES[strike]), path) != OK:
+		if ResourceSaver.save(_build(STRIKES[strike], strike in FIST_STRIKES), path) != OK:
 			push_error("build_strike_clips: could not write " + path)
 			failed = true
 			continue
 		print("built " + path)
+	for strike: String in MIRROR:
+		var source := load(OUT + MIRROR[strike] + ".res") as Animation
+		var path := OUT + strike + ".res"
+		if source == null or ResourceSaver.save(PixelModel.mirror_clip(source), path) != OK:
+			push_error("build_strike_clips: could not write " + path)
+			failed = true
+			continue
+		print("built " + path + " (mirrored)")
 	model.free()
 	quit(1 if failed else 0)
 
@@ -99,7 +126,7 @@ func _read_guard() -> void:
 				_hips.z = 0.0
 
 
-func _build(keys: Array) -> Animation:
+func _build(keys: Array, fists: bool = false) -> Animation:
 	_pose_guard()
 	var centre := _chest_centre()
 	var hand := _bone("RightHand")
@@ -111,6 +138,9 @@ func _build(keys: Array) -> Animation:
 		0.0,
 		elbow.normalized(),
 	]
+	if fists:
+		guard = (keys[0] as Array).duplicate()
+		guard[0] = 0.0
 	var all: Array = [guard]
 	all.append_array(keys)
 	var last := guard.duplicate()
@@ -132,6 +162,8 @@ func _build(keys: Array) -> Animation:
 		var time := LENGTH * step / steps
 		_pose_guard()
 		_pose_arm(_sample(all, time), centre)
+		if fists:
+			_pose_off_fist(centre)
 		for bone: String in tracks:
 			out.rotation_track_insert_key(tracks[bone], time, _skeleton.get_bone_pose_rotation(_bone(bone)))
 		out.position_track_insert_key(hips, time, _hips)
@@ -189,6 +221,21 @@ func _pose_arm(key: Array, centre: Vector3) -> void:
 	var hand := _bone("RightHand")
 	var blade := _global(hand).basis.orthonormalized() * _blade_local
 	_turn_bone("RightHand", Quaternion(blade.normalized(), (key[2] as Vector3).normalized()))
+
+
+## The left fist up at the chin (OFF_FIST), the arm solved to reach it.
+func _pose_off_fist(centre: Vector3) -> void:
+	var shoulder := _origin("LeftUpperArm")
+	var upper := shoulder.distance_to(_origin("LeftLowerArm"))
+	var lower := _origin("LeftLowerArm").distance_to(_origin("LeftHand"))
+	var reach: Vector3 = centre + (OFF_FIST[0] as Vector3) - shoulder
+	var distance := clampf(reach.length(), absf(upper - lower) + 0.01, (upper + lower) * 0.995)
+	var along := reach.normalized()
+	var pole: Vector3 = OFF_FIST[1]
+	pole = (pole - along * pole.dot(along)).normalized()
+	var angle := acos(clampf((upper * upper + distance * distance - lower * lower) / (2.0 * upper * distance), -1.0, 1.0))
+	_aim("LeftUpperArm", "LeftLowerArm", shoulder + (along * cos(angle) + pole * sin(angle)) * upper)
+	_aim("LeftLowerArm", "LeftHand", shoulder + along * distance)
 
 
 ## Turns [param bone] so that [param child] points at [param target].

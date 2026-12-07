@@ -69,7 +69,80 @@ const CLIPS := {
 	"fist_bash": [["steel_melee_a", 0.0, -1.0]],
 	# Stun (Kallari): a dazed, swaying stoop. KallariManny/Stun_Idle
 	"stun_wobble": [["kallari_stun_idle", 0.0, -1.0]],
+	# One-handed heavy (Kwang): the blade rises from low in front to behind
+	# the head (the end of his second swing, played by the charge and held
+	# there), then a full overhead chop into a lunge.
+	# KwangManny/Attack/PrimaryAttack_B_Slow 0.2-0.6, PrimaryAttack_C_Slow
+	"sword_heavy_chop": [["kwang_attack_b", 0.2, 0.6], ["kwang_attack_c", 0.0, 1.0]],
+	# Shield block (Greystone's deflect): the most braced frame held as a
+	# static loop, legs wide and bent, the shield forearm locked in front.
+	# GreystoneManny/Deflect_InPlace @ 0.3 s. See HOLD.
+	"shield_brace": [["greystone_deflect", 0.3, 0.3]],
+	# A hit on the braced shield: the arm whips up and settles back into the
+	# brace (the same clip from just before the brace).
+	"shield_brace_impact": [["greystone_deflect", 0.067, 0.3]],
+	# Locomotion (paragon/locomotion.tres), one hero per set so the four
+	# directions share a gait. Bare hands: Kwang's no-weapon jogs.
+	# KwangManny/Jog/Jog_{Fwd,Bwd,Left,Right}_noWep
+	"jog_forward": [["kwang_jog_nowep", 0.0, -1.0]],
+	"jog_backward": [["kwang_jog_bwd_nowep", 0.0, -1.0]],
+	"jog_left": [["kwang_jog_left_nowep", 0.0, -1.0]],
+	"jog_right": [["kwang_jog_right_nowep", 0.0, -1.0]],
+	# Sword in hand (Aurora, one-handed sword): the blade carried low and
+	# forward, the free arm pumping. AuroraManny/Jog/Jog_{Fwd,Bwd,Left,Right}
+	"armed_jog_forward": [["aurora_jog", 0.0, -1.0]],
+	"armed_jog_backward": [["aurora_jog_bwd", 0.0, -1.0]],
+	"armed_jog_left": [["aurora_jog_left", 0.0, -1.0]],
+	"armed_jog_right": [["aurora_jog_right", 0.0, -1.0]],
+	# Sword drawn, at ease (Aurora: blade pointed down at the side) and in
+	# combat (Greystone: wide braced stance, blade low and ready).
+	# AuroraManny/Idle, GreystoneManny/IdleAO/Idle
+	"armed_idle": [["aurora_idle", 0.0, -1.0]],
+	"combat_idle": [["greystone_idle", 0.0, -1.0]],
 }
+## Clips that are one frame held: the piece's [from] pose for HOLD seconds.
+const HOLD := {"shield_brace": 1.0}
+## Clips that go to the locomotion library (paragon/locomotion/), looped.
+const LOCOMOTION: Array[String] = [
+	"jog_forward", "jog_backward", "jog_left", "jog_right",
+	"armed_jog_forward", "armed_jog_backward", "armed_jog_left", "armed_jog_right",
+	"armed_idle", "combat_idle",
+]
+## Clips built only for review (source/built/, never committed): run with
+## `-- candidates` to write these instead of CLIPS.
+const CANDIDATES := {
+	# Forward jogs to choose the locomotion from (looped, played in place).
+	"jog_aurora": [["aurora_jog", 0.0, -1.0]],
+	"jog_aurora_combat": [["aurora_jog_combat", 0.0, -1.0]],
+	"jog_countess": [["countess_jog", 0.0, -1.0]],
+	"jog_crunch": [["crunch_jog", 0.0, -1.0]],
+	"jog_greystone": [["greystone_jog", 0.0, -1.0]],
+	"jog_kallari": [["kallari_jog", 0.0, -1.0]],
+	"jog_kwang": [["kwang_jog", 0.0, -1.0]],
+	"jog_kwang_nowep": [["kwang_jog_nowep", 0.0, -1.0]],
+	"jog_terra": [["terra_jog", 0.0, -1.0]],
+	"jog_sparrow": [["sparrow_jog", 0.0, -1.0]],
+	"jog_phase": [["phase_jog", 0.0, -1.0]],
+	"jog_fengmao": [["fengmao_jog", 0.0, -1.0]],
+	"jog_murdock": [["murdock_jog", 0.0, -1.0]],
+	# One-handed heavies and idles.
+	"heavy_aurora_d": [["aurora_slow_d", 0.0, -1.0]],
+	"heavy_aurora_c": [["aurora_slow_c", 0.0, -1.0]],
+	"heavy_aurora_b": [["aurora_slow_b", 0.0, -1.0]],
+	"heavy_kwang_d": [["kwang_attack_d", 0.0, -1.0]],
+	"heavy_kwang_a": [["kwang_attack_a", 0.0, -1.0]],
+	"heavy_kwang_c": [["kwang_attack_c", 0.0, -1.0]],
+	"heavy_kwang_b": [["kwang_attack_b", 0.0, -1.0]],
+	"heavy_greystone_c": [["greystone_attack_c_slow", 0.0, -1.0]],
+	"idle_aurora": [["aurora_idle", 0.0, -1.0]],
+	"idle_aurora_straight": [["aurora_idle_straight", 0.0, -1.0]],
+	"idle_kwang": [["kwang_idle", 0.0, -1.0]],
+	"idle_greystone": [["greystone_idle", 0.0, -1.0]],
+	"idle_crunch_combat": [["crunch_idle_combat", 0.0, -1.0]],
+	"block_greystone_deflect": [["greystone_deflect", 0.0, -1.0]],
+	"block_greystone_hit": [["greystone_hit_front", 0.0, -1.0]],
+}
+const CANDIDATE_DIR := SRC + "built/"
 ## Tried and left out (2026-12-06, judged on captures of the void):
 ##   Kallari Attack_Melee_A/B/C, Attack01, Attack_GuardBreak_A/C: dagger
 ##     blows that leap, flip or spin through the air. Feng Mao Melee_B/C_Fast,
@@ -97,10 +170,10 @@ const CLIPS := {
 ##   Terra Stun_start (drops to the knees). Steel Attack_Melee_Charge_A (shield
 ##     shove), Attack_GuardBreak_A (kick), ShieldBlock_Deploy (0.2 s).
 ## Clips that loop (held poses the game replays while they last).
-const LOOP: Array[String] = ["shield_guard"]
+const LOOP: Array[String] = ["shield_guard", "shield_brace"]
 ## Clips whose hips carry real travel (a step into the blow): baked into
 ## root motion (RootMotionBaker, HIPS) so the body steps with the feet.
-const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash"]
+const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash", "sword_heavy_chop"]
 ## Root-motion clips that keep only their forward travel: Crunch's hook
 ## shuffles half a body height sideways, which would slide the void.
 const FORWARD_ONLY: Array[String] = ["fist_hook"]
@@ -116,6 +189,11 @@ const TWIST := {"sword_swing_a": 0.45, "sword_swing_c": 0.45, "fist_hook": 0.3, 
 const LEFT_HAND_TURN := {
 	"shield_guard": Vector3(-7.6, -1.7, 11.9),
 	"shield_impact": Vector3(-7.6, -1.7, 11.9),
+	# Greystone's brace carries the forearm across the chest, palm down: the
+	# shield on the hand grip lay flat like a tray. Turned to face ahead as
+	# in the Murdock guard (measured with the capture runner's shieldprobe_).
+	"shield_brace": Vector3(39.9, -61.2, -76.3),
+	"shield_brace_impact": Vector3(39.9, -61.2, -76.3),
 }
 ## Clips whose head is brought level at every key (the neck takes the turn):
 ## Murdock's guard leans the chest back and drops the head 15 degrees, so on
@@ -133,15 +211,35 @@ var _sources := {}
 func _initialize() -> void:
 	_map = load(BONE_MAP) as BoneMap
 	var failed := false
-	for clip_name: String in CLIPS:
-		var clip := _build(CLIPS[clip_name])
+	var candidates := "candidates" in OS.get_cmdline_user_args()
+	var clips: Dictionary = CANDIDATES if candidates else CLIPS
+	var only: Array = Array(OS.get_cmdline_user_args()).filter(
+		func(a: String) -> bool: return a != "candidates"
+	)
+	for clip_name: String in clips:
+		if not only.is_empty() and clip_name not in only:
+			continue
+		var clip := (
+			_hold(clips[clip_name][0], HOLD[clip_name])
+			if HOLD.has(clip_name) and not candidates
+			else _build(clips[clip_name])
+		)
+		if candidates:
+			if clip != null and (clip_name.begins_with("jog") or clip_name.begins_with("idle")):
+				clip.loop_mode = Animation.LOOP_LINEAR
+			if clip == null or ResourceSaver.save(clip, CANDIDATE_DIR + clip_name + ".res") != OK:
+				push_error("build_paragon_clips: could not build candidate " + clip_name)
+				failed = true
+			else:
+				print("candidate %s  %.2f s" % [clip_name, clip.length])
+			continue
 		if clip != null and LEFT_HAND_TURN.has(clip_name):
 			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
 		if clip != null and clip_name in HEAD_LEVEL:
 			_level_head(clip)
 		if clip != null and TWIST.has(clip_name):
 			_scale_twist(clip, TWIST[clip_name])
-		if clip != null and clip_name in LOOP:
+		if clip != null and (clip_name in LOOP or clip_name in LOCOMOTION):
 			clip.loop_mode = Animation.LOOP_LINEAR
 		if clip != null and clip_name in ROOT_MOTION:
 			clip = RootMotionBaker.bake(clip, RootMotionBaker.Mode.HIPS)
@@ -150,13 +248,13 @@ func _initialize() -> void:
 				for key in clip.track_get_key_count(track):
 					var v: Vector3 = clip.track_get_key_value(track, key)
 					clip.track_set_key_value(track, key, Vector3(0.0, v.y, v.z))
-		var path := DIR + clip_name + ".res"
+		var path := (DIR + "locomotion/" if clip_name in LOCOMOTION else DIR) + clip_name + ".res"
 		if clip == null or ResourceSaver.save(clip, path) != OK:
 			push_error("build_paragon_clips: could not build " + path)
 			failed = true
 			continue
 		print("%s  %.2f s, %d tracks" % [path, clip.length, clip.get_track_count()])
-	for clip_name: String in MIRROR:
+	for clip_name: String in MIRROR if not candidates else {}:
 		var source := load(DIR + MIRROR[clip_name] + ".res") as Animation
 		var path := DIR + clip_name + ".res"
 		if source == null or ResourceSaver.save(PixelModel.mirror_clip(source), path) != OK:
@@ -234,6 +332,26 @@ func _scale_twist(clip: Animation, amount: float) -> void:
 			var swing := pose * twist.inverse()
 			var kept := Quaternion.IDENTITY.slerp(twist, amount)
 			clip.track_set_key_value(track, key, (rest * swing * kept).normalized())
+
+
+## [param piece]'s [from] pose held still for [param seconds] (a static
+## guard: Paragon has no held blocks, only deflect twitches).
+func _hold(piece: Array, seconds: float) -> Animation:
+	var raw := _source(piece[0])
+	if raw == null:
+		return null
+	var out := Animation.new()
+	out.length = seconds
+	var at: float = piece[1]
+	for track in raw.get_track_count():
+		var index := out.add_track(raw.track_get_type(track))
+		out.track_set_path(index, raw.track_get_path(track))
+		for time: float in [0.0, seconds]:
+			if raw.track_get_type(track) == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(index, time, raw.position_track_interpolate(track, at))
+			else:
+				out.rotation_track_insert_key(index, time, raw.rotation_track_interpolate(track, at))
+	return out
 
 
 func _build(pieces: Array) -> Animation:

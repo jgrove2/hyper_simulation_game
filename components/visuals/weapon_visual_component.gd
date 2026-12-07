@@ -347,7 +347,10 @@ func _update_armed_idle() -> void:
 			model.set_fist(&"Left", drawn and data != null, true)
 		_gripping = drawn and data != null
 		return
-	model.set_armed_idle(data.armed_idle_clip if drawn and data != null else &"")
+	model.set_armed_idle(
+		data.armed_idle_clip if drawn and data != null else &"",
+		data != null and data.armed_locomotion
+	)
 	# The right hand closes on a drawn weapon, the left only on a two-handed
 	# one. With no weapon shown and none just
 	# put away, the hands are CombatAnimator's (a punch may be holding them).

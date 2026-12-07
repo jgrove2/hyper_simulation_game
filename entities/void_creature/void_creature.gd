@@ -117,11 +117,15 @@ func _update_actions(delta: float) -> void:
 	parry.update(block_held, delta, can_guard)
 	off_hand.set_blocking(block_held and can_guard)
 	movement.speed_multiplier = off_hand.get_move_multiplier()
+	# Swinging, guarding or reeling keeps the combat stance up.
+	if attack.is_busy() or off_hand.blocking or parry.is_busy():
+		visual.notify_combat()
 
 
 ## Stunned: no attack, block or parry; buttons held now count again only
 ## once they are let go.
 func _update_stunned(held: bool, block_held: bool, delta: float) -> void:
+	visual.notify_combat()
 	attack.cancel()
 	attack.update(false, delta)
 	_attack_was_held = held
