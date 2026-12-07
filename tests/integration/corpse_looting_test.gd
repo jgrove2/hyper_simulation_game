@@ -4,15 +4,11 @@ extends GdUnitTestSuite
 ## bags, and closing it resumes the game.
 
 const ZOO := "res://game/game.tscn"
+const SWORDSMAN := preload("res://tests/fixtures/void_swordsman.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 
-
-
-## The Void Brute the zoo's spawner made.
-func _npc(game: Game) -> Character:
-	return (game.world.get_node("%VoidBruteSpawner") as Spawner).get_creature() as Character
 
 
 ## The wolf the zoo's spawner made.
@@ -36,7 +32,9 @@ func _physics_frames(count: int) -> void:
 func test_kill_drop_loot_and_transfer() -> void:
 	var runner := scene_runner(ZOO)
 	var zoo := runner.scene() as Game
-	var npc := _npc(zoo)
+	var npc := SWORDSMAN.instantiate() as Character
+	npc.position = Vector3(0, 0, -11.5)
+	zoo.world.add_child(npc)
 	npc.controller = null
 	npc.weapon_visual.draw(false)
 	var lootable := npc.get_node("LootableComponent") as LootableComponent
@@ -75,7 +73,7 @@ func test_kill_drop_loot_and_transfer() -> void:
 	assert_bool(sword.is_settled()).is_true()
 	assert_float(sword.global_position.y).is_less(0.4)
 
-	# The corpse is lootable and holds the brute's gear and starter loot.
+	# The corpse is lootable and holds the swordsman's gear and starter loot.
 	assert_bool(lootable.is_lootable()).is_true()
 	assert_int(npc.inventory.count_of(POTION)).is_equal(2)
 	assert_int(npc.inventory.count_of(VEST)).is_equal(1)
@@ -90,7 +88,7 @@ func test_kill_drop_loot_and_transfer() -> void:
 	zoo.player.controller.aim_override = -away
 	await _physics_frames(3)
 	assert_object(loot.target).is_same(lootable)
-	assert_str(prompt.get_text()).contains("Loot Void Brute")
+	assert_str(prompt.get_text()).contains("Loot Test Swordsman")
 
 	# F (pressed and let go) opens the loot menu and pauses the game.
 	var brain := zoo.player.controller

@@ -37,7 +37,7 @@ bag = Array[ExtResource("10_entry")]([SubResource("Entry_potion"), SubResource("
 
 [resource]
 script = ExtResource("1_profile")
-display_name = "Void Brute"
+display_name = "Test Swordsman"
 unique = true
 scene = ExtResource("13_scene")
 body = ExtResource("2_body")
