@@ -7,8 +7,8 @@ extends CharacterBody3D
 ## [member controller] (the brain slot) where to go and aim, moves,
 ## faces the aim or the walking direction, runs [method _update_actions] (a
 ## VoidCreature attacks there) and picks the visual state. With no controller it
-## just stands there. Hits show the hurt animation or, without hurt art, a
-## red flash. Death stops everything and is for good: the capsule and hurtbox
+## just stands there. Hits show the hurt animation when the art has one;
+## blood and sparks are the HitEffectsComponent's. Death stops everything and is for good: the capsule and hurtbox
 ## go and the body falls as a ragdoll (without a RagdollComponent it plays the
 ## death animation).
 ## Optional CombatHitStop: while it freezes, this body's whole step (moves,
@@ -125,7 +125,6 @@ func revive() -> void:
 	health.reset()
 	stamina.reset()
 	_hurt_left = 0.0
-	visual.stop_flash()
 	visual.set_state(&"idle", get_idle_speed())
 
 
@@ -193,8 +192,6 @@ func _on_hit_received(_hit: HitData, _damage: float) -> void:
 	if data == null or health.is_dead():
 		return
 	_hurt_left = data.hurt_duration
-	if not visual.has_state(&"hurt"):
-		visual.flash(data.hurt_flash_color, data.hurt_duration)
 
 
 func _on_died() -> void:
@@ -204,7 +201,6 @@ func _on_died() -> void:
 		hit_stop.clear()
 	if root_motion != null:
 		root_motion.clear()
-	visual.stop_flash()
 	_set_solid(false)
 	# The state also fades the glow and stops the turning.
 	visual.set_state(&"death" if visual.has_state(&"death") else &"idle")

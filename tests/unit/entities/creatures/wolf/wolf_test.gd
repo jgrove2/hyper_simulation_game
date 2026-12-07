@@ -41,12 +41,19 @@ func test_fur_uses_vertex_colours_and_eyes_glow() -> void:
 	wolf.free()
 
 
-func test_hit_flashes_and_death_falls() -> void:
+func test_hit_bleeds_red_and_death_falls() -> void:
 	var wolf := _spawn()
+	var effects := wolf.get_node(^"HitEffectsComponent") as HitEffectsComponent
+	effects.ground_stain_delay = 0.0
+	var played: Array = []
+	effects.effect_played.connect(func(kind: int, _at: Vector3, _s: float) -> void: played.append(kind))
 	var hit := HitData.new()
 	hit.amount = 5.0
 	wolf.hurtbox.receive_hit(hit)
-	assert_bool(wolf.visual.is_flashing()).is_true()
+	assert_array(played).is_equal([HitEffectsComponent.Kind.FLESH])
+	var burst := wolf.get_parent().find_child("BloodBurst", false, false) as ImpactParticles
+	assert_object(burst).is_not_null()
+	assert_float(wolf.data.blood_color.r).is_greater(wolf.data.blood_color.b)
 	wolf.health.take_damage(10000.0)
 	assert_str(String(wolf.visual.state)).is_equal("death")
 	wolf.free()

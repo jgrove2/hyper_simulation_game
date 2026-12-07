@@ -61,6 +61,12 @@ var model_scene: PackedScene = preload("res://assets/characters/void_creature/vo
 @export var appearance: VoidAppearance
 
 
-## Every void has the humanoid skeleton, so they share its ragdoll.
+## Void blood: dark purple.
+const VOID_BLOOD := Color(0.3, 0.05, 0.45)
+
+
+## Every void has the humanoid skeleton, so they share its ragdoll, and the
+## same dark purple blood.
 func _init() -> void:
+	blood_color = VOID_BLOOD
 	ragdoll_profile = preload("res://assets/characters/shared/humanoid_ragdoll.tres")

@@ -26,7 +26,7 @@ extends Node3D
 ## mirrored onto the drawn copy and the capture follows the body.
 ##
 ## The model is expected in glTF orientation (front = +Z). Takes the
-## visual calls a Creature makes (set_state, has_state, flash). With no
+## visual calls a Creature makes (set_state, has_state). With no
 ## animation for a state it holds the rest
 ## (T) pose; "death" is a ragdoll, or a procedural fall with no RagdollComponent.
 ## With a [member locomotion] library, "idle" and "walk" play a blend of
@@ -414,7 +414,6 @@ var _glow_anchors: Array[Node3D] = []
 ## Colour of the glowing material the soft glows were placed on.
 var _spot_color: Color = Color.WHITE
 var _sun: DirectionalLight3D
-var _flash_left: float = 0.0
 var _death: float = 0.0
 ## Draws a lying body this far (metres) in front of the grass it lies in.
 const RAGDOLL_GRASS_PULL := 0.35
@@ -439,10 +438,6 @@ func _process(delta: float) -> void:
 	# Hit-stop and other local slow-downs: everything below runs on this
 	# body's own clock.
 	delta *= local_time_scale
-	if _flash_left > 0.0:
-		_flash_left -= delta
-		if _flash_left <= 0.0:
-			stop_flash()
 	update_turn(delta)
 	_update_death(delta)
 	_update_locomotion(delta)
@@ -481,21 +476,6 @@ func has_state(query_state: StringName) -> bool:
 		if player.has_animation(query_state):
 			return true
 	return false
-
-
-## Tints the model [param color] for [param duration] seconds.
-func flash(color: Color, duration: float) -> void:
-	_flash_left = duration
-	_set_shader_param(&"flash_color", Color(color.r, color.g, color.b, 0.6))
-
-
-func stop_flash() -> void:
-	_flash_left = 0.0
-	_set_shader_param(&"flash_color", Color(1, 1, 1, 0))
-
-
-func is_flashing() -> bool:
-	return _flash_left > 0.0
 
 
 func refresh() -> void:
@@ -1717,7 +1697,6 @@ func _rebuild_models() -> void:
 	if model_scene != null:
 		_add_model(_capture_pivot, true)
 		_add_model(_shadow_pivot, false)
-	_flash_left = 0.0
 	_sync_light()
 	_rebuild_glows()
 	models_rebuilt.emit()

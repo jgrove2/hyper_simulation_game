@@ -86,3 +86,24 @@ func test_follows_target_with_lag() -> void:
 	var x := _rig.global_position.x
 	assert_float(x).is_greater(3.0)
 	assert_float(x).is_less(10.0)
+
+
+func test_hits_nearby_shake_the_camera_and_it_settles() -> void:
+	assert_bool(_rig.is_in_group(&"camera_shake")).is_true()
+	_rig.add_shake(0.5, _target.global_position)
+	assert_float(_rig.trauma).is_equal_approx(0.5, 0.001)
+	_rig._process(0.03)
+	assert_vector(_rig.get_shake()).is_not_equal(Vector3.ZERO)
+	for i in 60:
+		_rig._process(1.0 / 60.0)
+	assert_float(_rig.trauma).is_equal(0.0)
+	assert_vector(_rig.get_shake()).is_equal(Vector3.ZERO)
+	assert_float(_rig.camera.rotation.z).is_equal(0.0)
+
+
+func test_far_hits_do_not_shake_and_it_can_be_off() -> void:
+	_rig.add_shake(1.0, _target.global_position + Vector3(_rig.shake_far + 1.0, 0, 0))
+	assert_float(_rig.trauma).is_equal(0.0)
+	_rig.shake_enabled = false
+	_rig.add_shake(1.0, _target.global_position)
+	assert_float(_rig.trauma).is_equal(0.0)
