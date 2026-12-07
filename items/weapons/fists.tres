@@ -7,6 +7,7 @@
 [sub_resource type="Resource" id="Resource_punch_right"]
 script = ExtResource("3_attack_anim")
 clip = &"fist_hook"
+hit_height = 1
 start_time = 0.1
 strike_start_time = 0.32
 contact_time = 0.4
@@ -17,6 +18,7 @@ spine_weight = 1.0
 [sub_resource type="Resource" id="Resource_punch_left"]
 script = ExtResource("3_attack_anim")
 clip = &"fist_hook_left"
+hit_height = 1
 start_time = 0.1
 strike_start_time = 0.32
 contact_time = 0.4

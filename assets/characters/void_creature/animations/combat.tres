@@ -34,6 +34,12 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/shield_impact.res" id="41_shield_impact"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_draw_left.res" id="50_sword_draw_left"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_sheathe_left.res" id="51_sword_sheathe_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_light.res" id="60_hit_back_light"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_light.res" id="61_hit_left_light"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_light.res" id="62_hit_right_light"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_back_heavy.res" id="63_hit_back_heavy"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_heavy.res" id="64_hit_left_heavy"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_heavy.res" id="65_hit_right_heavy"]
 
 [resource]
 _data = {
@@ -47,6 +53,12 @@ _data = {
 &"hook_punch_left": ExtResource("6_hook_punch_left"),
 &"hit_light": ExtResource("9_hit_light"),
 &"hit_heavy": ExtResource("10_hit_heavy"),
+&"hit_back_light": ExtResource("60_hit_back_light"),
+&"hit_left_light": ExtResource("61_hit_left_light"),
+&"hit_right_light": ExtResource("62_hit_right_light"),
+&"hit_back_heavy": ExtResource("63_hit_back_heavy"),
+&"hit_left_heavy": ExtResource("64_hit_left_heavy"),
+&"hit_right_heavy": ExtResource("65_hit_right_heavy"),
 &"dagger_stab": ExtResource("11_dagger_stab"),
 &"shield_block": ExtResource("12_shield_block"),
 &"shield_block_idle": ExtResource("13_shield_block_idle"),
