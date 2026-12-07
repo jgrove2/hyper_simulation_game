@@ -2,10 +2,12 @@ class_name ClothHood
 extends RefCounted
 ## The hood of a cloth cape (ClothCloakData.hood): a linen shell round the
 ## head, open at the face, that runs down into a short mantle over the
-## shoulders and the top of the cape. Built in code from the skeleton's rest
+## shoulders. The cape hangs from the mantle's outer edge, so hood, mantle
+## and cape read as one cloak. Built in code from the skeleton's rest
 ## pose like ClothCloak, so it fits every body, and skinned to it:
 ## - hood up: the shell follows the Head bone and the mantle the upper chest,
 ##   blended up the neck, so the head turns inside it without poking out;
+##   its crown is loose and flops back and down behind the head;
 ## - hood down: the shell lies flat on the upper back as a rounded pouch and
 ##   rides on the upper chest, the mantle as when it is up.
 ## It is not simulated: ClothingVisualComponent puts it on every model copy
@@ -47,40 +49,42 @@ static func fits(on_skeleton: Skeleton3D) -> bool:
 static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) -> PackedVector3Array:
 	var head := _rest(on_skeleton, &"Head")
 	var neck := _rest(on_skeleton, &"Neck")
-	var hips := _rest(on_skeleton, &"Hips")
-	var left_arm := _rest(on_skeleton, &"LeftUpperArm")
-	var right_arm := _rest(on_skeleton, &"RightUpperArm")
-	var scale := hips.y / ClothCloak.REFERENCE_HIP_HEIGHT
+	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
 	var size := scale * data.hood_size
-	# A deep hood: roomy round the skull and set forward, so its rim stands
-	# out ahead of the face and the face sits in its shadow.
-	var centre := head + Vector3(0.0, 0.05 * size, data.hood_reach * size)
-	var radius := Vector3(0.13, 0.155, 0.15) * size
+	# Close round the skull and set a little forward, so its rim stands just
+	# ahead of the face; the crown is soft and flops back and down.
+	var centre := head + Vector3(0.0, 0.045 * size, data.hood_reach * size)
+	var radius := Vector3(0.12, 0.14, 0.135) * size
 	var opening := deg_to_rad(data.hood_opening_degrees)
 	var lowest := deg_to_rad(-38.0)
-	var shoulder_y := lerpf((left_arm.y + right_arm.y) * 0.5, neck.y, 0.7)
-	var shoulder_x := absf(left_arm.x - right_arm.x) * 0.5
 	var points := PackedVector3Array()
 	for row in DOWN:
 		var elevation := lerpf(deg_to_rad(84.0), lowest, float(row) / float(DOWN - 1))
+		# The face opening is an oval: it closes above the brow, so the top
+		# of the hood is whole over the forehead
+		# (full width up to 20 degrees above the skull's middle, shut by 50).
+		var gap := opening * sqrt(clampf((0.76 - sin(elevation)) / 0.42, 0.0, 1.0))
 		for column in AROUND:
-			var azimuth := lerpf(-PI + opening, PI - opening, float(column) / float(AROUND - 1))
+			var azimuth := lerpf(-PI + gap, PI - gap, float(column) / float(AROUND - 1))
 			var back := maxf(0.0, cos(azimuth))
 			var front := maxf(0.0, -cos(azimuth))
 			var high := maxf(0.0, sin(elevation))
-			# A point at the back of the crown, and the front of the crown
-			# drawn forward and down over the brow.
-			var peak := back * high * 0.035 * size
+			# The front of the crown hangs a little over the brow.
 			var brow := front * front * high * data.hood_overhang * size
-			points.append(centre + Vector3(
+			var point := Vector3(
 				radius.x * cos(elevation) * sin(azimuth),
-				radius.y * sin(elevation) + peak - brow * 0.4,
-				-(radius.z + peak) * cos(elevation) * cos(azimuth) + brow
-			))
+				radius.y * sin(elevation) - brow * 0.4,
+				-radius.z * cos(elevation) * cos(azimuth) + brow
+			)
+			# The loose crown flops back and down behind the head; the sag
+			# spreads round the back so the top stays rounded from the front.
+			point += Vector3(0.0, -0.6, -1.0) * sqrt(back) * high * high * data.hood_droop * size
+			points.append(centre + point)
 	if not up:
 		points = _lowered(data, neck, scale)
 	# The mantle: from the neck ring out over the shoulders, its front edges
-	# falling in a V down the chest like a cowl.
+	# falling in a V down the chest like a cowl. Its outer edge is where the
+	# cape is pinned (mantle_edge), so the two read as one cloak.
 	var ring := points.slice((DOWN - 1) * AROUND, DOWN * AROUND) if up else _neck_ring(
 		data, on_skeleton
 	)
@@ -88,16 +92,29 @@ static func rest_points(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool)
 		var t := float(row + 1) / float(MANTLE)
 		for column in AROUND:
 			var azimuth := lerpf(-PI + opening, PI - opening, float(column) / float(AROUND - 1))
-			var front := maxf(0.0, -cos(azimuth))
-			# Out past the shoulders (over a tunic's sleeves), lying on them.
-			var out := Vector3(
-				sin(azimuth) * (shoulder_x + 0.09 * scale) * (1.0 - 0.5 * front * front),
-				shoulder_y - (0.015 + data.hood_cowl * front * front) * scale,
-				neck.z - cos(azimuth) * (0.18 * scale) - 0.01 * scale
-			)
+			var out := mantle_edge(data, on_skeleton, azimuth)
 			var from := ring[column]
 			points.append(from.lerp(out, t) + Vector3(0.0, sin(t * PI) * 0.04 * scale, 0.0))
 	return points
+
+
+## A point on the mantle's outer edge, [param azimuth] radians round from
+## the middle of the back (+ towards the body's left): out past the
+## shoulders, over a tunic's sleeves, and lower towards the front where the
+## edges fall down the chest. ClothCloak hangs the cape from this edge.
+static func mantle_edge(data: ClothCloakData, on_skeleton: Skeleton3D, azimuth: float) -> Vector3:
+	var neck := _rest(on_skeleton, &"Neck")
+	var left_arm := _rest(on_skeleton, &"LeftUpperArm")
+	var right_arm := _rest(on_skeleton, &"RightUpperArm")
+	var scale := _rest(on_skeleton, &"Hips").y / ClothCloak.REFERENCE_HIP_HEIGHT
+	var shoulder_y := lerpf((left_arm.y + right_arm.y) * 0.5, neck.y, 0.7)
+	var shoulder_x := absf(left_arm.x - right_arm.x) * 0.5
+	var front := maxf(0.0, -cos(azimuth))
+	return Vector3(
+		sin(azimuth) * (shoulder_x + 0.09 * scale) * (1.0 - 0.5 * front * front),
+		shoulder_y - (0.015 + data.hood_cowl * front * front) * scale,
+		neck.z - cos(azimuth) * (0.18 * scale) - 0.01 * scale
+	)
 
 
 ## The hood's mesh: double-sided linen in the cape's top colour, skinned to
@@ -112,8 +129,11 @@ static func build_mesh(data: ClothCloakData, on_skeleton: Skeleton3D, up: bool) 
 	var weights := PackedFloat32Array()
 	for i in points.size():
 		var row := i / AROUND
-		var shade := 0.85 if row < DOWN else 1.0
-		colors.append((data.hood_color * Color(shade, shade, shade)).srgb_to_linear())
+		# The mantle blends into the cape's top colour at its edge.
+		var color := data.hood_color
+		if row >= DOWN:
+			color = data.hood_color.lerp(data.top_color, float(row - DOWN + 1) / float(MANTLE))
+		colors.append(color.srgb_to_linear())
 		var head := 0.0
 		if up and row < DOWN:
 			head = smoothstep(neck.y - 0.01 * scale, neck.y + 0.07 * scale, points[i].y)

@@ -34,16 +34,18 @@ extends Resource
 @export var hood: bool = true
 ## The hood is always up while the cape is worn (the toggle does nothing).
 @export var hood_always_up: bool = true
-@export var hood_color: Color = Color("383b43")
-## Scales the hood round the head (1 = roomy on void_male's skull).
-@export_range(0.8, 1.5) var hood_size: float = 1.0
+@export var hood_color: Color = Color("363940")
+## Scales the hood round the head (1 = loose on void_male's skull).
+@export_range(0.8, 1.5) var hood_size: float = 0.92
 ## Half the face opening, in degrees round the head from straight ahead.
 @export_range(20.0, 90.0) var hood_opening_degrees: float = 40.0
 ## How far forward the hood sits on the head, in metres: more puts the face
 ## deeper in it.
-@export_range(-0.05, 0.1) var hood_reach: float = 0.035
+@export_range(-0.05, 0.1) var hood_reach: float = 0.02
 ## How far the front of the crown is drawn forward over the brow, in metres.
-@export_range(0.0, 0.15) var hood_overhang: float = 0.08
+@export_range(0.0, 0.15) var hood_overhang: float = 0.07
+## How far the loose crown flops back and down behind the head, in metres.
+@export_range(0.0, 0.2) var hood_droop: float = 0.06
 ## How far the hood's front edges fall down the chest, in metres.
 @export_range(0.0, 0.3) var hood_cowl: float = 0.14
 

@@ -1192,7 +1192,12 @@ past-tense signals.
   `EquipmentData.wears_hood_up()` and `covers_hair()` are true, and
   `set_worn` sends `hood_changed` so hair hides. Otherwise `has_hood()` counts
   it and the `hood_up` setter swaps only the hood nodes (meta `cloth_hood`),
-  so the cape keeps its motion. At 13 x 11 points the cape costs 2-4 ms per
+  so the cape keeps its motion. With a hood the cape's top row is
+  `ClothHood.mantle_edge` (the mantle's outer edge, colour blended to the
+  cape's top colour) and every pin rides on UpperChest like the mantle, so
+  hood and cape read as one piece; the hood is close on the skull
+  (`hood_size` 0.92), its face opening closes above the brow and its crown
+  sags back and down (`hood_droop`). At 13 x 11 points the cape costs 2-4 ms per
   visible cloak per physics step here.
 - `PickupComponent`: logic only, no UI. Each physics step lists the
   `ItemPickup`s (group `item_pickup`) within `reach` (1.8 m, ground distance)

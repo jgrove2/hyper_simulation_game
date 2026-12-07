@@ -62,6 +62,12 @@ func test_cape_is_cut_to_each_body() -> void:
 		assert_float(hem.z).is_less(rest[columns / 2].z)
 		assert_float(rest[columns / 2].z).is_less(neck.z)
 		widths.append(rest[columns - 1].x - rest[0].x)
+		# Under the hood the cape hangs from the mantle's outer edge.
+		var wrap := deg_to_rad(CAPE.cloth.top_wrap_degrees)
+		for column in columns:
+			var angle := lerpf(-wrap, wrap, float(column) / float(columns - 1))
+			var edge := ClothHood.mantle_edge(CAPE.cloth, skeleton, angle)
+			assert_float(rest[column].distance_to(edge)).is_less(0.0001)
 		worn[0].free()
 	# The female body's narrower shoulders make a narrower cape.
 	assert_float(widths[1]).is_less(widths[0])
@@ -157,12 +163,13 @@ func test_hood_is_cut_round_the_head_and_follows_it() -> void:
 		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin
 		var top := skeleton.get_bone_global_rest(skeleton.find_bone(&"mixamorig_HeadTop_End")).origin
 		var up := ClothHood.rest_points(CAPE.cloth, skeleton, true)
-		# The crown is above the top of the skull, the back of the hood
-		# behind it, and nothing of the shell crosses the face.
+		# The crown is above the top of the skull, and nothing of the shell
+		# crosses the face, from the chin up to the brow.
+		var brow := lerpf(head.y, top.y, 0.5)
 		var highest := -INF
 		for i in ClothHood.DOWN * ClothHood.AROUND:
 			highest = maxf(highest, up[i].y)
-			if up[i].z > head.z + 0.04 and up[i].y > head.y and up[i].y < top.y:
+			if up[i].z > head.z + 0.04 and up[i].y > head.y - 0.06 and up[i].y < brow:
 				assert_float(absf(up[i].x)).is_greater(0.04)
 		assert_float(highest).is_greater(top.y)
 		# Lowered, the hood lies behind the back below the neck's top.

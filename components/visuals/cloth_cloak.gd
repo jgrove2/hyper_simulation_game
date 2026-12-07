@@ -9,7 +9,8 @@ extends MeshInstance3D
 ## from the skeleton's rest pose, so one ClothCloakData fits every body:
 ## - the top row is pinned to UpperChest (the middle of the back) and
 ##   Left/RightShoulder (the ends over the shoulders), so the cape turns,
-##   leans and shrugs with the torso;
+##   leans and shrugs with the torso; with a hood the top row is the hood
+##   mantle's edge and rides on UpperChest like the mantle;
 ## - capsules round the spine, hips, legs and arms push the cloth out of the
 ##   body, so a swinging arm or a stride moves the cape instead of passing
 ##   through it; the hem also stays above the wearer's feet.
@@ -187,7 +188,8 @@ func get_colliders() -> Array:
 
 ## The cape's points in [param on_skeleton]'s rest space, top row first: a
 ## sheet whose top edge curves round the back of the neck between the
-## shoulders and which widens and stands off the back towards the hem.
+## shoulders and which widens and stands off the back towards the hem. With
+## a hood the top edge is the hood's mantle edge (ClothHood.mantle_edge).
 static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> PackedVector3Array:
 	var hips := _rest_origin(on_skeleton, &"Hips")
 	var neck := _rest_origin(on_skeleton, &"Neck")
@@ -201,6 +203,7 @@ static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> 
 	var half_width := absf(left_arm.x - right_arm.x) * 0.5 * cloak_data.top_width
 	var top_depth := 0.14 * body_scale
 	var wrap := deg_to_rad(cloak_data.top_wrap_degrees)
+	var hooded := cloak_data.hood and ClothHood.fits(on_skeleton)
 	var points := PackedVector3Array()
 	for row in cloak_data.rows:
 		var v := float(row) / float(cloak_data.rows - 1)
@@ -210,7 +213,13 @@ static func rest_points(cloak_data: ClothCloakData, on_skeleton: Skeleton3D) -> 
 		var y := lerpf(top_y, hem_y, v)
 		for column in cloak_data.columns:
 			var angle := lerpf(-wrap, wrap, float(column) / float(cloak_data.columns - 1))
-			points.append(Vector3(sin(angle) * radius_x, y, neck.z - cos(angle) * radius_z))
+			var point := Vector3(sin(angle) * radius_x, y, neck.z - cos(angle) * radius_z)
+			if hooded:
+				# Hang from the hood's mantle edge, easing into the cut below.
+				var top := Vector3(sin(angle) * half_width, top_y, neck.z - cos(angle) * top_depth)
+				var edge := ClothHood.mantle_edge(cloak_data, on_skeleton, angle)
+				point += (edge - top) * pow(1.0 - v, 2.0)
+			points.append(point)
 	return points
 
 
@@ -291,8 +300,10 @@ func _build_pins() -> void:
 		var u := float(column) / float(_columns - 1)
 		# The middle of the back follows the upper chest, the ends the
 		# shoulders (+X is the body's left in a humanoid rest pose).
+		# Under a hood the whole top edge rides on the upper chest, as the
+		# hood's mantle does, so the two never part.
 		var bone := _anchor
-		if absf(u - 0.5) > 0.3:
+		if absf(u - 0.5) > 0.3 and not (data.hood and ClothHood.fits(rig)):
 			bone = left if _rest[column].x > 0.0 else right
 			if bone == -1:
 				bone = _anchor
