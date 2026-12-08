@@ -3,7 +3,7 @@ extends Control
 
 const NPC_BODY := preload("res://entities/characters/void_npc/void_npc_body.tres")
 const NPC_SCENE := preload("res://entities/characters/void_npc/void_npc.tscn")
-const ITEM_FOLDERS := ["weapons", "shields", "equipment", "consumables"]
+const ITEM_FOLDERS := ["shields", "equipment", "consumables"]
 
 @onready var _editor: CharacterCustomization = %Appearance
 @onready var _library: OptionButton = %Library
@@ -102,6 +102,10 @@ func _edit(profile: CharacterData, path: String) -> void:
 		var slot := EquipmentComponent.slot_for(item)
 		if _slots.has(slot):
 			_select_item(_slots[slot], item)
+	if profile.loadout.main_hand_weapon_id != &"":
+		var id := profile.loadout.main_hand_weapon_id
+		_select_item(_slots[EquipmentComponent.Slot.MAIN_HAND], WeaponCatalog.find(id), id)
+	_update_off_hand()
 	_refresh_inventory_rows()
 	_refresh_library()
 	_dirty = false
@@ -156,13 +160,32 @@ func _look_changed() -> void:
 
 func _gear_changed() -> void:
 	_draft.loadout.equipped.clear()
+	_draft.loadout.main_hand_weapon_id = &""
+	_update_off_hand()
 	for slot: int in _slots:
 		var picker := _slots[slot]
 		var item := _selected_item(picker)
-		if item != null:
+		if slot == EquipmentComponent.Slot.MAIN_HAND:
+			var selected: Variant = picker.get_selected_metadata()
+			if item is WeaponData:
+				_draft.loadout.main_hand_weapon_id = item.id
+			elif selected is StringName:
+				_draft.loadout.main_hand_weapon_id = selected
+		elif item != null:
 			_draft.loadout.equipped.append(item)
 	_editor.preview.show_loadout(_draft.loadout)
 	_changed()
+
+
+func _update_off_hand() -> void:
+	var weapon := _selected_item(_slots[EquipmentComponent.Slot.MAIN_HAND]) as WeaponData
+	var off_hand := _slots[EquipmentComponent.Slot.OFF_HAND]
+	off_hand.disabled = weapon != null and weapon.two_handed
+	if off_hand.disabled:
+		off_hand.select(0)
+		off_hand.tooltip_text = "The selected weapon requires both hands."
+	else:
+		off_hand.tooltip_text = ""
 
 
 func _changed() -> void:
@@ -254,10 +277,11 @@ func _refresh_library() -> void:
 
 func _load_items() -> Array[ItemData]:
 	var items: Array[ItemData] = []
+	items.append_array(WeaponCatalog.all())
 	for folder in ITEM_FOLDERS:
 		var path: String = "res://items".path_join(folder)
 		for file in ResourceLoader.list_directory(path):
-			if file.get_extension() != "tres" or file == "fists.tres":
+			if file.get_extension() != "tres":
 				continue
 			var item := ResourceLoader.load(path.path_join(file)) as ItemData
 			if item != null:
@@ -298,7 +322,21 @@ func _selected_item(picker: OptionButton) -> ItemData:
 	return picker.get_selected_metadata() as ItemData if picker.selected >= 0 else null
 
 
-func _select_item(picker: OptionButton, item: ItemData) -> void:
+func _select_item(picker: OptionButton, item: ItemData, missing_id: StringName = &"") -> void:
+	for index in range(picker.item_count - 1, -1, -1):
+		if picker.get_item_metadata(index) is StringName:
+			picker.remove_item(index)
+	if item is WeaponData:
+		missing_id = item.id
+		if missing_id != &"":
+			item = WeaponCatalog.find(missing_id)
+	if item == null and missing_id != &"":
+		var index := picker.item_count
+		picker.add_item("Unpublished · " + String(missing_id))
+		picker.set_item_metadata(index, missing_id)
+		picker.set_item_disabled(index, true)
+		picker.select(index)
+		return
 	for index in picker.item_count:
 		if picker.get_item_metadata(index) == item:
 			picker.select(index)
@@ -307,7 +345,7 @@ func _select_item(picker: OptionButton, item: ItemData) -> void:
 
 func _add_bag_entry() -> void:
 	var entry := LoadoutEntry.new()
-	entry.item = _items[0]
+	entry.assign_item(_items[0])
 	_draft.loadout.bag.append(entry)
 	_inventory_row(%BagRows, entry)
 	_changed()
@@ -315,7 +353,7 @@ func _add_bag_entry() -> void:
 
 func _add_pool_entry() -> void:
 	var entry := LootPoolEntry.new()
-	entry.item = _items[0]
+	entry.assign_item(_items[0])
 	entry.chance = 0.25
 	_draft.loadout.loot_pool.append(entry)
 	_inventory_row(%PoolRows, entry)
@@ -336,9 +374,11 @@ func _refresh_inventory_rows() -> void:
 func _inventory_row(list: VBoxContainer, entry: LoadoutEntry) -> void:
 	var row := HBoxContainer.new()
 	var picker := _item_picker()
-	_select_item(picker, entry.item)
+	_select_item(picker, entry.resolve_item(), entry.weapon_id if entry.weapon_id != &"" else (
+		entry.item.id if entry.item is WeaponData else &""
+	))
 	picker.item_selected.connect(func(_index: int) -> void:
-		entry.item = _selected_item(picker)
+		entry.assign_item(_selected_item(picker))
 		_changed()
 	)
 	row.add_child(picker)

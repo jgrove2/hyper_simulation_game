@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_hpdg7"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_qqeiq"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/spear/spear.glb" id="3_g3ut8"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_e2dx6"]
+
+[sub_resource type="Resource" id="Resource_771ki"]
+script = ExtResource("2_qqeiq")
+clip = &"spear_heavy_thrust"
+hold_time = 0.3
+contact_time = 0.58
+end_time = 0.96
+strike_start_time = 0.42
+active_end_time = 0.67
+spine_weight = 1.0
+body_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_dnl2g"]
+script = ExtResource("2_qqeiq")
+clip = &"halberd_thrust"
+contact_time = 0.32
+end_time = 0.7
+strike_start_time = 0.21
+active_end_time = 0.42
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[resource]
+script = ExtResource("4_e2dx6")
+weapon_type = 1
+intake_published = true
+base_damage = 14.0
+damage_type = 1
+armor_penetration = 5.0
+hit_radius = 1.63
+hit_arc_degrees = 68.0
+blade_start = 1.69
+light_stamina_cost = 14.0
+heavy_stamina_cost = 26.0
+required_skill = &"spears"
+light_strike_time = 0.18
+light_recovery = 0.5
+heavy_charge_time = 0.75
+heavy_release_time = 0.21
+heavy_recovery = 0.6
+model_scene = ExtResource("3_g3ut8")
+model_scale = 0.79
+two_handed = true
+support_grip_offset = 0.34
+grip_offset = 0.15
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.3713924, 0)
+armed_idle_clip = &"polearm_ready"
+light_attacks = Array[ExtResource("2_qqeiq")]([SubResource("Resource_dnl2g")])
+heavy_attack = SubResource("Resource_771ki")
+use_off_hand_attacks = false
+id = &"spear"
+display_name = "Spear"
+description = "A balanced two-handed spear with a leaf-shaped point."
+weight = 3.5

@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_gr3mx"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_g605x"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/javelin/javelin.glb" id="3_itoeq"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_owo3g"]
+
+[sub_resource type="Resource" id="Resource_6gugb"]
+script = ExtResource("2_g605x")
+clip = &"spear_heavy_thrust"
+hold_time = 0.3
+contact_time = 0.58
+end_time = 0.96
+strike_start_time = 0.42
+active_end_time = 0.67
+spine_weight = 1.0
+body_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_light_thrust"]
+script = ExtResource("2_g605x")
+clip = &"polearm_thrust"
+contact_time = 0.32
+end_time = 0.68
+strike_start_time = 0.21
+active_end_time = 0.4
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[resource]
+script = ExtResource("4_owo3g")
+weapon_type = 1
+intake_published = true
+base_damage = 11.0
+damage_type = 1
+armor_penetration = 5.0
+hit_radius = 1.45
+hit_arc_degrees = 68.0
+blade_start = 1.07
+heavy_stamina_cost = 19.0
+required_skill = &"spears"
+light_strike_time = 0.18
+light_recovery = 0.5
+heavy_charge_time = 0.75
+heavy_release_time = 0.21
+heavy_recovery = 0.6
+model_scene = ExtResource("3_itoeq")
+model_scale = 0.84
+grip_offset = 0.14
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.31071427, 0)
+armed_idle_clip = &"polearm_ready"
+light_attacks = Array[ExtResource("2_g605x")]([SubResource("Resource_light_thrust")])
+heavy_attack = SubResource("Resource_6gugb")
+use_off_hand_attacks = false
+id = &"javelin"
+display_name = "Javelin"
+description = "A light spear for quick close-range thrusts."
+weight = 1.9

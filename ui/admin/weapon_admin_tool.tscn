@@ -1,0 +1,206 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/admin/weapon_admin_tool.gd" id="1_tool"]
+[ext_resource type="Script" path="res://ui/admin/weapon_intake_preview.gd" id="2_preview"]
+[ext_resource type="Script" path="res://components/hitbox/hitbox_component.gd" id="3_hitbox"]
+[ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="4_target"]
+
+[sub_resource type="Environment" id="Environment_preview"]
+background_mode = 1
+background_color = Color(0.105, 0.132, 0.16, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.76, 0.85, 1, 1)
+ambient_light_energy = 0.56
+
+[sub_resource type="StandardMaterial3D" id="Material_floor"]
+albedo_color = Color(0.19, 0.235, 0.26, 1)
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="Mesh_floor"]
+material = SubResource("Material_floor")
+size = Vector2(18, 18)
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(18, 0.2, 18)
+
+[node name="WeaponAdminTool" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_tool")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.08, 0.08, 0.1, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Back" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back"
+
+[node name="Title" type="Label" parent="Margin/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Weapon Intake"
+
+[node name="New" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New"
+
+[node name="Load" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Load Weapon"
+
+[node name="Save" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save Draft"
+
+[node name="Publish" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Publish Weapon"
+
+[node name="SpawnInZoo" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Spawn in Zoo"
+
+[node name="Columns" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="LeftPanel" type="ScrollContainer" parent="Margin/Layout/Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="VBoxContainer" parent="Margin/Layout/Columns/LeftPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="Center" type="VBoxContainer" parent="Margin/Layout/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(200, 0)
+
+[node name="View" type="SubViewportContainer" parent="Margin/Layout/Columns/Center"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="Margin/Layout/Columns/Center/View"]
+own_world_3d = true
+physics_object_picking = false
+size = Vector2i(400, 400)
+render_target_update_mode = 4
+
+[node name="Preview" type="Node3D" parent="Margin/Layout/Columns/Center/View/SubViewport"]
+unique_name_in_owner = true
+script = ExtResource("2_preview")
+
+[node name="Camera3D" type="Camera3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+current = true
+fov = 46.0
+keep_aspect = 0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+environment = SubResource("Environment_preview")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+rotation_degrees = Vector3(-52, -28, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+mesh = SubResource("Mesh_floor")
+
+[node name="Ground" type="StaticBody3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview/Floor"]
+position = Vector3(0, -0.1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview/Floor/Ground"]
+shape = SubResource("Shape_floor")
+
+[node name="CharacterSpawnPoint" type="Node3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+
+[node name="Hitbox" type="Node3D" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview"]
+position = Vector3(0, 0.65, 0)
+script = ExtResource("3_hitbox")
+
+[node name="TargetNpc" parent="Margin/Layout/Columns/Center/View/SubViewport/Preview" instance=ExtResource("4_target")]
+
+[node name="CameraHelp" type="Label" parent="Margin/Layout/Columns/Center"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 13
+text = "Right-drag to orbit · Scroll to zoom"
+
+[node name="RightPanel" type="ScrollContainer" parent="Margin/Layout/Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+horizontal_scroll_mode = 0
+
+[node name="Playback" type="VBoxContainer" parent="Margin/Layout/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 7
+
+[node name="Status" type="Label" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="ModelDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Choose a weapon model"
+file_mode = 0
+filters = PackedStringArray("*.glb, *.gltf, *.tscn ; 3D models")
+
+[node name="LoadDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Load a WeaponData resource"
+file_mode = 0
+filters = PackedStringArray("*.tres ; Resource files")
+
+[node name="IconDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Choose an inventory icon"
+file_mode = 0
+filters = PackedStringArray("*.png, *.webp, *.svg, *.jpg, *.jpeg, *.tres ; Textures")
+
+[node name="Confirm" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true

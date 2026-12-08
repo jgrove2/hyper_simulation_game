@@ -16,7 +16,10 @@ static func build(item: ItemData) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
 	if has_model(item):
-		root.add_child(item.get_world_model().instantiate())
+		var instance := item.get_world_model().instantiate()
+		if item is WeaponData and instance is Node3D:
+			instance.transform = item.get_model_scale_transform() * instance.transform
+		root.add_child(instance)
 	else:
 		_add_placeholder(root, item)
 	return root

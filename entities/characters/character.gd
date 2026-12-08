@@ -30,6 +30,8 @@ func _ready() -> void:
 		character_data.apply_body(self)
 	_set_up_brain()
 	super()
+	if weapon.weapon != null:
+		weapon.equip(WeaponCatalog.find(weapon.weapon.id))
 	if character_data != null:
 		character_data.apply_loadout(inventory, equipment)
 		character_data.apply_combat(controller as NpcController)

@@ -4,8 +4,8 @@ extends GdUnitTestSuite
 
 const PICKUP := preload("res://entities/pickups/item_pickup.tscn")
 const PLAYER := preload("res://entities/characters/player/player.tres")
-const SWORD := preload("res://items/weapons/generic_sword.tres")
-const SPEAR := preload("res://items/weapons/generic_spear.tres")
+const SWORD := preload("res://data/weapons/generic_sword.tres")
+const SPEAR := preload("res://data/weapons/generic_spear.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const BREAD := preload("res://items/consumables/bread.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")

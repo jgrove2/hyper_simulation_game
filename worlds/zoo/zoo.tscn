@@ -3,12 +3,9 @@
 [ext_resource type="Script" uid="uid://dylnyja2stdx3" path="res://worlds/shared/arena/arena.gd" id="arena"]
 [ext_resource type="Resource" path="res://items/consumables/bread.tres" id="bread"]
 [ext_resource type="Resource" path="res://items/equipment/cloth_trousers.tres" id="cloth_trousers"]
-[ext_resource type="Resource" path="res://items/weapons/generic_dagger.tres" id="dagger"]
 [ext_resource type="PackedScene" path="res://entities/creatures/deer/deer.tscn" id="deer"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="dummy"]
 [ext_resource type="Script" uid="uid://c05j72e2fy76x" path="res://worlds/shared/grass/grass_field.gd" id="grass"]
-[ext_resource type="Resource" path="res://items/weapons/generic_halberd.tres" id="halberd"]
-[ext_resource type="Resource" path="res://items/weapons/iron_longsword.tres" id="longsword"]
 [ext_resource type="Shader" uid="uid://b6s7htxy3dpxc" path="res://worlds/shared/grass/ground.gdshader" id="ground_shader"]
 [ext_resource type="Resource" path="res://items/equipment/leather_boots.tres" id="leather_boots"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="leather_cap"]
@@ -62,12 +59,10 @@
 [ext_resource type="Resource" path="res://items/shields/wooden_shield.tres" id="shield"]
 [ext_resource type="Resource" uid="uid://dpjpleb5i1nsy" path="res://entities/characters/void_npc/configs/void_soldier.tres" id="soldier"]
 [ext_resource type="PackedScene" path="res://worlds/shared/spawner/spawner.tscn" id="spawner"]
-[ext_resource type="Resource" path="res://items/weapons/generic_spear.tres" id="spear"]
 [ext_resource type="PackedScene" path="res://worlds/shared/storage/storage_chest.tscn" id="storage_chest"]
 [ext_resource type="PackedScene" path="res://worlds/shared/storage/supply_box.tscn" id="supply_box"]
-[ext_resource type="Resource" path="res://items/weapons/generic_sword.tres" id="sword"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_npc.tscn" id="void_npc"]
-[ext_resource type="Script" uid="uid://bovabayaae4s6" path="res://items/weapons/weapon_data.gd" id="weapon_data"]
+[ext_resource type="PackedScene" path="res://worlds/shared/spawner/weapon_spawn_point.tscn" id="weapon_spawn"]
 [ext_resource type="PackedScene" path="res://worlds/shared/storage/weapon_rack.tscn" id="weapon_rack"]
 [ext_resource type="PackedScene" path="res://entities/creatures/wolf/wolf.tscn" id="wolf"]
 [ext_resource type="Script" uid="uid://qrrw74tubbva" path="res://worlds/world.gd" id="world"]
@@ -152,30 +147,30 @@ spawn_delay = 3.0
 
 [node name="Display" type="Node3D" parent="TrainingGround" unique_id=1445315474]
 
-[node name="SwordPickup" parent="TrainingGround/Display" unique_id=388794980 instance=ExtResource("pickup")]
+[node name="SwordPickup" parent="TrainingGround/Display" unique_id=388794980 instance=ExtResource("weapon_spawn")]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.6, -1.5)
-item = ExtResource("sword")
+weapon_id = &"generic_sword"
 
-[node name="DaggerPickup" parent="TrainingGround/Display" unique_id=1200571744 instance=ExtResource("pickup")]
+[node name="DaggerPickup" parent="TrainingGround/Display" unique_id=1200571744 instance=ExtResource("weapon_spawn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.6, -1.5)
-item = ExtResource("dagger")
+weapon_id = &"generic_dagger"
 
-[node name="SpearPickup" parent="TrainingGround/Display" unique_id=203085678 instance=ExtResource("pickup")]
+[node name="SpearPickup" parent="TrainingGround/Display" unique_id=203085678 instance=ExtResource("weapon_spawn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.6, -1.5)
-item = ExtResource("spear")
+weapon_id = &"generic_spear"
 
 [node name="ShieldPickup" parent="TrainingGround/Display" unique_id=75623054 instance=ExtResource("pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.6, -1.5)
 item = ExtResource("shield")
 
-[node name="HalberdPickup" parent="TrainingGround/Display" instance=ExtResource("pickup")]
+[node name="HalberdPickup" parent="TrainingGround/Display" instance=ExtResource("weapon_spawn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.6, -1.5)
-item = ExtResource("halberd")
+weapon_id = &"generic_halberd"
 
-[node name="LongswordPickup" parent="TrainingGround/Display" instance=ExtResource("pickup")]
+[node name="LongswordPickup" parent="TrainingGround/Display" instance=ExtResource("weapon_spawn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.6, -1.5)
-item = ExtResource("longsword")
+weapon_id = &"iron_longsword"
 
 [node name="PotionPickup" parent="TrainingGround/Display" unique_id=1466100186 instance=ExtResource("pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.6, -1.5)
@@ -236,7 +231,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.2, -5.5)
 pixel_size = 0.006
 billboard = 2
 modulate = Color(1, 0.94, 0.8, 1)
-text = "Iron weapons (models, not items yet)"
+text = "Training weapons"
 font_size = 48
 
 [node name="IronRack" type="Node3D" parent="TrainingGround/Display" unique_id=1166835190]
@@ -247,7 +242,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 4.5)
 
 [node name="WeaponRack" parent="TrainingGround/Display" unique_id=1328002816 instance=ExtResource("weapon_rack")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -7.2)
-starting_weapons = Array[ExtResource("weapon_data")]([ExtResource("sword"), ExtResource("dagger"), ExtResource("spear")])
+starting_weapon_ids = Array[StringName]([&"generic_sword", &"generic_dagger", &"generic_spear"])
 
 [node name="SupplyBox" parent="TrainingGround/Display" unique_id=1482631836 instance=ExtResource("supply_box")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0, -3.35)

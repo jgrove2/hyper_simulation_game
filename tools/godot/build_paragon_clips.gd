@@ -35,6 +35,12 @@ const FPS := 30.0
 ## one after the other. Source names are the staged copies (the pack path
 ## after each).
 const CLIPS := {
+	# Kwang's two-handed sword blows, reused with the warhammer.
+	"warhammer_kwang_a": [["kwang_attack_a", 0.0, -1.0]],
+	"warhammer_kwang_b": [["kwang_attack_b", 0.0, -1.0]],
+	"warhammer_kwang_c": [["kwang_attack_c", 0.0, -1.0]],
+	"warhammer_kwang_d": [["kwang_attack_d", 0.0, -1.0]],
+	"warhammer_idle": [["kwang_idle", 0.0, -1.0]],
 	# Sword light combo (Terra, sword and shield): three swings from guard,
 	# cut before the long held follow-through (the fade-out returns to guard).
 	# terramanny/Attack/Primary_Melee_A_slow, _B_slow, _C_slow
@@ -195,7 +201,7 @@ const CANDIDATE_DIR := SRC + "built/"
 ##   Terra Stun_start (drops to the knees). Steel Attack_Melee_Charge_A (shield
 ##     shove), Attack_GuardBreak_A (kick), ShieldBlock_Deploy (0.2 s).
 ## Clips that loop (held poses the game replays while they last).
-const LOOP: Array[String] = ["shield_guard", "shield_brace"]
+const LOOP: Array[String] = ["shield_guard", "shield_brace", "warhammer_idle"]
 ## Clips whose hips carry real travel (a step into the blow): baked into
 ## root motion (RootMotionBaker, HIPS) so the body steps with the feet.
 const ROOT_MOTION: Array[String] = ["sword_overhead", "fist_hook", "fist_bash", "sword_heavy_chop"]
@@ -279,6 +285,8 @@ func _initialize() -> void:
 			else:
 				print("candidate %s  %.2f s" % [clip_name, clip.length])
 			continue
+		if clip != null and clip_name in ["warhammer_kwang_b", "warhammer_kwang_d"]:
+			clip = PixelModel.mirror_clip(clip)
 		if clip != null and LEFT_HAND_TURN.has(clip_name):
 			_turn_left_hand(clip, LEFT_HAND_TURN[clip_name])
 		if clip != null and clip_name in ["shield_brace", "shield_brace_impact"]:

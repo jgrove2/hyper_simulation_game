@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_jc3k0"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_6pe7f"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/greatsword/greatsword.glb" id="3_fgic6"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_dhc6m"]
+
+[sub_resource type="Resource" id="Resource_0c2c5"]
+script = ExtResource("2_6pe7f")
+clip = &"great_sword_slash"
+hold_time = 0.45
+contact_time = 0.95
+end_time = 1.8
+strike_start_time = 0.72
+active_end_time = 1.15
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_v7mnv"]
+script = ExtResource("2_6pe7f")
+clip = &"two_handed_swing"
+contact_time = 0.55
+end_time = 1.55
+strike_start_time = 0.4
+active_end_time = 0.75
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[sub_resource type="Resource" id="Resource_vllpb"]
+script = ExtResource("2_6pe7f")
+clip = &"two_handed_swing_mirrored"
+contact_time = 0.55
+end_time = 1.55
+strike_start_time = 0.4
+active_end_time = 0.75
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+mirror_slash = true
+
+[resource]
+script = ExtResource("4_dhc6m")
+weapon_type = 4
+intake_published = true
+base_damage = 18.0
+hit_radius = 1.4
+blade_start = 0.24
+light_stamina_cost = 17.0
+heavy_stamina_cost = 31.0
+required_skill = &"swords"
+light_strike_time = 0.42
+light_recovery = 0.65
+heavy_release_time = 0.32
+heavy_recovery = 0.75
+model_scene = ExtResource("3_fgic6")
+model_scale = 0.81
+two_handed = true
+support_grip_offset = -0.12
+grip_offset = 0.16
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.31111112, 0)
+draw_grab_time = 0.03
+armed_idle_clip = &"greatsword_ready"
+light_attacks = Array[ExtResource("2_6pe7f")]([SubResource("Resource_v7mnv"), SubResource("Resource_vllpb")])
+heavy_attack = SubResource("Resource_0c2c5")
+use_off_hand_attacks = false
+parry_clip = &"greatsword_ready"
+id = &"greatsword"
+display_name = "Greatsword"
+description = "A long straight blade with a two-handed grip."
+weight = 4.2

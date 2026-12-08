@@ -378,7 +378,8 @@ func _update_armed_idle() -> void:
 		return
 	model.set_armed_idle(
 		data.armed_idle_clip if drawn and data != null else &"",
-		data != null and data.armed_locomotion
+		data != null and data.armed_locomotion,
+		drawn and data != null and data.armed_idle_full_body
 	)
 	# The right hand closes on a drawn weapon, the left only on a two-handed
 	# one. With no weapon shown and none just
@@ -426,6 +427,7 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 		hand_bone,
 		BoneFrames.hand_target(root, skeleton, hand_bone, grip_position, grip_rotation)
 	)
+	rig.model_scale = data.get_model_scale_transform()
 	if not is_off_hand:
 		rig.grip_slide = Transform3D(Basis.IDENTITY, Vector3.DOWN * data.grip_offset)
 	var holster_target := BoneFrames.body_target(
@@ -440,13 +442,14 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 	if data.sheath_scene != null:
 		rig.sheath = data.sheath_scene.instantiate() as Node3D
 		rig.sheath.name = "Sheath"
+		rig.sheath.transform = rig.model_scale * rig.sheath.transform
 		rig.holster_point.add_child(rig.sheath)
 		model.dress(rig.sheath, for_capture)
 	rig.weapon = data.model_scene.instantiate() as Node3D
 	rig.weapon.name = "Weapon"
 	rig.sheathed_offset = BoneFrames.euler_transform(
-		data.sheathed_rotation_degrees, data.sheathed_position
-	)
+		data.sheathed_rotation_degrees, data.sheathed_position * data.model_scale
+	) * rig.model_scale
 	rig.holster_point.add_child(rig.weapon)
 	model.dress(rig.weapon, for_capture)
 	rig.in_world = not for_capture
@@ -463,7 +466,9 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 		grip.support_grip = Transform3D(
 			Basis(Vector3.UP, PI), Vector3.UP * (data.grip_offset + data.support_grip_offset)
 		)
-		grip.max_slide = maxf(data.support_grip_offset - TwoHandedGrip.MIN_HAND_GAP, 0.0)
+		grip.max_slide = maxf(
+			data.support_grip_offset - TwoHandedGrip.MIN_HAND_GAP / data.model_scale, 0.0
+		)
 		var palm := BoneFrames.hand_target(root, skeleton, support_hand, SUPPORT_PALM, Vector3.ZERO)
 		grip.wrist_to_grip = BoneFrames.bone_offset(root, skeleton, support_hand, palm)
 		skeleton.add_child(grip)
@@ -525,7 +530,7 @@ func _place() -> void:
 ## The weapon in the hand: the grip turned by the attack's extra turn, the
 ## model slid so the hand holds it grip_offset along the shaft.
 func _held_transform(rig: Rig) -> Transform3D:
-	return rig.hand_offset * Transform3D(Basis(_grip)) * rig.grip_slide
+	return rig.hand_offset * Transform3D(Basis(_grip)) * rig.model_scale * rig.grip_slide
 
 
 func _on_attack_animation(animation: AttackAnimation) -> void:
@@ -567,6 +572,7 @@ class Rig:
 	var sheath: Node3D
 	var hand_offset: Transform3D
 	var sheathed_offset: Transform3D
+	var model_scale: Transform3D
 	## The copy in the game world (not the pixel capture one).
 	var in_world: bool = false
 	## Blade from [member WeaponData.blade_start] to its tip, along the

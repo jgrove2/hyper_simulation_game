@@ -17,6 +17,8 @@ signal died
 
 ## Full health with no lasting injury.
 @export var max_health: float = 100.0
+## Training targets report the impact amount and keep their hit points.
+@export var unlimited_health: bool = false
 ## Share of each qualifying hit's damage that becomes lasting injury.
 @export_range(0.0, 1.0, 0.01) var injury_ratio: float = 0.05
 ## Hits only cause lasting injury once health is below this share of max.
@@ -53,10 +55,14 @@ func get_health_ratio() -> float:
 	return current_health / max_health
 
 
-## Applies final damage (armor already resolved). Returns the damage taken.
+## Applies final damage (armor already resolved). Returns the impact amount
+## for unlimited-health targets, or the hit points lost otherwise.
 func take_damage(amount: float) -> float:
 	if amount <= 0.0 or is_dead():
 		return 0.0
+	if unlimited_health:
+		damage_taken.emit(amount)
+		return amount
 	var taken := minf(amount, current_health)
 	current_health -= taken
 	if current_health > 0.0 and current_health < max_health * injury_threshold:

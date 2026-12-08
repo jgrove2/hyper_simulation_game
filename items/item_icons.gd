@@ -27,15 +27,19 @@ static func get_icon(item: ItemData) -> Texture2D:
 		return null
 	if item.icon != null:
 		return item.icon
-	var key := String(item.id) if item.id != &"" else str(item.get_instance_id())
+	var id := String(item.id) if item.id != &"" else str(item.get_instance_id())
+	var scene := item.get_world_model()
+	var model_key := scene.resource_path if scene != null else ""
+	if scene != null and model_key.is_empty():
+		model_key = str(scene.get_instance_id())
+	var key := id + "|" + model_key
 	if _cache.has(key) and is_instance_valid(_cache[key]):
 		return _cache[key]
 	var texture: Texture2D = null
-	var scene := item.get_world_model()
 	if scene != null:
-		texture = _render(key, scene)
+		texture = _render(key.sha256_text(), scene)
 	if texture == null:
-		var path := ICON_DIR + key + ".png"
+		var path := ICON_DIR + id + ".png"
 		if ResourceLoader.exists(path):
 			texture = load(path) as Texture2D
 	if texture == null and ResourceLoader.exists(UNKNOWN):

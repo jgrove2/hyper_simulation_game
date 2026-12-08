@@ -8,6 +8,8 @@ func _ready() -> void:
 		%Title.text = "Admin Tools"
 		%OpenButton.text = "NPC Creator"
 		%OpenButton.pressed.connect(SceneRouter.goto_npc_creator)
+		%WeaponIntakeButton.show()
+		%WeaponIntakeButton.pressed.connect(SceneRouter.goto_weapon_intake)
 		%BackButton.pressed.connect(SceneRouter.goto_settings)
 	else:
 		%OpenButton.pressed.connect(SceneRouter.goto_admin_tools)

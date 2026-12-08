@@ -4,6 +4,7 @@ extends SceneTree
 ## planted feet. Re-run after changing STRIKES:
 ##   godot --headless --path . -s tools/godot/build_strike_clips.gd
 ## Append -- polearms to rebuild just the spear and halberd clips.
+## Append -- greatsword to rebuild just the two-handed sword clips.
 
 const TwoHandedGrip := preload("res://components/visuals/two_handed_grip_modifier.gd")
 const OUT := "res://assets/characters/void_creature/animations/strikes/"
@@ -75,6 +76,30 @@ const POLEARMS := {
 				[0.61, Vector3(-0.18, -0.26, 0.20), Vector3(0.05, 0.05, 1), -30.0, Vector3(-0.6, -1, -0.3), Vector3(-10, 0.06, 0.04)],
 				[0.73, Vector3(-0.18, -0.28, 0.18), Vector3(0.80, -0.10, 0.60), 5.0, Vector3(-0.4, -1, -0.2), Vector3(10, 0.06, 0.04)],
 				[0.84, Vector3(-0.18, -0.30, 0.16), Vector3(0.85, -0.20, 0.45), 5.0, Vector3(-0.4, -1, -0.2), Vector3(8, 0.04, 0.03)],
+			]],
+		}],
+	"greatsword": ["res://items/weapons/iron_longsword.tres",
+		# Both hands in front of the hips, with the left below the right.
+		[0.0, Vector3(-0.08, -0.34, 0.31), Vector3(0.30, 0.66, 0.68), 0.0, Vector3(-0.5, -1, 0), Vector3.ZERO],
+		{
+			"greatsword_ready": [0.8, []],
+			"greatsword_cut_right": [0.95, [
+				[0.24, Vector3(-0.24, -0.10, 0.24), Vector3(-0.76, 0.48, -0.42), -26.0, Vector3(-0.9, -0.6, -0.1), Vector3(-12, -0.03, 0.02)],
+				[0.37, Vector3(-0.21, -0.12, 0.42), Vector3(-0.75, 0.38, 0.54), -19.0, Vector3(-0.8, -0.8, -0.1), Vector3(-8, 0.02, 0.03)],
+				[0.47, Vector3(-0.08, -0.24, 0.44), Vector3(0.05, 0.08, 1), 3.0, Vector3(-0.8, -1, 0), Vector3(5, 0.05, 0.04)],
+				[0.62, Vector3(0.10, -0.32, 0.33), Vector3(0.82, -0.23, 0.52), 25.0, Vector3(-0.5, -1, 0.1), Vector3(13, 0.04, 0.03)],
+			]],
+			"greatsword_cut_left": [0.98, [
+				[0.22, Vector3(0.12, -0.17, 0.30), Vector3(0.72, 0.49, -0.45), 25.0, Vector3(-0.5, -0.9, 0.2), Vector3(12, -0.02, 0.03)],
+				[0.35, Vector3(0.08, -0.19, 0.43), Vector3(0.76, 0.29, 0.58), 19.0, Vector3(-0.7, -0.8, 0.1), Vector3(7, 0.01, 0.03)],
+				[0.45, Vector3(-0.06, -0.26, 0.44), Vector3(-0.04, 0.08, 1), -4.0, Vector3(-0.8, -1, 0), Vector3(-4, 0.05, 0.04)],
+				[0.61, Vector3(-0.22, -0.33, 0.32), Vector3(-0.84, -0.24, 0.49), -25.0, Vector3(-0.8, -1, -0.2), Vector3(-14, 0.04, 0.03)],
+			]],
+			"greatsword_overhead": [1.24, [
+				[0.37, Vector3(-0.19, 0.22, 0.24), Vector3(-0.17, 0.84, -0.52), -14.0, Vector3(-0.9, -0.5, -0.3), Vector3(-8, -0.02, 0.025)],
+				[0.53, Vector3(-0.15, 0.18, 0.33), Vector3(-0.13, 0.97, 0.24), -10.0, Vector3(-0.85, -0.6, -0.1), Vector3(-5, 0.01, 0.02)],
+				[0.65, Vector3(-0.08, -0.13, 0.45), Vector3(0.04, 0.02, 1), 5.0, Vector3(-0.8, -1, 0), Vector3(4, 0.07, 0.06)],
+				[0.82, Vector3(-0.04, -0.41, 0.38), Vector3(0.09, -0.55, 0.83), 11.0, Vector3(-0.7, -1, 0.1), Vector3(7, 0.05, 0.07)],
 			]],
 		}],
 }
@@ -176,8 +201,10 @@ func _initialize() -> void:
 	_read_guard()
 	DirAccess.make_dir_recursive_absolute(OUT)
 	var args := OS.get_cmdline_user_args()
-	if "polearms" in args:
-		var polearms_built := _build_polearms(model)
+	if "polearms" in args or "greatsword" in args:
+		var families: Array[String] = []
+		families.assign(["greatsword"] if "greatsword" in args else ["spear", "halberd"])
+		var polearms_built := _build_polearms(model, families)
 		model.free()
 		quit(0 if polearms_built else 1)
 		return
@@ -434,8 +461,8 @@ var _spacing := 0.0
 var _correction := Vector3.ZERO
 
 
-func _build_polearms(model: Node3D) -> bool:
-	for weapon: String in POLEARMS:
+func _build_polearms(model: Node3D, families: Array[String] = ["spear", "halberd", "greatsword"]) -> bool:
+	for weapon in families:
 		var spec: Array = POLEARMS[weapon]
 		_read_polearm(model, load(spec[0]) as WeaponData)
 		var strikes: Dictionary = spec[2]
@@ -553,7 +580,7 @@ func _place_shaft(palm: Vector3, shaft: Vector3) -> Vector3:
 	for i in 8:
 		var grips := _wrists(palm, shaft)
 		palm += _within_reach(grips[0], "RightUpperArm") - grips[0]
-		if _spacing > 0.0:
+		if not is_zero_approx(_spacing):
 			grips = _wrists(palm, shaft)
 			palm += _within_reach(grips[1], "LeftUpperArm") - grips[1]
 		palm += _shaft_push(palm, shaft)
@@ -599,7 +626,9 @@ func _within_reach(point: Vector3, shoulder: String) -> Vector3:
 ## The weapon's axes for a shaft along [param shaft]: +X (the halberd's
 ## cutting edge) level.
 func _weapon_basis(shaft: Vector3) -> Basis:
-	var edge := Vector3.UP.cross(shaft)
+	# A sword passes through vertical during overhead cuts. Project a fixed
+	# lateral axis to keep the edge from flipping when the tip goes past vertical.
+	var edge := Vector3.RIGHT.slide(shaft) if _spacing < 0.0 else Vector3.UP.cross(shaft)
 	edge = edge.normalized() if edge.length() > 0.1 else Vector3.RIGHT
 	return Basis(edge, shaft, edge.cross(shaft)).orthonormalized()
 
@@ -631,7 +660,7 @@ func _pose_polearm_arms(palm: Vector3, shaft: Vector3, elbow: Vector3) -> void:
 	var hands := _hands(palm, shaft)
 	_solve_limb("RightUpperArm", "RightLowerArm", "RightHand", hands[0].origin, elbow)
 	_set_global_rotation("RightHand", hands[0].basis)
-	if _spacing <= 0.0:
+	if is_zero_approx(_spacing):
 		return
 	_solve_limb("LeftUpperArm", "LeftLowerArm", "LeftHand", hands[1].origin, Vector3(0.6, -1.0, -0.2))
 	_set_global_rotation("LeftHand", hands[1].basis)

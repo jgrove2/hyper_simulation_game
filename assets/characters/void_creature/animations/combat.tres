@@ -56,8 +56,41 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_thrust.res" id="halberd_thrust"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_heavy_sweep.res" id="halberd_heavy_sweep"]
 
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/greatsword_ready.res" id="greatsword_ready"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/greatsword_cut_right.res" id="greatsword_cut_right"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/greatsword_cut_left.res" id="greatsword_cut_left"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/greatsword_overhead.res" id="greatsword_overhead"]
+
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/two_handed_swing.res" id="two_handed_swing"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/two_handed_swing_mirrored.res" id="two_handed_swing_mirrored"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/sword_heavy.res" id="great_sword_slash"]
+
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/warhammer_kwang_a.res" id="warhammer_kwang_a"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/warhammer_kwang_b.res" id="warhammer_kwang_b"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/warhammer_kwang_c.res" id="warhammer_kwang_c"]
+
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/warhammer_kwang_d.res" id="warhammer_kwang_d"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/warhammer_idle.res" id="warhammer_idle"]
+
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/warhammer_human_idle.res" id="warhammer_human_idle"]
+
 [resource]
 _data = {
+&"warhammer_human_idle": ExtResource("warhammer_human_idle"),
+&"warhammer_kwang_d": ExtResource("warhammer_kwang_d"),
+&"warhammer_idle": ExtResource("warhammer_idle"),
+
+&"warhammer_kwang_a": ExtResource("warhammer_kwang_a"),
+&"warhammer_kwang_b": ExtResource("warhammer_kwang_b"),
+&"warhammer_kwang_c": ExtResource("warhammer_kwang_c"),
+
+&"two_handed_swing": ExtResource("two_handed_swing"),
+&"two_handed_swing_mirrored": ExtResource("two_handed_swing_mirrored"),
+&"great_sword_slash": ExtResource("great_sword_slash"),
+&"greatsword_ready": ExtResource("greatsword_ready"),
+&"greatsword_cut_right": ExtResource("greatsword_cut_right"),
+&"greatsword_cut_left": ExtResource("greatsword_cut_left"),
+&"greatsword_overhead": ExtResource("greatsword_overhead"),
 &"dagger_stab": ExtResource("11_dagger_stab"),
 &"dual_cross": ExtResource("32_dual_cross"),
 &"dual_rising": ExtResource("30_dual_rising"),

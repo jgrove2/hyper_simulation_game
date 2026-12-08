@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_g6ej4"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_ccmt0"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/messer/messer.glb" id="3_w85lg"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_f7mkt"]
+
+[sub_resource type="Resource" id="Resource_jgwl1"]
+script = ExtResource("2_ccmt0")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.5
+body_weight = 0.8
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_xrifo"]
+script = ExtResource("2_ccmt0")
+clip = &"sword_swing_a"
+start_time = 0.12
+contact_time = 0.53
+strike_start_time = 0.4
+spine_weight = 1.0
+body_weight = 0.5
+
+[sub_resource type="Resource" id="Resource_xwum3"]
+script = ExtResource("2_ccmt0")
+clip = &"sword_swing_b"
+start_time = 0.1
+contact_time = 0.4
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_dysdp"]
+script = ExtResource("2_ccmt0")
+clip = &"sword_swing_c"
+start_time = 0.1
+contact_time = 0.43
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+
+[resource]
+script = ExtResource("4_f7mkt")
+weapon_type = 2
+intake_published = true
+base_damage = 13.0
+hit_radius = 1.12
+blade_start = 0.08
+light_stamina_cost = 11.0
+heavy_stamina_cost = 20.0
+required_skill = &"swords"
+light_strike_time = 0.24
+heavy_release_time = 0.18
+model_scene = ExtResource("3_w85lg")
+model_scale = 0.73
+grip_offset = -0.04
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.073, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+armed_locomotion = true
+light_attacks = Array[ExtResource("2_ccmt0")]([SubResource("Resource_xrifo"), SubResource("Resource_xwum3"), SubResource("Resource_dysdp")])
+heavy_attack = SubResource("Resource_jgwl1")
+id = &"messer"
+display_name = "Messer"
+description = "A single-edged sword with a broad side guard."
+weight = 2.6

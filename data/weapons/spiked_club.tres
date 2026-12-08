@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_fd2ib"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_dfkau"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/spiked_club/spiked_club.glb" id="3_hrnmx"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_8bvg6"]
+
+[sub_resource type="Resource" id="Resource_di30w"]
+script = ExtResource("2_dfkau")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.5
+body_weight = 0.8
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_utcs4"]
+script = ExtResource("2_dfkau")
+clip = &"swipe_right_to_left"
+contact_time = 0.28
+end_time = 0.69
+strike_start_time = 0.19
+active_end_time = 0.4
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[sub_resource type="Resource" id="Resource_8fi0t"]
+script = ExtResource("2_dfkau")
+clip = &"swipe_left_to_right"
+contact_time = 0.28
+end_time = 0.69
+strike_start_time = 0.19
+active_end_time = 0.4
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+mirror_slash = true
+
+[resource]
+script = ExtResource("4_8bvg6")
+weapon_type = 7
+intake_published = true
+base_damage = 12.0
+damage_type = 2
+armor_penetration = 2.0
+stun_duration = 0.09
+heavy_stun_duration = 0.26
+hit_radius = 1.08
+blade_start = 0.48
+light_stamina_cost = 12.0
+heavy_stamina_cost = 22.0
+light_strike_time = 0.24
+heavy_release_time = 0.18
+model_scene = ExtResource("3_hrnmx")
+model_scale = 0.78
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.073, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+light_attacks = Array[ExtResource("2_dfkau")]([SubResource("Resource_utcs4"), SubResource("Resource_8fi0t")])
+heavy_attack = SubResource("Resource_di30w")
+id = &"spiked_club"
+display_name = "Spiked Club"
+description = "A wooden club reinforced with metal spikes."
+weight = 2.5

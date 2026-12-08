@@ -1,6 +1,8 @@
 extends StaticBody3D
 ## The chest's lid and interior animate alongside the paused loot screen.
 
+@export var starting_weapon_ids: Array[StringName] = []
+
 @onready var _lootable: LootableComponent = $LootableComponent
 @onready var _lid: Node3D = $Lid
 @onready var _interior: StandardMaterial3D = $Interior.material_override
@@ -10,6 +12,8 @@ var _motion: Tween
 
 
 func _ready() -> void:
+	for id in starting_weapon_ids:
+		_lootable.inventory.add_item(WeaponCatalog.find(id))
 	_closed_color = _interior.albedo_color
 	_lootable.opened.connect(_animate.bind(true))
 	_lootable.closed.connect(_animate.bind(false))

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 
-const SWORD := preload("res://items/weapons/generic_sword.tres")
+const SWORD := preload("res://data/weapons/generic_sword.tres")
 const BREAD := preload("res://items/consumables/bread.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 

@@ -73,7 +73,7 @@ const SHIELD_LAYER_MASK := ShieldGuard.LAYER
 var swing_hit: HitData = null
 ## Bodies the live swing has struck, in order.
 var struck: Array[HurtboxComponent] = []
-## Optional override of the striking segments (tests): returns
+## Optional source of the striking segments (for previews and tests): returns
 ## Array[PackedVector3Array], each [from, to] in world space.
 var segment_source: Callable
 
@@ -176,6 +176,12 @@ func get_segments() -> Array[PackedVector3Array]:
 
 
 func _physics_process(delta: float) -> void:
+	advance_swing(delta)
+
+
+## Samples the current blade pose. Manually driven previews call this after
+## posing the weapon and disable this node's automatic physics processing.
+func advance_swing(delta: float) -> void:
 	if swing_hit == null:
 		return
 	_swing_time += delta

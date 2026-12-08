@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_oxtwc"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_6xx37"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/battle_axe/battle_axe.glb" id="3_ssdxj"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_1qgnb"]
+
+[sub_resource type="Resource" id="Resource_xq3qj"]
+script = ExtResource("2_6xx37")
+clip = &"greatsword_overhead"
+hold_time = 0.37
+contact_time = 0.65
+end_time = 1.2
+strike_start_time = 0.52
+active_end_time = 0.8
+strike_frames = 3
+grip_rotation_degrees = Vector3(0, 90, 0)
+blade_segment = PackedVector3Array(0.29, 1.15, 0, 0.36, 1.5, 0)
+spine_weight = 1.0
+body_weight = 0.9
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_v3k8k"]
+script = ExtResource("2_6xx37")
+clip = &"greatsword_cut_right"
+contact_time = 0.47
+end_time = 0.9
+strike_start_time = 0.35
+active_end_time = 0.61
+strike_frames = 3
+blade_segment = PackedVector3Array(0.29, 1.15, 0, 0.36, 1.5, 0)
+spine_weight = 1.0
+body_weight = 0.9
+
+[sub_resource type="Resource" id="Resource_fvnbc"]
+script = ExtResource("2_6xx37")
+clip = &"greatsword_cut_left"
+contact_time = 0.45
+end_time = 0.93
+strike_start_time = 0.34
+active_end_time = 0.6
+strike_frames = 3
+blade_segment = PackedVector3Array(0.29, 1.15, 0, 0.36, 1.5, 0)
+spine_weight = 1.0
+body_weight = 0.9
+mirror_slash = true
+
+[resource]
+script = ExtResource("4_1qgnb")
+weapon_type = 6
+intake_published = true
+base_damage = 19.0
+hit_radius = 1.35
+blade_start = 1.11
+light_stamina_cost = 19.0
+heavy_stamina_cost = 35.0
+light_strike_time = 0.26
+heavy_release_time = 0.2
+model_scene = ExtResource("3_ssdxj")
+model_scale = 0.8
+two_handed = true
+support_grip_offset = -0.18
+grip_offset = 0.25
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.30375, 0)
+draw_grab_time = 0.03
+armed_idle_clip = &"greatsword_ready"
+light_attacks = Array[ExtResource("2_6xx37")]([SubResource("Resource_v3k8k"), SubResource("Resource_fvnbc")])
+heavy_attack = SubResource("Resource_xq3qj")
+use_off_hand_attacks = false
+parry_clip = &"greatsword_ready"
+id = &"battle_axe"
+display_name = "Battle Axe"
+description = "A double-bit axe built for broad cuts."
+weight = 4.8

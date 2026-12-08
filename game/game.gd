@@ -8,6 +8,8 @@ extends Node3D
 ## It loads the map SceneRouter was asked for, or [member default_world] when
 ## the scene runs on its own (from the editor or a test).
 
+const WEAPON_SPAWN := preload("res://worlds/shared/spawner/weapon_spawn_point.tscn")
+
 signal world_loaded(world: World)
 
 ## Who the player is.
@@ -57,12 +59,16 @@ func load_world(scene: PackedScene) -> void:
 	_face_spawn()
 	if SceneRouter.npc_test_draft != null:
 		_spawn_test_npc()
+	if SceneRouter.weapon_test_id != &"":
+		_spawn_test_weapon(SceneRouter.weapon_test_id)
 	inventory_screen.drop_parent = world
 	help_label.text = _controls_text
 	if not world.hint.is_empty():
 		help_label.text += " " + world.hint
 	if SceneRouter.npc_test_draft != null:
 		help_label.text = "NPC playtest · %s · Pause to return to NPC Creator" % SceneRouter.npc_test_draft.display_name
+	elif SceneRouter.weapon_test_id != &"":
+		help_label.text = "Weapon playtest · Pause to return to Weapon Intake"
 	world_loaded.emit(world)
 
 
@@ -75,6 +81,18 @@ func _spawn_test_npc() -> void:
 	npc.name = "NpcPlaytest"
 	world.add_child(npc)
 	npc.facing.face_towards(-forward)
+
+
+func _spawn_test_weapon(id: StringName) -> void:
+	if WeaponCatalog.find(id) == null:
+		return
+	var pickup := WEAPON_SPAWN.instantiate() as ItemPickup
+	pickup.name = "WeaponPlaytest"
+	pickup.weapon_id = id
+	var forward := camera_rig.get_forward()
+	forward.y = 0.0
+	pickup.position = world.to_local(player.global_position + forward.normalized() * 2.0 + Vector3.UP * 0.45)
+	world.add_child(pickup)
 
 
 ## Puts the camera behind the player, both looking the way the spawn does.

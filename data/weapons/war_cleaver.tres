@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_a6yww"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_7u6e0"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/war_cleaver/war_cleaver.glb" id="3_h2745"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_ms2qu"]
+
+[sub_resource type="Resource" id="Resource_1txce"]
+script = ExtResource("2_7u6e0")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.5
+body_weight = 0.8
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_1cvxg"]
+script = ExtResource("2_7u6e0")
+clip = &"sword_swing_a"
+start_time = 0.12
+contact_time = 0.53
+strike_start_time = 0.4
+spine_weight = 1.0
+body_weight = 0.5
+
+[sub_resource type="Resource" id="Resource_x7mj1"]
+script = ExtResource("2_7u6e0")
+clip = &"sword_swing_b"
+start_time = 0.1
+contact_time = 0.4
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_3xhuh"]
+script = ExtResource("2_7u6e0")
+clip = &"sword_swing_c"
+start_time = 0.1
+contact_time = 0.43
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+
+[resource]
+script = ExtResource("4_ms2qu")
+weapon_type = 2
+intake_published = true
+base_damage = 15.0
+hit_radius = 1.13
+blade_start = 0.2
+light_stamina_cost = 14.0
+heavy_stamina_cost = 26.0
+required_skill = &"swords"
+light_strike_time = 0.24
+heavy_release_time = 0.18
+model_scene = ExtResource("3_h2745")
+model_scale = 0.75
+grip_offset = -0.02
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.073, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+armed_locomotion = true
+light_attacks = Array[ExtResource("2_7u6e0")]([SubResource("Resource_1cvxg"), SubResource("Resource_x7mj1"), SubResource("Resource_3xhuh")])
+heavy_attack = SubResource("Resource_1txce")
+id = &"war_cleaver"
+display_name = "War Cleaver"
+description = "A broad chopping sword with a forward-heavy blade."
+weight = 3.0

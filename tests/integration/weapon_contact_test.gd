@@ -211,6 +211,45 @@ func test_the_halberds_shaft_stays_out_of_the_body_through_its_attacks() -> void
 	await _assert_shaft_clears_body(HALBERD)
 
 
+func test_published_greatsword_cuts_and_maintains_its_support_grip() -> void:
+	var data := WeaponCatalog.find(&"greatsword")
+	assert_object(data).is_not_null()
+	var attacker := _void(Vector3.ZERO, Vector3.RIGHT, data)
+	var victim := _victim(1.1)
+	var skeleton := attacker.visual.get_simulation_skeleton()
+	var grip := skeleton.get_node("SupportGrip") as SupportGrip
+	var left_hand := skeleton.find_bone(&"LeftHand")
+	var gaps: Array[float] = []
+	grip.modification_processed.connect(func() -> void:
+		var right := skeleton.get_bone_global_pose(grip.main_hand)
+		var shaft := right * grip.weapon_node.transform
+		var slide := Transform3D(Basis.IDENTITY, Vector3.DOWN * grip.slide)
+		var left_palm := skeleton.get_bone_global_pose(left_hand) * grip.wrist_to_grip
+		gaps.append(left_palm.origin.distance_to((shaft * slide * grip.support_grip).origin))
+	)
+	await _frames(24)
+	await _swing(attacker)
+	assert_int(_hits.size()).is_equal(1)
+	if not _hits.is_empty():
+		assert_bool(_hits[0].has_contact).is_true()
+	assert_bool(gaps.is_empty()).is_false()
+	if not gaps.is_empty():
+		assert_float(gaps.max()).is_less(0.04)
+
+	_hits.clear()
+	victim.global_position = Vector3(1.1, 0, 0)
+	victim.movement.clear_knockback()
+	attacker.controller.attack_override = true
+	await _frames(64)
+	assert_str(String(attacker.visual.get_action_clip())).is_equal("greatsword_overhead")
+	attacker.controller.attack_override = false
+	await _frames(68)
+	assert_int(_hits.size()).is_equal(1)
+	if not _hits.is_empty():
+		assert_bool(_hits[0].has_contact).is_true()
+		assert_bool(_hits[0].is_heavy).is_true()
+
+
 ## A light thrust then a charged heavy: the shaft, butt to tip, never comes
 ## nearer the spine (hips to neck) than the torso's half width.
 func _assert_shaft_clears_body(data: WeaponData) -> void:

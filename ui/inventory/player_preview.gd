@@ -101,7 +101,7 @@ func show_loadout(loadout: Loadout) -> void:
 	body.off_hand.equip_weapon(null)
 	for slot: int in EquipmentComponent.Slot.values():
 		body.clothing.set_worn(slot, null)
-	for item in loadout.equipped:
+	for item in loadout.equipped_items():
 		if item is WeaponData:
 			body.weapon.equip(item)
 		elif item is ShieldData:

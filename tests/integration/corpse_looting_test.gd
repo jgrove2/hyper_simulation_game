@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 const ZOO := "res://game/game.tscn"
 const SWORDSMAN := preload("res://tests/fixtures/void_swordsman.tres")
-const SWORD := preload("res://items/weapons/generic_sword.tres")
+const SWORD := preload("res://data/weapons/generic_sword.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 

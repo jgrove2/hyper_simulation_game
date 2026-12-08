@@ -15,6 +15,7 @@ const MAP_SELECT_PATH := "res://ui/menus/map_select/map_select.tscn"
 const SETTINGS_PATH := "res://ui/admin/settings.tscn"
 const ADMIN_TOOLS_PATH := "res://ui/admin/admin_tools.tscn"
 const NPC_CREATOR_PATH := "res://ui/admin/npc_creator.tscn"
+const WEAPON_INTAKE_PATH := "res://ui/admin/weapon_admin_tool.tscn"
 const ZOO := preload("res://worlds/maps/game_zoo.tres")
 const GAME_PATH := "res://game/game.tscn"
 
@@ -27,6 +28,7 @@ var current_map: MapData = null
 var npc_test_draft: CharacterData
 var npc_test_library_path: String = ""
 var npc_test_dirty: bool = false
+var weapon_test_id: StringName
 var last_requested_path: String = ""
 
 
@@ -48,6 +50,11 @@ func goto_npc_creator() -> void:
 	_change_scene(NPC_CREATOR_PATH)
 
 
+func goto_weapon_intake() -> void:
+	current_map = null
+	_change_scene(WEAPON_INTAKE_PATH)
+
+
 func test_npc(draft: CharacterData, library_path: String, dirty: bool) -> void:
 	npc_test_draft = draft
 	npc_test_library_path = library_path
@@ -55,9 +62,18 @@ func test_npc(draft: CharacterData, library_path: String, dirty: bool) -> void:
 	goto_map(ZOO)
 
 
+func test_weapon(id: StringName) -> void:
+	if WeaponCatalog.find(id) == null:
+		return
+	weapon_test_id = id
+	goto_map(ZOO)
+
+
 func leave_current_game() -> void:
 	if npc_test_draft != null:
 		goto_npc_creator()
+	elif weapon_test_id != &"":
+		goto_weapon_intake()
 	else:
 		goto_main_menu()
 

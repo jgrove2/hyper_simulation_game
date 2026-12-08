@@ -6,7 +6,6 @@
 [ext_resource type="Resource" path="res://entities/void_creature/body_shapes/full_beard.tres" id="4_beard"]
 [ext_resource type="Script" uid="uid://detlmv4j5eqmn" path="res://items/loadout/loadout.gd" id="5_loadout"]
 [ext_resource type="Script" uid="uid://b3xkkpx7jg5ay" path="res://items/item_data.gd" id="6_item"]
-[ext_resource type="Resource" uid="uid://bcpsva4007udr" path="res://items/weapons/generic_sword.tres" id="7_sword"]
 [ext_resource type="Resource" path="res://items/equipment/leather_vest.tres" id="8_vest"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="9_cap"]
 [ext_resource type="Script" uid="uid://bjh0y405hgvxx" path="res://items/loadout/loadout_entry.gd" id="10_entry"]
@@ -32,7 +31,8 @@ item = ExtResource("12_bread")
 
 [sub_resource type="Resource" id="Resource_gear"]
 script = ExtResource("5_loadout")
-equipped = Array[ExtResource("6_item")]([ExtResource("7_sword"), ExtResource("8_vest"), ExtResource("9_cap")])
+equipped = Array[ExtResource("6_item")]([ExtResource("8_vest"), ExtResource("9_cap")])
+main_hand_weapon_id = &"generic_sword"
 bag = Array[ExtResource("10_entry")]([SubResource("Entry_potion"), SubResource("Entry_bread")])
 
 [resource]

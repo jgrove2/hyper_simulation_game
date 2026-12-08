@@ -31,6 +31,8 @@ func _ready() -> void:
 		main_menu_pressed.connect(SceneRouter.leave_current_game)
 		if SceneRouter.npc_test_draft != null:
 			main_menu_button.text = "Return to NPC Creator"
+		elif SceneRouter.weapon_test_id != &"":
+			main_menu_button.text = "Return to Weapon Intake"
 		exit_game_pressed.connect(SceneRouter.quit_game)
 
 

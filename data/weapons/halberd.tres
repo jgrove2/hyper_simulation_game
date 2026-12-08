@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_ty8bk"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_omx1a"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/halberd/halberd.glb" id="3_05lsb"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_u2jbe"]
+
+[sub_resource type="Resource" id="Resource_7vsd8"]
+script = ExtResource("2_omx1a")
+clip = &"halberd_heavy_sweep"
+hold_time = 0.34
+contact_time = 0.61
+end_time = 1.08
+strike_start_time = 0.46
+active_end_time = 0.77
+blade_segment = PackedVector3Array(0.224, 1.56, 0, 0.314, 1.91, 0)
+spine_weight = 1.0
+body_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_vqtnt"]
+script = ExtResource("2_omx1a")
+clip = &"halberd_thrust"
+contact_time = 0.32
+end_time = 0.7
+strike_start_time = 0.21
+active_end_time = 0.42
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[resource]
+script = ExtResource("4_u2jbe")
+weapon_type = 0
+intake_published = true
+base_damage = 18.0
+hit_radius = 1.7
+hit_arc_degrees = 68.0
+blade_start = 1.82
+light_stamina_cost = 18.0
+heavy_stamina_cost = 33.0
+required_skill = &"spears"
+light_strike_time = 0.23
+light_recovery = 0.52
+heavy_charge_time = 0.85
+heavy_release_time = 0.28
+heavy_recovery = 0.68
+model_scene = ExtResource("3_05lsb")
+model_scale = 0.79
+two_handed = true
+support_grip_offset = 0.34
+grip_offset = 0.14
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.38734177, 0)
+armed_idle_clip = &"halberd_ready"
+light_attacks = Array[ExtResource("2_omx1a")]([SubResource("Resource_vqtnt")])
+heavy_attack = SubResource("Resource_7vsd8")
+use_off_hand_attacks = false
+id = &"halberd"
+display_name = "Halberd"
+description = "A polearm with a thrusting spike and a wide cutting head."
+weight = 4.6

@@ -66,6 +66,11 @@ static func _curl_axis(skeleton: Skeleton3D, bone: int) -> Vector3:
 
 
 func _process_modification() -> void:
+	apply_fists()
+
+
+## Also used after manually seeking a pose in Weapon Intake.
+func apply_fists() -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null:
 		return

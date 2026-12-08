@@ -1,0 +1,120 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_kqnif"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_h2g6u"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/dagger/dagger_pack.glb" id="3_hdd48"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_rc7do"]
+
+[sub_resource type="Resource" id="Resource_e7nmi"]
+script = ExtResource("2_h2g6u")
+clip = &"dual_cross"
+hold_time = 0.13
+contact_time = 0.22
+end_time = 0.7
+strike_start_time = 0.15
+release_speed = 1.5
+body_weight = 0.7
+
+[sub_resource type="Resource" id="Resource_ig3ks"]
+script = ExtResource("2_h2g6u")
+clip = &"dual_slash"
+start_time = 0.05
+contact_time = 0.22
+end_time = 0.5
+strike_start_time = 0.15
+spine_weight = 1.0
+body_weight = 0.3
+
+[sub_resource type="Resource" id="Resource_1yaro"]
+script = ExtResource("2_h2g6u")
+clip = &"dual_rising"
+start_time = 0.03
+contact_time = 0.21
+end_time = 0.5
+strike_start_time = 0.14
+spine_weight = 1.0
+body_weight = 0.3
+hit_height = 2
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_30viw"]
+script = ExtResource("2_h2g6u")
+clip = &"sword_overhead"
+hold_time = 0.12
+contact_time = 0.28
+end_time = 0.62
+strike_start_time = 0.2
+release_speed = 1.5
+body_weight = 0.5
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_tcifk"]
+script = ExtResource("2_h2g6u")
+clip = &"dagger_stab"
+start_time = 0.03
+contact_time = 0.28
+end_time = 0.55
+strike_start_time = 0.17
+active_end_time = 0.36
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.55
+
+[sub_resource type="Resource" id="Resource_muaqx"]
+script = ExtResource("2_h2g6u")
+clip = &"sword_swing_b"
+start_time = 0.1
+contact_time = 0.4
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+mirror_slash = true
+
+[sub_resource type="Resource" id="Resource_fdutb"]
+script = ExtResource("2_h2g6u")
+clip = &"sword_swing_c"
+start_time = 0.1
+contact_time = 0.43
+end_time = 0.9
+strike_start_time = 0.3
+spine_weight = 1.0
+body_weight = 0.5
+
+[resource]
+script = ExtResource("4_rc7do")
+weapon_type = 3
+intake_published = true
+base_damage = 8.0
+damage_type = 1
+armor_penetration = 2.0
+hit_radius = 0.76
+blade_start = 0.16
+light_stamina_cost = 7.0
+heavy_stamina_cost = 13.0
+required_skill = &"daggers"
+light_strike_time = 0.1
+light_recovery = 0.3
+heavy_charge_time = 0.4
+heavy_recovery = 0.4
+model_scene = ExtResource("3_hdd48")
+model_scale = 0.61
+grip_offset = 0.02
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.153, 0.02, 0.06)
+holster_rotation_degrees = Vector3(0, -98, -45)
+sheathed_position = Vector3(0, 0.045, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+light_attacks = Array[ExtResource("2_h2g6u")]([SubResource("Resource_tcifk"), SubResource("Resource_muaqx"), SubResource("Resource_fdutb")])
+heavy_attack = SubResource("Resource_30viw")
+dual_wield_light_attacks = Array[ExtResource("2_h2g6u")]([SubResource("Resource_ig3ks"), SubResource("Resource_1yaro")])
+dual_wield_heavy_attack = SubResource("Resource_e7nmi")
+id = &"dagger_pack"
+display_name = "Steel Dagger"
+description = "A short pointed blade with a broad guard."
+weight = 0.8

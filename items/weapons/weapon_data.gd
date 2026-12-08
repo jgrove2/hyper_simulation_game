@@ -13,6 +13,28 @@ enum ParryMode {
 	NORMAL_AND_PERFECT,
 }
 
+enum WeaponType {
+	LEGACY = -1,
+	GLAIVE = 0,
+	SPEAR,
+	ONE_HANDED_SWORD,
+	DAGGER,
+	TWO_HANDED_SWORD,
+	AXE,
+	TWO_HANDED_AXE,
+	BLUNT,
+	TWO_HANDED_BLUNT,
+}
+
+const MIN_MODEL_SCALE := 0.001
+const MAX_MODEL_SCALE := 100.0
+
+## Legacy resources keep their authored combat setup until explicitly retyped.
+@export var weapon_type: WeaponType = WeaponType.LEGACY
+
+## Set by Weapon Intake when this resource is published to the catalog.
+@export_storage var intake_published: bool = false
+
 @export_group("Damage")
 @export var base_damage: float = 10.0
 @export var damage_type: DamageType.Kind = DamageType.Kind.NORMAL
@@ -95,6 +117,10 @@ enum ParryMode {
 ## Set this, not ItemData.model: that one is only the model on the ground or
 ## a rack, and falls back to this one when left empty.
 @export var model_scene: PackedScene
+## Uniform size multiplier for the model and its model-space contact points.
+@export_range(0.001, 100.0, 0.001, "suffix:×") var model_scale: float = 1.0:
+	set(value):
+		model_scale = clampf(value, MIN_MODEL_SCALE, MAX_MODEL_SCALE) if is_finite(value) else 1.0
 ## Scabbard that stays on the body while the weapon is drawn. Optional.
 @export var sheath_scene: PackedScene
 ## Held in both hands, leaving the off hand unavailable for other equipment.
@@ -141,6 +167,8 @@ enum ParryMode {
 @export var sheathe_release_clip: StringName
 ## Weapon-arm pose while drawn (looped, over the locomotion).
 @export var armed_idle_clip: StringName
+## Use the idle clip for the whole body while standing still.
+@export var armed_idle_full_body: bool = false
 ## Drawn, the whole body plays the locomotion's armed set instead (idles and
 ## jogs made with a one-handed blade in hand: armed_idle, combat_idle,
 ## armed_jog_*), and armed_idle_clip only marks the weapon as held.
@@ -192,6 +220,10 @@ enum ParryMode {
 
 func get_world_model() -> PackedScene:
 	return model if model != null else model_scene
+
+
+func get_model_scale_transform() -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * model_scale), Vector3.ZERO)
 
 
 func _get_summary() -> String:

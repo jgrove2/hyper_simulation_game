@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_y06w0"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_bjuga"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/sickle/sickle.glb" id="3_35lkl"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_notyj"]
+
+[sub_resource type="Resource" id="Resource_du10m"]
+script = ExtResource("2_bjuga")
+clip = &"sword_heavy_chop"
+fade_in = 0.15
+hold_time = 0.42
+contact_time = 0.61
+end_time = 1.15
+strike_start_time = 0.5
+blade_segment = PackedVector3Array(0.07, 0.42, 0, -0.23, 0.64, 0)
+body_weight = 0.8
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_bo727"]
+script = ExtResource("2_bjuga")
+clip = &"swipe_right_to_left"
+contact_time = 0.28
+end_time = 0.69
+strike_start_time = 0.19
+active_end_time = 0.4
+strike_frames = 3
+blade_segment = PackedVector3Array(0.07, 0.42, 0, -0.23, 0.64, 0)
+spine_weight = 1.0
+body_weight = 0.9
+
+[sub_resource type="Resource" id="Resource_3d2cl"]
+script = ExtResource("2_bjuga")
+clip = &"swipe_left_to_right"
+contact_time = 0.28
+end_time = 0.69
+strike_start_time = 0.19
+active_end_time = 0.4
+strike_frames = 3
+blade_segment = PackedVector3Array(0.07, 0.42, 0, -0.23, 0.64, 0)
+spine_weight = 1.0
+body_weight = 0.9
+mirror_slash = true
+
+[resource]
+script = ExtResource("4_notyj")
+weapon_type = 5
+intake_published = true
+base_damage = 9.0
+hit_radius = 0.85
+blade_start = 0.26
+light_stamina_cost = 8.0
+heavy_stamina_cost = 15.0
+light_strike_time = 0.24
+heavy_release_time = 0.18
+model_scene = ExtResource("3_35lkl")
+model_scale = 0.66
+grip_offset = 0.01
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_position = Vector3(0.137, 0.083, 0.105)
+holster_rotation_degrees = Vector3(-3.7, 85.6, 49.6)
+sheathed_position = Vector3(0, 0.073, 0)
+sheathed_rotation_degrees = Vector3(0, 0, 180)
+draw_clip = &"sword_draw"
+draw_grab_time = 0.03
+sheathe_release_clip = &"sword_sheathe"
+armed_idle_clip = &"sword_idle"
+light_attacks = Array[ExtResource("2_bjuga")]([SubResource("Resource_bo727"), SubResource("Resource_3d2cl")])
+heavy_attack = SubResource("Resource_du10m")
+id = &"sickle"
+display_name = "Sickle"
+description = "A short curved harvest blade."
+weight = 0.9

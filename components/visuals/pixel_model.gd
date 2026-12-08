@@ -406,6 +406,7 @@ var _armed_clip: StringName = &""
 var _armed_blend: float = 0.0
 ## The armed idle is the whole-body armed locomotion set (set_armed_idle).
 var _armed_full_body: bool = false
+var _armed_idle_full_body: bool = false
 ## 0..1: how much the armed locomotion set plays over the bare one.
 var _armed_body_blend: float = 0.0
 ## Seconds of combat stance left (notify_combat), and its blend 0..1.
@@ -984,6 +985,8 @@ func _update_locomotion(delta: float) -> void:
 	var armed := smoothstep(0.0, 1.0, _armed_blend) * (1.0 - armed_body)
 	_update_body_blend(delta)
 	var body := smoothstep(0.0, 1.0, body_blend)
+	var idle_pose := armed * (1.0 - clampf(locomotion_blend.length() * 3.0, 0.0, 1.0)) if _armed_idle_full_body else 0.0
+	var idle_legs := idle_pose * (1.0 - _action_blend)
 	var stance := smoothstep(0.0, 1.0, combat_stance)
 	for tree in _locomotion_trees:
 		_set_move(tree, "move", armed_body, stance)
@@ -993,13 +996,14 @@ func _update_locomotion(delta: float) -> void:
 		if _locomotion_clips.has_animation(&"dual_backpedal"):
 			tree.set(&"parameters/dual_backpedal/blend_amount", backpedal * _dual_backpedal_blend)
 		if _action_clips != null:
+			tree.set(&"parameters/armed_idle_pose/blend_amount", idle_pose)
 			tree.set(&"parameters/armed/blend_amount", armed)
 			tree.set(&"parameters/armed_upper/blend_amount", armed * armed_upper_arm_weight)
 			for copy: String in ["spine", "legs"]:
 				_set_move(tree, copy + "_move", armed_body, stance)
 				tree.set("parameters/%s_speed/scale" % copy, time_scale)
-			tree.set(&"parameters/legs/blend_amount", 1.0 - body)
-			tree.set(&"parameters/spine/blend_amount", (1.0 - action_spine_weight) * (1.0 - body))
+			tree.set(&"parameters/legs/blend_amount", (1.0 - body) * (1.0 - idle_legs))
+			tree.set(&"parameters/spine/blend_amount", (1.0 - action_spine_weight) * (1.0 - body) * (1.0 - idle_legs))
 	_advance_trees(delta)
 
 
@@ -1439,6 +1443,13 @@ func _make_locomotion_tree_root() -> AnimationNodeBlendTree:
 func _add_action_nodes(root: AnimationNodeBlendTree, input: StringName) -> StringName:
 	var first := "actions/" + String(_action_clips.get_animation_list()[0])
 	var last := input
+	var idle_clip := AnimationNodeAnimation.new()
+	idle_clip.animation = "actions/" + String(_armed_clip) if _armed_clip != &"" else first
+	root.add_node(&"armed_idle_pose_clip", idle_clip)
+	root.add_node(&"armed_idle_pose", AnimationNodeBlend2.new())
+	root.connect_node(&"armed_idle_pose", 0, last)
+	root.connect_node(&"armed_idle_pose", 1, &"armed_idle_pose_clip")
+	last = &"armed_idle_pose"
 	for layer: Array in [
 		[&"armed_upper", _is_weapon_upper_arm_bone], [&"armed", _is_weapon_forearm_bone]
 	]:
@@ -1772,16 +1783,17 @@ func get_action_time() -> float:
 ## "" lets the arm swing with the locomotion again. Blends over armed_blend_time.
 ## [param full_body]: the locomotion's whole-body armed set plays instead
 ## (armed idles and jogs made with the weapon in hand), when it has one.
-func set_armed_idle(clip: StringName, full_body: bool = false) -> void:
+func set_armed_idle(clip: StringName, full_body: bool = false, idle_full_body: bool = false) -> void:
 	if clip != &"" and not has_action(clip):
 		clip = &""
 	_armed_clip = clip
 	_armed_full_body = full_body
+	_armed_idle_full_body = idle_full_body
 	if clip == &"":
 		return
 	for tree in _locomotion_trees:
 		var root := tree.tree_root as AnimationNodeBlendTree
-		for node: StringName in [&"armed_upper_clip", &"armed_clip"]:
+		for node: StringName in [&"armed_upper_clip", &"armed_clip", &"armed_idle_pose_clip"]:
 			(root.get_node(node) as AnimationNodeAnimation).animation = "actions/" + String(clip)
 
 

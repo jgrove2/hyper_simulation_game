@@ -222,22 +222,27 @@ func test_zoo_is_a_ring_of_twelve_arenas_round_the_training_ground() -> void:
 	assert_object(world.get_node("%FemaleDummySpawner").get_parent()).is_same(centre)
 
 
-func test_training_ground_shows_every_item() -> void:
+func test_training_ground_shows_all_base_gear_and_published_starter_weapons() -> void:
 	var world: Node = auto_free((load(ZOO_MAP.scene_path) as PackedScene).instantiate())
 	var shown := {}
 	for pickup: ItemPickup in world.get_node("TrainingGround/Display").find_children(
 		"*", "ItemPickup", true, false
 	):
-		shown[pickup.item.resource_path] = true
-	for folder: String in ["res://items/weapons", "res://items/shields", "res://items/consumables",
+		var item := WeaponCatalog.find(pickup.weapon_id) if pickup.weapon_id != &"" else pickup.item
+		assert_object(item).is_not_null()
+		shown[item.resource_path] = true
+	for folder: String in ["res://items/shields", "res://items/consumables",
 			"res://items/equipment"]:
 		for file in ResourceLoader.list_directory(folder):
-			if not file.ends_with(".tres") or file == "fists.tres":
+			if not file.ends_with(".tres"):
 				continue
 			var path := folder.path_join(file)
 			assert_bool(shown.has(path)).override_failure_message(
 				"%s is not on the training ground" % path
 			).is_true()
+
+	for id: StringName in [&"generic_sword", &"generic_dagger", &"generic_spear", &"generic_halberd", &"iron_longsword"]:
+		assert_bool(shown.has(WeaponCatalog.published_path(id))).is_true()
 
 
 func test_chest_opens_through_loot_and_keeps_deposits() -> void:
@@ -292,7 +297,7 @@ func test_weapon_rack_models_follow_items_while_looting() -> void:
 	var mount := rack.get_node("Mounts/Slot3") as Marker3D
 	var bag := game.player.inventory
 	var screen := game.container_screen
-	var spear := preload("res://items/weapons/generic_spear.tres")
+	var spear := preload("res://data/weapons/generic_spear.tres")
 	var shield := preload("res://items/shields/wooden_shield.tres")
 
 	assert_object(target.inventory.get_slot(2).item).is_same(spear)

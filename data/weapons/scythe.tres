@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_tboce"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_i502n"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/scythe/scythe.glb" id="3_j1re4"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_7xlpj"]
+
+[sub_resource type="Resource" id="Resource_t00rq"]
+script = ExtResource("2_i502n")
+clip = &"halberd_heavy_sweep"
+hold_time = 0.34
+contact_time = 0.61
+end_time = 1.08
+strike_start_time = 0.46
+active_end_time = 0.77
+blade_segment = PackedVector3Array(0.16, 1.49, 0, 0.67, 1.55, 0)
+spine_weight = 1.0
+body_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_1v1g0"]
+script = ExtResource("2_i502n")
+clip = &"halberd_heavy_sweep"
+hold_time = 0.34
+contact_time = 0.61
+end_time = 1.08
+strike_start_time = 0.46
+active_end_time = 0.77
+blade_segment = PackedVector3Array(0.16, 1.49, 0, 0.67, 1.55, 0)
+spine_weight = 1.0
+body_weight = 1.0
+
+[resource]
+script = ExtResource("4_7xlpj")
+weapon_type = 0
+intake_published = true
+base_damage = 15.0
+hit_radius = 1.62
+hit_arc_degrees = 68.0
+blade_start = 1.45
+light_stamina_cost = 17.0
+heavy_stamina_cost = 31.0
+required_skill = &"spears"
+light_strike_time = 0.31
+light_recovery = 0.52
+heavy_charge_time = 0.85
+heavy_release_time = 0.28
+heavy_recovery = 0.68
+model_scene = ExtResource("3_j1re4")
+model_scale = 0.94
+two_handed = true
+support_grip_offset = 0.42
+grip_offset = 0.17
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.31021276, 0)
+armed_idle_clip = &"halberd_ready"
+light_attacks = Array[ExtResource("2_i502n")]([SubResource("Resource_1v1g0")])
+heavy_attack = SubResource("Resource_t00rq")
+use_off_hand_attacks = false
+id = &"scythe"
+display_name = "Scythe"
+description = "A long-handled harvesting blade with a wide sweep."
+weight = 3.8

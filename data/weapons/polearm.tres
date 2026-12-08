@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_euak3"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_7s625"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/polearm/polearm.glb" id="3_e7fpl"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_ewfnh"]
+
+[sub_resource type="Resource" id="Resource_wug6o"]
+script = ExtResource("2_7s625")
+clip = &"spear_heavy_thrust"
+hold_time = 0.3
+contact_time = 0.58
+end_time = 0.96
+strike_start_time = 0.42
+active_end_time = 0.67
+spine_weight = 1.0
+body_weight = 1.0
+
+[sub_resource type="Resource" id="Resource_xolsn"]
+script = ExtResource("2_7s625")
+clip = &"halberd_thrust"
+contact_time = 0.32
+end_time = 0.7
+strike_start_time = 0.21
+active_end_time = 0.42
+strike_frames = 3
+spine_weight = 1.0
+body_weight = 0.9
+
+[resource]
+script = ExtResource("4_ewfnh")
+weapon_type = 1
+intake_published = true
+base_damage = 16.0
+damage_type = 1
+armor_penetration = 5.0
+hit_radius = 1.8
+hit_arc_degrees = 68.0
+blade_start = 1.97
+light_stamina_cost = 16.0
+heavy_stamina_cost = 30.0
+required_skill = &"spears"
+light_strike_time = 0.18
+light_recovery = 0.5
+heavy_charge_time = 0.75
+heavy_release_time = 0.21
+heavy_recovery = 0.6
+model_scene = ExtResource("3_e7fpl")
+model_scale = 0.76
+two_handed = true
+support_grip_offset = 0.37
+grip_offset = 0.18
+hand_position = Vector3(0.079, 0, -0.024)
+hand_rotation_degrees = Vector3(0, 20, 15)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.42631578, 0)
+armed_idle_clip = &"polearm_ready"
+light_attacks = Array[ExtResource("2_7s625")]([SubResource("Resource_xolsn")])
+heavy_attack = SubResource("Resource_wug6o")
+use_off_hand_attacks = false
+id = &"polearm"
+display_name = "Polearm"
+description = "A long thrusting weapon with a hooked head."
+weight = 4.1

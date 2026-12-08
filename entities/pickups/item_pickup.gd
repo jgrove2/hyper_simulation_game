@@ -64,6 +64,8 @@ const NUDGE_LIFT := 1.8
 const SCATTER_LIFT := 2.5
 
 @export var item: ItemData
+## Catalog ID for a weapon placed in a map.
+@export var weapon_id: StringName
 ## Spawn this many: above 1, the pickup splits into singles (see above).
 @export_range(1, 999) var count: int = 1
 
@@ -133,6 +135,11 @@ static func find_clear_spot(from: Vector3, wanted: Vector3, taken: Array[Vector2
 
 
 func _ready() -> void:
+	if weapon_id != &"" or item is WeaponData:
+		item = WeaponCatalog.find(weapon_id if weapon_id != &"" else item.id)
+		if item == null:
+			queue_free()
+			return
 	add_to_group(&"item_pickup")
 	# Flattens the grass it lies in, so small items aren't buried.
 	add_to_group(&"grass_trampler")
@@ -350,6 +357,7 @@ func _split() -> void:
 	for i in extra:
 		var other: ItemPickup = load(scene_file_path).instantiate() if scene_file_path != "" else ItemPickup.new()
 		other.item = item
+		other.weapon_id = weapon_id
 		get_parent().add_child(other)
 		other.global_transform = global_transform
 		for body in get_collision_exceptions():

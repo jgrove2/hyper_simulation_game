@@ -28,8 +28,13 @@ func _ready() -> void:
 
 
 func _process_modification() -> void:
+	apply_grip()
+
+
+## Also used by the intake preview after it poses the skeleton directly.
+func apply_grip() -> void:
 	if (
-		not is_instance_valid(weapon_node) or model.is_ragdolling()
+		not is_instance_valid(weapon_node) or (model != null and model.is_ragdolling())
 		or -1 in _left_arm or -1 in _right_arm
 	):
 		return
@@ -39,15 +44,16 @@ func _process_modification() -> void:
 	var elbow := skeleton.get_bone_global_pose(_left_arm[1]).origin
 	var wrist := skeleton.get_bone_global_pose(_left_arm[2]).origin
 	var reach := (shoulder.distance_to(elbow) + elbow.distance_to(wrist)) * 0.96
-	var shaft := (right * weapon_node.transform).basis * Vector3.UP
+	var weapon_frame := weapon_node.transform
+	var shaft := (right * weapon_frame).basis.y
+	# Scale the grip's position along the weapon while keeping the wrist and
+	# palm offset in the character's own units.
+	var left_offset := (weapon_frame * support_grip).orthonormalized() * wrist_to_grip.affine_inverse()
 	slide = slide_to_reach(
-		(right * weapon_node.transform * support_grip * wrist_to_grip.affine_inverse()).origin,
+		(right * left_offset).origin,
 		shaft, shoulder, reach, max_slide
 	)
-	var left_offset := (
-		weapon_node.transform * Transform3D(Basis.IDENTITY, Vector3.DOWN * slide)
-		* support_grip * wrist_to_grip.affine_inverse()
-	)
+	left_offset.origin -= weapon_frame.basis.y * slide
 	var target := right * left_offset
 	var extension := target.origin - shoulder
 	if extension.length() > reach:
