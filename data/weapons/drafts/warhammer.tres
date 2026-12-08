@@ -1,0 +1,84 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_lw22r"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_ifstr"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/warhammer/warhammer.glb" id="3_b5cpy"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_yqdf5"]
+
+[sub_resource type="Resource" id="Resource_3xqkq"]
+script = ExtResource("2_ifstr")
+clip = &"warhammer_kwang_c"
+hold_time = 0.12
+contact_time = 0.43
+strike_start_time = 0.25
+active_start_time = 0.1
+active_end_time = 0.98
+strike_frames = 3
+grip_rotation_degrees = Vector3(0, 90, 0)
+blade_segment = PackedVector3Array(0.16, 1.43, 0, 0.19, 1.66, 0)
+spine_weight = 1.0
+body_weight = 0.9
+hit_height = 1
+
+[sub_resource type="Resource" id="Resource_b8kyj"]
+script = ExtResource("2_ifstr")
+clip = &"warhammer_kwang_a"
+contact_time = 0.23
+end_time = 0.85
+strike_start_time = 0.1
+active_end_time = 0.45
+strike_frames = 3
+blade_segment = PackedVector3Array(0.16, 1.43, 0, 0.19, 1.66, 0)
+spine_weight = 1.0
+body_weight = 0.9
+
+[sub_resource type="Resource" id="Resource_v66xw"]
+script = ExtResource("2_ifstr")
+clip = &"warhammer_kwang_d"
+contact_time = 0.23
+end_time = 0.85
+strike_start_time = 0.1
+active_start_time = 0.0
+active_end_time = 0.82
+strike_frames = 3
+blade_segment = PackedVector3Array(0.16, 1.43, 0, 0.19, 1.66, 0)
+spine_weight = 1.0
+body_weight = 0.9
+mirror_slash = true
+
+[resource]
+script = ExtResource("4_yqdf5")
+weapon_type = 8
+base_damage = 18.0
+damage_type = 2
+armor_penetration = 2.0
+stun_duration = 0.14
+heavy_stun_duration = 0.36
+hit_radius = 1.43
+blade_start = 1.4
+light_stamina_cost = 20.0
+heavy_stamina_cost = 37.0
+light_strike_time = 0.26
+heavy_release_time = 0.2
+model_scene = ExtResource("3_b5cpy")
+model_scale = 0.52
+two_handed = true
+support_grip_offset = -0.46
+grip_offset = 0.5
+hand_position = Vector3(0.065, 0, -0.024)
+hand_rotation_degrees = Vector3(6, 0, -12)
+holster_bone = &"UpperChest"
+holster_position = Vector3(0.03, -0.07, -0.23)
+holster_rotation_degrees = Vector3(0, 0, 40)
+sheathed_position = Vector3(0, -0.3575, 0)
+draw_grab_time = 0.03
+armed_idle_clip = &"warhammer_human_idle"
+armed_idle_full_body = true
+light_attacks = Array[ExtResource("2_ifstr")]([SubResource("Resource_b8kyj"), SubResource("Resource_v66xw")])
+heavy_attack = SubResource("Resource_3xqkq")
+use_off_hand_attacks = false
+parry_clip = &"greatsword_ready"
+id = &"warhammer"
+display_name = "Warhammer"
+description = "A long warhammer with a striking face and a rear spike."
+weight = 4.6

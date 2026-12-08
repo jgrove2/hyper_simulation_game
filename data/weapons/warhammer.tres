@@ -1,16 +1,15 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
-[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_eywn7"]
-[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_qa2oh"]
-[ext_resource type="PackedScene" path="res://assets/items/weapons/warhammer/warhammer.glb" id="3_2hg2i"]
-[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_10kf1"]
+[ext_resource type="Script" path="res://items/abilities/item_ability.gd" id="1_33wxe"]
+[ext_resource type="Script" path="res://items/weapons/attack_animation.gd" id="2_kg51c"]
+[ext_resource type="PackedScene" path="res://assets/items/weapons/warhammer/warhammer.glb" id="3_xftp8"]
+[ext_resource type="Script" path="res://items/weapons/weapon_data.gd" id="4_0elve"]
 
 [sub_resource type="Resource" id="Resource_3xqkq"]
-script = ExtResource("2_qa2oh")
+script = ExtResource("2_kg51c")
 clip = &"warhammer_kwang_c"
 hold_time = 0.12
 contact_time = 0.43
-end_time = 1.0
 strike_start_time = 0.25
 active_start_time = 0.1
 active_end_time = 0.98
@@ -22,7 +21,7 @@ body_weight = 0.9
 hit_height = 1
 
 [sub_resource type="Resource" id="Resource_b8kyj"]
-script = ExtResource("2_qa2oh")
+script = ExtResource("2_kg51c")
 clip = &"warhammer_kwang_a"
 contact_time = 0.23
 end_time = 0.85
@@ -34,7 +33,7 @@ spine_weight = 1.0
 body_weight = 0.9
 
 [sub_resource type="Resource" id="Resource_v66xw"]
-script = ExtResource("2_qa2oh")
+script = ExtResource("2_kg51c")
 clip = &"warhammer_kwang_d"
 contact_time = 0.23
 end_time = 0.85
@@ -48,7 +47,7 @@ body_weight = 0.9
 mirror_slash = true
 
 [resource]
-script = ExtResource("4_10kf1")
+script = ExtResource("4_0elve")
 weapon_type = 8
 intake_published = true
 base_damage = 18.0
@@ -62,12 +61,12 @@ light_stamina_cost = 20.0
 heavy_stamina_cost = 37.0
 light_strike_time = 0.26
 heavy_release_time = 0.2
-model_scene = ExtResource("3_2hg2i")
-model_scale = 0.72
+model_scene = ExtResource("3_xftp8")
+model_scale = 0.52
 two_handed = true
 support_grip_offset = -0.46
-grip_offset = 0.26
-hand_position = Vector3(0.079, 0, -0.024)
+grip_offset = 0.5
+hand_position = Vector3(0.065, 0, -0.024)
 hand_rotation_degrees = Vector3(6, 0, -12)
 holster_bone = &"UpperChest"
 holster_position = Vector3(0.03, -0.07, -0.23)
@@ -76,7 +75,7 @@ sheathed_position = Vector3(0, -0.3575, 0)
 draw_grab_time = 0.03
 armed_idle_clip = &"warhammer_human_idle"
 armed_idle_full_body = true
-light_attacks = Array[ExtResource("2_qa2oh")]([SubResource("Resource_b8kyj"), SubResource("Resource_v66xw")])
+light_attacks = Array[ExtResource("2_kg51c")]([SubResource("Resource_b8kyj"), SubResource("Resource_v66xw")])
 heavy_attack = SubResource("Resource_3xqkq")
 use_off_hand_attacks = false
 parry_clip = &"greatsword_ready"
