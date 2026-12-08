@@ -17,6 +17,10 @@ uniform float glow_threshold : hint_range(0.0, 1.0) = 0.85;
 // the scene's glow (bloom) picks them up and nothing else.
 uniform float glow_boost = 1.0;
 
+// Sun or moon light on the picture (PixelModel sets it from the scene's
+// brightest DirectionalLight3D). Pixels glow_boost blooms ignore it.
+uniform vec3 light_tint : source_color = vec3(1.0);
+
 // Sorts the picture as if it were this many metres nearer to the camera,
 // without moving it on screen (items lying in grass).
 uniform float depth_pull = 0.0;
@@ -71,6 +75,8 @@ void fragment() {
 	}
 	if (glow_boost > 1.0 && max(c.r, max(c.g, c.b)) >= glow_threshold) {
 		c.rgb *= glow_boost;
+	} else {
+		c.rgb *= light_tint;
 	}
 	ALBEDO = c.rgb;
 	DEPTH = FRAGCOORD.z;

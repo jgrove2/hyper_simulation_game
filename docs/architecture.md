@@ -307,8 +307,13 @@ and `pixel_display.gdshader`
   (`pixel_snap_offset`), so a moving character steps in whole pixels and
   does not shimmer.
 - Toon shading: `toon_model.gdshader` is unshaded and lights itself from
-  `light_direction`, copied every frame from the scene's first visible
-  DirectionalLight3D (or `fallback_light_direction`). `toon_bands` (3),
+  `light_direction`, copied every frame from the scene's brightest visible
+  DirectionalLight3D, the sun by day and the moon by night (or
+  `fallback_light_direction`). The display quad is unshaded too, so it is
+  multiplied by `light_tint` (that light's colour times its energy, plus a
+  share of the ambient light, never below `MIN_TINT`): characters warm at
+  dusk and darken to blue at night. Pixels that `bloom_boost` blooms (eyes)
+  skip the tint. `toon_bands` (3),
   `shadow_brightness`, `shadow_tint`, a hard specular band on glossy
   materials, and glTF emission (the eyes) on top. Each imported surface's
   colour, emission and roughness carry over.
@@ -902,6 +907,31 @@ stateDiagram-v2
   `hint`, `get_spawners()`.
 - In the zoo the player starts with fists on the training ground, among a
   pickup of every item. The Void Soldier guards Arena 1, 42 m north.
+
+## Day and night
+
+- `worlds/shared/sky/day_night_sky.tscn` is a Sky3D (MIT addon in
+  `addons/sky_3d`, built by `tools/godot/build_day_night_sky.gd`): the sky
+  shader (atmosphere, clouds, sun disc, moon with phases, Milky Way stars),
+  the `SunLight` and `MoonLight` DirectionalLight3Ds and the environment
+  (ambient light, tonemapping, the glow the eyes bloom in). Worlds instance
+  it in place of a WorldEnvironment and sun; the zoo does.
+- `DayNightCycle` (its child) owns the clock: 20 real minutes from sunrise
+  (06:00) to sunset (18:00), then 6 minutes of night. Sky3D's TimeOfDay
+  clock stays off. The cycle places the sun on the SkyDome itself: up due
+  east at 06:00, due south `noon_altitude_degrees` (55) high at noon, down
+  due west at 18:00; the moon takes the same arc twelve hours later, so it
+  rises at sunset and sets at sunrise. From those positions the SkyDome
+  fades each light's energy and colour (orange at the horizon) and the
+  ambient colour.
+- It joins the `day_night_cycle` group and emits `day_started` and
+  `night_started`; `is_day()`, `get_hour()` and `set_hour()` are there for
+  gameplay. `time_scale` speeds it up, `paused` stops it.
+- `tools/godot/capture_day_night.gd` records a whole cycle as frames
+  (`ground`: the game camera; `sky`: looking at the sun or moon).
+- Credits: the Milky Way map is "The Milky Way panorama" by ESO/S. Brunier
+  (CC BY 4.0), the moon map is by GPoSM (MIT); see
+  `addons/sky_3d/ThirdParty.md`.
 
 ## Scene flow and UI
 

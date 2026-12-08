@@ -9,3 +9,10 @@ the v0 "game zoo" backbone.
 - Tests: gdUnit4 (bundled in `addons/gdUnit4`). Run headless with
   `GODOT_BIN=/path/to/godot tools/run_tests.sh`, or from the gdUnit4 panel in
   the editor.
+
+## Third-party credits
+
+- Sky: [Sky3D](https://github.com/TokisanGames/Sky3D) (MIT) in `addons/sky_3d`.
+  Its Milky Way map is "[The Milky Way panorama](https://www.eso.org/public/images/eso0932a/)"
+  by ESO/S. Brunier, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); its
+  moon map is by GPoSM (MIT).
