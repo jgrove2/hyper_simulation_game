@@ -150,6 +150,37 @@ func test_light_falls_back_without_a_sun() -> void:
 	)
 
 
+func test_brightest_light_lights_the_model_and_tints_its_picture() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-deg_to_rad(60.0), 0.0, 0.0)
+	var moon := DirectionalLight3D.new()
+	moon.rotation = Vector3(-deg_to_rad(60.0), deg_to_rad(180.0), 0.0)
+	moon.light_color = Color(0.57, 0.78, 0.96)
+	add_child(sun)
+	add_child(moon)
+	# Day: the sun is lit, the moon is not.
+	sun.light_energy = 1.0
+	moon.light_energy = 0.0
+	_model._lights.clear()
+	_model._process(0.016)
+	var direction: Vector3 = _model.get_toon_materials()[0].get_shader_parameter(&"light_direction")
+	assert_vector(direction).is_equal_approx(-sun.global_basis.z, Vector3.ONE * 0.001)
+	var day_tint: Color = _model.get_display().material_override.get_shader_parameter(&"light_tint")
+	assert_float(day_tint.r).is_equal_approx(1.0, 0.001)
+	# Night: the moon takes over and the picture darkens towards blue.
+	sun.light_energy = 0.0
+	moon.light_energy = 0.3
+	_model._process(0.016)
+	direction = _model.get_toon_materials()[0].get_shader_parameter(&"light_direction")
+	assert_vector(direction).is_equal_approx(-moon.global_basis.z, Vector3.ONE * 0.001)
+	var night_tint: Color = _model.get_display().material_override.get_shader_parameter(&"light_tint")
+	assert_float(night_tint.r).is_less(0.6)
+	assert_float(night_tint.b).is_greater(night_tint.r)
+	assert_float(night_tint.r).is_greater_equal(PixelModel.MIN_TINT)
+	sun.free()
+	moon.free()
+
+
 func test_emission_strength_scales_only_glowing_surfaces() -> void:
 	var before: Array[Color] = []
 	for material in _model.get_toon_materials():

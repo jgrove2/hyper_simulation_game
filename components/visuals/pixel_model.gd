@@ -137,6 +137,12 @@ enum PixelMode {
 @export var cast_shadow: bool = true
 ## Light direction used when the scene has no DirectionalLight3D.
 @export var fallback_light_direction: Vector3 = Vector3(-0.35, -0.7, -0.6)
+## Share of the scene's ambient light added to the sun or moon in the
+## picture's tint (see _light_tint).
+const AMBIENT_TINT := 0.35
+## The picture never gets darker than this, so characters stay readable at
+## night.
+const MIN_TINT := 0.22
 ## Seconds the procedural death fall takes.
 @export var death_fall_time: float = 0.35
 
@@ -442,7 +448,10 @@ var _glows: Array[Node3D] = []
 var _glow_anchors: Array[Node3D] = []
 ## Colour of the glowing material the soft glows were placed on.
 var _spot_color: Color = Color.WHITE
-var _sun: DirectionalLight3D
+## The world's DirectionalLight3Ds (sun and moon); the brightest one lights
+## the model.
+var _lights: Array[DirectionalLight3D] = []
+var _world_env: WorldEnvironment
 var _death: float = 0.0
 ## Draws a lying body this far (metres) in front of the grass it lies in.
 const RAGDOLL_GRASS_PULL := 0.35
@@ -640,23 +649,58 @@ func _resize_capture() -> void:
 
 
 func _sync_light() -> void:
-	if _sun == null or not is_instance_valid(_sun):
-		_sun = _find_sun()
-	var direction := -_sun.global_basis.z if _sun != null else fallback_light_direction
+	if _lights.is_empty() or _lights.any(func(l: DirectionalLight3D) -> bool: return not is_instance_valid(l)):
+		_find_lights()
+	var sun := _brightest_light()
+	var direction := -sun.global_basis.z if sun != null else fallback_light_direction
 	_set_shader_param(&"light_direction", direction.normalized())
+	if _display_material != null:
+		_display_material.set_shader_parameter(&"light_tint", _light_tint(sun))
 
 
-func _find_sun() -> DirectionalLight3D:
+## The lit (visible, non-zero energy) light with the most energy: the sun by
+## day, the moon by night. The first light if none is lit.
+func _brightest_light() -> DirectionalLight3D:
+	var best: DirectionalLight3D = null
+	for light in _lights:
+		if not is_instance_valid(light) or not light.visible:
+			continue
+		if best == null or light.light_energy > best.light_energy:
+			best = light
+	return best
+
+
+## How much light reaches the model's picture: white under a full sun, warm
+## and dim at dusk, cool and dark under the moon. The picture is unshaded, so
+## without this a character would glow at night.
+func _light_tint(light: DirectionalLight3D) -> Color:
+	if light == null:
+		return Color.WHITE
+	var key := light.light_color * clampf(light.light_energy, 0.0, 1.0)
+	var ambient := Color(0.35, 0.35, 0.35)
+	if is_instance_valid(_world_env) and _world_env.environment != null:
+		var env := _world_env.environment
+		ambient = env.ambient_light_color * env.ambient_light_energy
+	var tint := key + ambient * AMBIENT_TINT
+	return Color(
+		clampf(tint.r, MIN_TINT, 1.0), clampf(tint.g, MIN_TINT, 1.0), clampf(tint.b, MIN_TINT, 1.0))
+
+
+func _find_lights() -> void:
+	_lights.clear()
+	_world_env = null
 	if not is_inside_tree():
-		return null
+		return
 	var root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
-	var lights := root.find_children("*", "DirectionalLight3D", true, false)
-	for light: DirectionalLight3D in lights:
+	for light: DirectionalLight3D in root.find_children("*", "DirectionalLight3D", true, false):
 		# Only this model's own world: not the capture's, nor the private
 		# worlds of icon renders and UI previews.
-		if light.visible and not _capture.is_ancestor_of(light) and light.get_world_3d() == get_world_3d():
-			return light
-	return null
+		if not _capture.is_ancestor_of(light) and light.get_world_3d() == get_world_3d():
+			_lights.append(light)
+	for env: WorldEnvironment in root.find_children("*", "WorldEnvironment", true, false):
+		if not _capture.is_ancestor_of(env) and env.is_inside_tree() and env.get_viewport().find_world_3d() == get_world_3d():
+			_world_env = env
+			break
 
 
 # --- Pose -------------------------------------------------------------------
