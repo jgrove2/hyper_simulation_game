@@ -237,6 +237,54 @@ func test_clips_are_centred_on_the_origin() -> void:
 	# Height is untouched.
 	assert_float(centre.y).is_equal_approx(original_centre.y, 0.0001)
 
+func test_bare_jog_keeps_the_upper_body_steady() -> void:
+	# The bare jog (weapon sheathed) rocked the chest about 9 degrees side to
+	# side on every step, swinging the head across twice a second.
+	var source := AnimationLibrary.new()
+	var dir := "res://assets/characters/void_creature/animations/"
+	source.add_animation(&"jog_forward", load(dir + "jog_forward.res"))
+	source.add_animation(
+		&"armed_jog_forward", load(dir + "paragon/locomotion/armed_jog_forward.res")
+	)
+	var clean := PixelModel._make_in_place(source)
+	var raw := source.get_animation(&"jog_forward").duplicate(true) as Animation
+	var hips := raw.find_track(^"%GeneralSkeleton:Hips", Animation.TYPE_POSITION_3D)
+	PixelModel._remove_hips_drift(raw, hips)
+	PixelModel.symmetrize_gait(raw)
+	var steady := clean.get_animation(&"jog_forward")
+	assert_float(_roll_swing(raw, "UpperChest")).is_greater(7.0)
+	assert_float(_roll_swing(steady, "UpperChest")).is_less(3.0)
+	assert_float(_roll_swing(steady, "Head")).is_less(3.0)
+	# The hips keep their rock; the armed run is not touched.
+	assert_float(_roll_swing(steady, "Hips")).is_equal_approx(_roll_swing(raw, "Hips"), 0.01)
+	var armed := source.get_animation(&"armed_jog_forward").duplicate(true) as Animation
+	hips = armed.find_track(^"%GeneralSkeleton:Hips", Animation.TYPE_POSITION_3D)
+	PixelModel._remove_hips_drift(armed, hips)
+	PixelModel.symmetrize_gait(armed, true)
+	var armed_clean := clean.get_animation(&"armed_jog_forward")
+	assert_float(_roll_swing(armed_clean, "Head")).is_equal_approx(_roll_swing(armed, "Head"), 0.01)
+
+
+## Degrees between the most a bone tips to either side over a clip, from the
+## chain of rotation tracks from the hips up to it.
+func _roll_swing(clip: Animation, bone: String) -> float:
+	var chain: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]
+	chain = chain.slice(0, chain.find(bone) + 1)
+	var lo := INF
+	var hi := -INF
+	for step in 61:
+		var time := clip.length * step / 60.0
+		var basis := Basis.IDENTITY
+		for name in chain:
+			var track := clip.find_track(NodePath("%GeneralSkeleton:" + name), Animation.TYPE_ROTATION_3D)
+			if track >= 0:
+				basis = basis * Basis(clip.rotation_track_interpolate(track, time))
+		var roll := rad_to_deg(atan2(basis.y.x, basis.y.y))
+		lo = minf(lo, roll)
+		hi = maxf(hi, roll)
+	return hi - lo
+
+
 # --- Ragdoll ------------------------------------------------------------------
 
 

@@ -95,6 +95,7 @@ func _run() -> void:
 		"draw_dual": _draw_sheathe_with.bind("dual"),
 		"sword_idle": _sword_idle,
 		"sword_jog": _sword_jog,
+		"sheathed_jog": _sheathed_jog,
 		"grip_closeup": _grip_closeup,
 		"block_look_around": _block_look_around,
 		"jabs": _jabs,
@@ -498,6 +499,23 @@ func _sword_jog() -> void:
 	await _wait(2.2)
 	_move(Vector3.ZERO)
 	await _wait(0.8)
+
+
+## Jogs with the sword sheathed on the hip: the bare jog under a holstered
+## weapon. Forward away from the camera, then across it.
+func _sheathed_jog() -> void:
+	await _equip_sword(false)
+	_camera_offset = Vector3(0.0, 0.5, 1.6)
+	_controller.aim_override = Vector3.FORWARD
+	_move(Vector3.FORWARD)
+	await _wait(2.0)
+	_camera_offset = Vector3(0.0, 0.3, 1.8)
+	_controller.aim_override = Vector3.RIGHT
+	_move(Vector3.RIGHT)
+	await _wait(2.0)
+	_move(Vector3.ZERO)
+	await _wait(0.4)
+	_camera_offset = CAMERA_OFFSET
 
 
 ## Close on the sword hand: the fingers around the grip.

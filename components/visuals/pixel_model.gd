@@ -387,6 +387,16 @@ var _action_slot: int = 0
 const SYMMETRIC_GAITS: Array[StringName] = [
 	&"jog_forward", &"jog_backward", &"armed_jog_forward", &"armed_jog_backward"
 ]
+## The bare jogs (no weapon in hand, or one sheathed): their chest rocks
+## side to side with the hips' roll on every step, about 9 degrees, which
+## swings the head across a few pixels twice a second. steady_torso takes
+## most of that rocking out.
+const STEADY_TORSO_GAITS: Array[StringName] = [
+	&"jog_forward", &"jog_backward", &"jog_left", &"jog_right"
+]
+## How much of the bare jogs' side-to-side chest rock steady_torso removes
+## (0 = the clip's own, 1 = the chest held at its average lean).
+const TORSO_STEADINESS := 0.8
 ## The tree's fade runs a couple of frames behind play_action.
 const COVER_MARGIN := 0.05
 ## Seconds until the one-shot under the current one can stop (it is covered).
@@ -1177,6 +1187,8 @@ static func _make_in_place(library: AnimationLibrary) -> AnimationLibrary:
 			# The armed gaits mirror the legs only: an arm carrying a weapon is
 			# not its other arm's mirror.
 			symmetrize_gait(clip, String(clip_name).begins_with("armed_"))
+		if clip_name in STEADY_TORSO_GAITS:
+			steady_torso(clip, TORSO_STEADINESS)
 		clean.add_animation(clip_name, clip)
 	return clean
 
@@ -1234,6 +1246,63 @@ static func symmetrize_gait(clip: Animation, legs_only: bool = false) -> void:
 			else:
 				var step: Vector3 = mirrored.position_track_interpolate(other, time)
 				clip.track_set_key_value(track, key, ((value as Vector3) + step) / 2.0)
+
+
+## Takes [param amount] (0..1) of the side-to-side rock out of the upper
+## body of a gait: the spine turns against the hips' roll so the chest's
+## lean towards either side stays nearer its average over the clip, then the
+## neck does the same for the head (the clip's own neck already leans
+## against the rock, and on a steady chest would tip the head the other way).
+## The hips and legs keep their motion, and the chest its pitch and twist.
+static func steady_torso(clip: Animation, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var chain: Array[int] = []
+	for bone in [&"Hips", &"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]:
+		chain.append(clip.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D))
+	# Spine steadies the chest (up to UpperChest), Neck the head.
+	_steady_roll(clip, chain, 1, 3, amount)
+	_steady_roll(clip, chain, 4, 5, amount)
+
+
+## Turns the bone of rotation track chain[[param at]] about the model's front
+## axis so the roll of chain[[param measure]] above it keeps only
+## 1 - [param amount] of its swing about its average. Missing tracks (-1)
+## count as no rotation, except that [param at] must have one.
+static func _steady_roll(
+	clip: Animation, chain: Array[int], at: int, measure: int, amount: float
+) -> void:
+	var track := chain[at]
+	if track < 0:
+		return
+	var keys := clip.track_get_key_count(track)
+	if keys == 0:
+		return
+	var rolls: Array[float] = []
+	var mean := 0.0
+	for key in keys:
+		var roll := _chain_basis(clip, chain, measure, clip.track_get_key_time(track, key))
+		rolls.append(atan2(roll.y.x, roll.y.y))
+		mean += rolls[key]
+	mean /= keys
+	for key in keys:
+		var parent := _chain_basis(clip, chain, at - 1, clip.track_get_key_time(track, key))
+		# A turn about the model's front axis (+Z) by the roll tips the bone's
+		# up back towards the average lean; carried into the bone's frame.
+		var turn := Basis(Vector3.BACK, amount * (rolls[key] - mean))
+		var local := Basis(clip.track_get_key_value(track, key) as Quaternion)
+		var steadied := parent.inverse() * turn * parent * local
+		clip.track_set_key_value(track, key, steadied.get_rotation_quaternion())
+
+
+## Model-space rotation of chain[[param last]] at [param time]: the chain's
+## rotation tracks, from the hips up, one on the other (-1 = no rotation).
+static func _chain_basis(clip: Animation, chain: Array[int], last: int, time: float) -> Basis:
+	var basis := Basis.IDENTITY
+	for i in last + 1:
+		if chain[i] >= 0:
+			basis = basis * Basis(clip.rotation_track_interpolate(chain[i], time))
+	return basis
 
 
 ## Re-keys every bone track of [param clip] at an even number of steps
