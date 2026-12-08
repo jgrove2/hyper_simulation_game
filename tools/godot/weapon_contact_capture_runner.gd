@@ -92,8 +92,6 @@ func _arm(body: CharacterBody3D, loadout: String) -> void:
 	await _wait(0.1)
 	if loadout != "fists":
 		body.get(&"weapon_visual").draw(false)
-	else:
-		body.set(&"fists_up", true)
 	await _wait(0.3)
 
 

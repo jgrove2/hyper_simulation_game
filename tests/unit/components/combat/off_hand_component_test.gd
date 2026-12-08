@@ -3,6 +3,8 @@ extends GdUnitTestSuite
 
 const VOID := preload("res://entities/void_creature/void_creature.tscn")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
+const SPEAR := preload("res://items/weapons/generic_spear.tres")
+const HALBERD := preload("res://items/weapons/generic_halberd.tres")
 const SHIELD := preload("res://items/shields/wooden_shield.tres")
 
 
@@ -69,6 +71,38 @@ func test_rebuilding_the_model_keeps_the_shield() -> void:
 	var creature := _spawn()
 	creature.weapon_visual.draw(false)
 	creature.visual.model_scene = creature.visual.model_scene
+	assert_array(_shield_bones(creature)).contains_exactly(["LeftHand", "LeftHand"])
+	creature.free()
+
+
+func test_spear_can_block_and_halberd_returns_the_shield_to_inventory() -> void:
+	var creature := _spawn()
+	var inventory := InventoryComponent.new()
+	creature.add_child(inventory)
+	var equipment := EquipmentComponent.new()
+	equipment.inventory = inventory
+	equipment.weapon = creature.weapon
+	equipment.off_hand = creature.off_hand
+	creature.add_child(equipment)
+	creature.weapon.equip(SPEAR)
+	creature.weapon_visual.draw(false)
+	_raise_guard(creature)
+	assert_bool(creature.off_hand.blocking).is_true()
+	assert_array(_shield_bones(creature)).contains_exactly(["LeftHand", "LeftHand"])
+
+	creature.weapon.equip(HALBERD)
+	creature.weapon_visual.draw(false)
+	_block(creature)
+	assert_bool(creature.off_hand.blocking).is_false()
+	assert_array(_shield_bones(creature)).is_empty()
+	assert_object(creature.off_hand.shield).is_null()
+	assert_int(inventory.count_of(SHIELD)).is_equal(1)
+
+	creature.weapon.equip(SPEAR)
+	equipment.equip(SHIELD)
+	creature.weapon_visual.draw(false)
+	_raise_guard(creature)
+	assert_bool(creature.off_hand.blocking).is_true()
 	assert_array(_shield_bones(creature)).contains_exactly(["LeftHand", "LeftHand"])
 	creature.free()
 

@@ -10,6 +10,8 @@ const VOID_SCENE := "res://entities/void_creature/void_creature.tscn"
 const SWORD := "res://items/weapons/generic_sword.tres"
 const SHIELD := "res://items/shields/wooden_shield.tres"
 const DAGGER := "res://items/weapons/generic_dagger.tres"
+const SPEAR := "res://items/weapons/generic_spear.tres"
+const HALBERD := "res://items/weapons/generic_halberd.tres"
 ## Saved frames per second of game time (the run is at --fixed-fps 60).
 const FRAME_STEP := 4
 ## Where the camera sits, from the void, and where it looks.
@@ -97,10 +99,12 @@ func _run() -> void:
 		"block_look_around": _block_look_around,
 		"jabs": _jabs,
 		"fist_parry": _fist_parry,
-		"fists_stance": _fists_stance,
-		"fists_holster": _fists_holster,
 		"side_idle": _side_idle,
 		"heavies": _heavies,
+		"spear_attacks": _polearm_attacks.bind(SPEAR, false),
+		"halberd_attacks": _polearm_attacks.bind(HALBERD, false),
+		"spear_attacks_front": _polearm_attacks.bind(SPEAR, true),
+		"halberd_attacks_front": _polearm_attacks.bind(HALBERD, true),
 	}
 	# raw_<clip>: one clip straight on the model (combat library name, or a
 	# path under animations/ given as raw_<folder>~<file> without .res).
@@ -266,6 +270,30 @@ func _equip_sword(drawn: bool, shield: bool = false) -> void:
 
 
 # --- Scenarios --------------------------------------------------------------
+
+
+## A polearm drawn: two light thrusts, then a held heavy. [param front]: the
+## void faces partly toward the camera (from its front right).
+func _polearm_attacks(path: String, front: bool) -> void:
+	# Pulled back so the whole pole stays in frame.
+	_camera_offset = CAMERA_OFFSET * 1.45
+	if front:
+		var toward := Vector3(CAMERA_OFFSET.x, 0, CAMERA_OFFSET.z).normalized()
+		_controller.aim_override = toward.rotated(Vector3.UP, deg_to_rad(35.0))
+		await _wait(1.2)
+	var data := load(path) as WeaponData
+	var skills: Array[StringName] = [data.required_skill]
+	_void.get(&"weapon").known_skills = skills
+	_void.get(&"weapon").equip(data)
+	await _wait(0.1)
+	_void.get(&"weapon_visual").draw(false)
+	await _wait(0.6)
+	for i in 2:
+		await _tap_attack()
+		await _wait(0.85)
+	await _tap_attack(0.9)
+	await _wait(1.3)
+	_camera_offset = CAMERA_OFFSET
 
 
 func _idle() -> void:
@@ -522,40 +550,11 @@ func _heavies() -> void:
 		await _wait(1.1)
 
 
-## Side-on, close: loose idle, then the fists raised, then holstered.
+## Side-on, close: the generic idle.
 func _side_idle() -> void:
 	_camera_offset = Vector3(0.0, 0.0, 2.4)
-	await _wait(1.2)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
 	await _wait(2.0)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(1.5)
 	_camera_offset = CAMERA_OFFSET
-
-
-## Bare hands: the weapon key raises the fists, then holsters them again.
-func _fists_holster() -> void:
-	await _wait(0.8)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(2.0)
-	_controller.toggle_weapon_override = true
-	await _wait(0.1)
-	_controller.toggle_weapon_override = false
-	await _wait(1.5)
-
-
-## Bare hands: loose idle, a jab (the guard comes up), then the guard
-## relaxing back to the loose idle after the combat stance time.
-func _fists_stance() -> void:
-	await _wait(1.0)
-	await _tap_attack()
-	await _wait(6.5)
 
 
 ## Unarmed light attacks only, tapped in a row.

@@ -49,6 +49,13 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_left_heavy.res" id="64_hit_left_heavy"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/hit_right_heavy.res" id="65_hit_right_heavy"]
 
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/polearm_ready.res" id="polearm_ready"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/polearm_thrust.res" id="polearm_thrust"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/spear_heavy_thrust.res" id="spear_heavy_thrust"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_ready.res" id="halberd_ready"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_thrust.res" id="halberd_thrust"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_heavy_sweep.res" id="halberd_heavy_sweep"]
+
 [resource]
 _data = {
 &"dagger_stab": ExtResource("11_dagger_stab"),
@@ -98,5 +105,11 @@ _data = {
 &"sword_swing_a": ExtResource("19_sword_swing_a"),
 &"sword_swing_b": ExtResource("20_sword_swing_b"),
 &"sword_swing_c": ExtResource("21_sword_swing_c"),
-&"thrust": ExtResource("18_thrust")
+&"thrust": ExtResource("18_thrust"),
+&"polearm_ready": ExtResource("polearm_ready"),
+&"polearm_thrust": ExtResource("polearm_thrust"),
+&"spear_heavy_thrust": ExtResource("spear_heavy_thrust"),
+&"halberd_ready": ExtResource("halberd_ready"),
+&"halberd_thrust": ExtResource("halberd_thrust"),
+&"halberd_heavy_sweep": ExtResource("halberd_heavy_sweep")
 }

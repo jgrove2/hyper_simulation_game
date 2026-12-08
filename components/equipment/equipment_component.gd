@@ -4,8 +4,9 @@ extends Node
 ##
 ## MAIN_HAND is the WeaponComponent's weapon: equipping a WeaponData calls
 ## [method WeaponComponent.equip], and an empty main hand means fists.
-## OFF_HAND is the OffHandComponent's shield the same way: a ShieldData goes
-## through [method OffHandComponent.equip]. A newly equipped weapon or shield
+## OFF_HAND holds a shield or an off-hand weapon. Equipping a two-handed
+## weapon reserves both hands and returns off-hand gear to the bag.
+## A newly equipped weapon or shield
 ## goes on holstered (the wearer's WeaponVisualComponent, when it has one, is
 ## sheathed first; the shield follows it onto the back). Every other slot
 ## holds an EquipmentData, and so does OFF_HAND on a wearer without an
@@ -21,7 +22,7 @@ enum Slot { MAIN_HAND, OFF_HAND, HEAD, BODY, HANDS, LEGS, FEET, CLOAK }
 
 @export var inventory: InventoryComponent
 @export var weapon: WeaponComponent
-## Holds the OFF_HAND shield. Optional: defaults to the wearer's
+## Holds the off-hand gear. Optional: defaults to the wearer's
 ## OffHandComponent child, if it has one.
 @export var off_hand: OffHandComponent
 ## Receives the armor of worn items. Optional.
@@ -35,7 +36,7 @@ var _worn: Dictionary[int, ItemData] = {}
 ## The hurtbox's own armor before equipment (natural armor).
 var _base_armor: float = 0.0
 var _last_weapon: WeaponData
-var _last_shield: ShieldData
+var _last_off_hand: ItemData
 
 
 static func slot_name(slot: Slot) -> String:
@@ -68,38 +69,56 @@ func _ready() -> void:
 	if off_hand == null and wearer != null:
 		off_hand = wearer.get_node_or_null(^"OffHandComponent") as OffHandComponent
 	if off_hand != null:
-		_last_shield = off_hand.shield
-		off_hand.shield_changed.connect(_on_shield_changed)
+		_last_off_hand = get_equipped(Slot.OFF_HAND)
+		off_hand.shield_changed.connect(func(_shield: ShieldData) -> void: _on_off_hand_changed())
+		off_hand.weapon_changed.connect(func(_weapon: WeaponData) -> void: _on_off_hand_changed())
 
 
 func get_equipped(slot: Slot) -> ItemData:
 	if slot == Slot.MAIN_HAND:
 		return weapon.weapon if weapon != null else null
 	if slot == Slot.OFF_HAND and off_hand != null:
-		return off_hand.shield
+		return off_hand.shield if off_hand.shield != null else off_hand.weapon
 	return _worn.get(slot)
 
 
 func is_equipped(item: ItemData) -> bool:
 	var slot := slot_for(item)
-	return slot != -1 and get_equipped(slot) == item
+	return slot != -1 and (get_equipped(slot) == item or get_equipped(Slot.OFF_HAND) == item)
+
+
+func is_off_hand_locked() -> bool:
+	return weapon != null and _requires_both_hands(weapon.weapon)
+
+
+## Daggers can be dragged to the off hand. Equipping one without a target
+## uses its usual main-hand slot.
+func can_equip_into(item: ItemData, slot: int) -> bool:
+	if slot == Slot.OFF_HAND and is_off_hand_locked():
+		return false
+	if slot == Slot.OFF_HAND and off_hand != null and item is WeaponData:
+		var blade := item as WeaponData
+		return not blade.two_handed and not blade.dual_wield_light_attacks.is_empty()
+	return slot != -1 and slot_for(item) == slot and _fits(slot, item)
 
 
 ## Puts [param item] in its slot. Takes one from the inventory if it is
 ## there; the item it replaces goes into the inventory. Returns success.
 func equip(item: ItemData) -> bool:
 	var slot := slot_for(item)
-	if slot == -1:
-		return false
-	if not _fits(slot, item):
+	if not can_equip_into(item, slot):
 		return false
 	if get_equipped(slot) == item:
 		return true
+	if _requires_both_hands(item) and not _can_stow_hands(_last_bag_slot(item)):
+		return false
 	if inventory != null and inventory.has_item(item):
 		inventory.remove_item(item, 1)
 	# A weapon or shield swap goes straight to the new one, never through an
 	# empty hand.
 	_take_off(slot, true, not _is_hand(slot))
+	if _requires_both_hands(item):
+		_take_off(Slot.OFF_HAND, true, true)
 	_put_on(slot, item)
 	return true
 
@@ -107,21 +126,25 @@ func equip(item: ItemData) -> bool:
 ## Equips the item in inventory cell [param index]. Whatever the slot held
 ## goes into that cell if it emptied, else anywhere in the bag (the
 ## inventory screen's drag from the grid onto a slot). Returns success.
-func equip_from_slot(index: int) -> bool:
+func equip_from_slot(index: int, target_slot: int = -1) -> bool:
 	if inventory == null:
 		return false
 	var stack := inventory.get_slot(index)
 	if stack == null:
 		return false
 	var item := stack.item
-	var slot := slot_for(item)
-	if slot == -1 or not _fits(slot, item):
+	var slot := slot_for(item) if target_slot == -1 else target_slot
+	if not can_equip_into(item, slot):
+		return false
+	if _requires_both_hands(item) and not _can_stow_hands(index):
 		return false
 	inventory.remove_from_slot(index, 1)
 	var old := _take_off(slot, false, not _is_hand(slot))
 	_put_on(slot, item)
 	if old != null:
 		inventory.add_item_at(index, old, 1)
+	if _requires_both_hands(item):
+		_take_off(Slot.OFF_HAND, true, true)
 	return true
 
 
@@ -142,10 +165,9 @@ func unequip_to(slot: Slot, index: int) -> ItemData:
 	if inventory == null:
 		return null
 	var target := inventory.get_slot(index)
-	if target != null and slot_for(target.item) == slot:
+	if target != null and can_equip_into(target.item, slot):
 		var worn := get_equipped(slot)
-		equip_from_slot(index)
-		return worn
+		return worn if equip_from_slot(index, slot) else null
 	var item := _take_off(slot, false, true)
 	if item != null:
 		inventory.add_item_at(index, item, 1)
@@ -175,10 +197,13 @@ func _put_on(slot: Slot, item: ItemData) -> void:
 		_last_weapon = item as WeaponData
 		_sheathe_wearer()
 		weapon.equip(item as WeaponData)
-	elif _is_shield_hand(slot):
-		_last_shield = item as ShieldData
+	elif _uses_off_hand_component(slot):
+		_last_off_hand = item
 		_sheathe_wearer()
-		off_hand.equip(item as ShieldData)
+		if item is ShieldData:
+			off_hand.equip(item as ShieldData)
+		else:
+			off_hand.equip_weapon(item as WeaponData)
 	else:
 		_worn[slot] = item
 		_update_armor()
@@ -196,10 +221,13 @@ func _take_off(slot: Slot, to_inventory: bool, clear_hand: bool) -> ItemData:
 		if clear_hand:
 			_last_weapon = null
 			weapon.unequip()
-	elif _is_shield_hand(slot):
+	elif _uses_off_hand_component(slot):
 		if clear_hand:
-			_last_shield = null
-			off_hand.unequip()
+			_last_off_hand = null
+			if item is ShieldData:
+				off_hand.unequip()
+			else:
+				off_hand.equip_weapon(null)
 	else:
 		_worn.erase(slot)
 		_update_armor()
@@ -216,10 +244,10 @@ func _take_off(slot: Slot, to_inventory: bool, clear_hand: bool) -> ItemData:
 ## Whether [param slot] is held by a component (WeaponComponent or
 ## OffHandComponent) rather than stored here.
 func _is_hand(slot: int) -> bool:
-	return slot == Slot.MAIN_HAND or _is_shield_hand(slot)
+	return slot == Slot.MAIN_HAND or _uses_off_hand_component(slot)
 
 
-func _is_shield_hand(slot: int) -> bool:
+func _uses_off_hand_component(slot: int) -> bool:
 	return slot == Slot.OFF_HAND and off_hand != null
 
 
@@ -232,6 +260,40 @@ func _fits(slot: int, item: ItemData) -> bool:
 	if slot == Slot.OFF_HAND:
 		return item is ShieldData if off_hand != null else item is EquipmentData
 	return true
+
+
+func _requires_both_hands(item: ItemData) -> bool:
+	return item is WeaponData and (item as WeaponData).two_handed
+
+
+func _last_bag_slot(item: ItemData) -> int:
+	if inventory != null:
+		for index in range(inventory.get_slot_count() - 1, -1, -1):
+			var stack := inventory.get_slot(index)
+			if stack != null and stack.holds(item):
+				return index
+	return -1
+
+
+## Reserve space for the displaced gear before changing equipment. Weapons
+## and shields occupy a cell each, and bags without a fixed size can grow.
+func _can_stow_hands(vacating_index: int, include_main_hand: bool = true) -> bool:
+	var held := get_equipped(Slot.OFF_HAND)
+	if held == null:
+		return true
+	if inventory == null or not inventory.accepts_item(held):
+		return false
+	var main := get_equipped(Slot.MAIN_HAND) if include_main_hand else null
+	if main != null and not inventory.accepts_item(main):
+		return false
+	if not inventory.fixed_size:
+		return true
+	var free_cells := 0
+	for index in inventory.get_slot_count():
+		var stack := inventory.get_slot(index)
+		if stack == null or (index == vacating_index and stack.count == 1):
+			free_cells += 1
+	return free_cells >= (2 if main != null else 1)
 
 
 ## A newly equipped weapon or shield goes on holstered.
@@ -256,13 +318,15 @@ func _on_weapon_changed(_active: WeaponData) -> void:
 	if weapon.weapon == _last_weapon:
 		return
 	_last_weapon = weapon.weapon
+	if is_off_hand_locked() and _can_stow_hands(-1, false):
+		_take_off(Slot.OFF_HAND, true, true)
 	equipment_changed.emit(Slot.MAIN_HAND, weapon.weapon)
 
 
-## Someone set the shield directly on the OffHandComponent. Report it like
-## [method _on_weapon_changed].
-func _on_shield_changed(_shield: ShieldData) -> void:
-	if off_hand.shield == _last_shield:
+## Someone set off-hand gear directly on the OffHandComponent.
+func _on_off_hand_changed() -> void:
+	var equipped := get_equipped(Slot.OFF_HAND)
+	if equipped == _last_off_hand:
 		return
-	_last_shield = off_hand.shield
-	equipment_changed.emit(Slot.OFF_HAND, off_hand.shield)
+	_last_off_hand = equipped
+	equipment_changed.emit(Slot.OFF_HAND, equipped)

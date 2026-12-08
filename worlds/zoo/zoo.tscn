@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://entities/creatures/deer/deer.tscn" id="deer"]
 [ext_resource type="PackedScene" path="res://entities/characters/void_npc/void_dummy_female.tscn" id="dummy"]
 [ext_resource type="Script" uid="uid://c05j72e2fy76x" path="res://worlds/shared/grass/grass_field.gd" id="grass"]
+[ext_resource type="Resource" path="res://items/weapons/generic_halberd.tres" id="halberd"]
+[ext_resource type="Resource" path="res://items/weapons/iron_longsword.tres" id="longsword"]
 [ext_resource type="Shader" uid="uid://b6s7htxy3dpxc" path="res://worlds/shared/grass/ground.gdshader" id="ground_shader"]
 [ext_resource type="Resource" path="res://items/equipment/leather_boots.tres" id="leather_boots"]
 [ext_resource type="Resource" path="res://items/equipment/leather_cap.tres" id="leather_cap"]
@@ -184,6 +186,14 @@ item = ExtResource("spear")
 [node name="ShieldPickup" parent="TrainingGround/Display" unique_id=75623054 instance=ExtResource("pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.6, -1.5)
 item = ExtResource("shield")
+
+[node name="HalberdPickup" parent="TrainingGround/Display" instance=ExtResource("pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.6, -1.5)
+item = ExtResource("halberd")
+
+[node name="LongswordPickup" parent="TrainingGround/Display" instance=ExtResource("pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.6, -1.5)
+item = ExtResource("longsword")
 
 [node name="PotionPickup" parent="TrainingGround/Display" unique_id=1466100186 instance=ExtResource("pickup")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.6, -1.5)

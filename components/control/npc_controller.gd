@@ -462,7 +462,7 @@ func _update_parry_press(delta: float) -> void:
 ## Shield guard: raised between its own swings when [param wanted], decided
 ## once per stretch by block_chance; dropped when tired.
 func _update_guard(wanted: bool) -> void:
-	var has_shield := off_hand != null and off_hand.shield != null
+	var has_shield := off_hand != null and off_hand.has_usable_shield()
 	var rested := stamina.current_stamina >= stamina.max_stamina * guard_min_stamina
 	if not (wanted and has_shield and rested and target != null):
 		_guard_up = false

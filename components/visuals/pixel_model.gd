@@ -952,20 +952,12 @@ func _update_locomotion(delta: float) -> void:
 ## Sets one copy of the move nodes (see _add_move_nodes).
 func _set_move(tree: AnimationTree, move: String, armed_body: float, stance: float) -> void:
 	tree.set("parameters/%s/blend_position" % move, locomotion_blend)
-	if has_fists_stance():
-		tree.set("parameters/%s_fists/blend_position" % move, locomotion_blend)
-		tree.set("parameters/%s_bare/blend_amount" % move, stance)
 	if not has_armed_locomotion():
 		return
 	for space in ["_armed", "_combat"]:
 		tree.set("parameters/%s%s/blend_position" % [move, space], locomotion_blend)
 	tree.set("parameters/%s_stance/blend_amount" % move, stance)
 	tree.set("parameters/%s_mix/blend_amount" % move, armed_body)
-
-
-## Whether the locomotion has a bare-handed guard stance (fists_combat_idle).
-func has_fists_stance() -> bool:
-	return _locomotion_clips != null and _locomotion_clips.has_animation(&"fists_combat_idle")
 
 
 ## Whether the locomotion has the whole-body armed set (armed_jog_forward).
@@ -977,11 +969,6 @@ func has_armed_locomotion() -> bool:
 ## its combat stance for combat_stance_time, then eases back to at ease.
 func notify_combat() -> void:
 	_combat_left = combat_stance_time
-
-
-## Back to at ease at once (the fists holstered).
-func end_combat() -> void:
-	_combat_left = 0.0
 
 
 ## Runs the AnimationTrees [param delta] seconds of this body's own time (they
@@ -1286,14 +1273,6 @@ func _make_move_space(
 func _add_move_nodes(root: AnimationNodeBlendTree, move: String) -> StringName:
 	root.add_node(StringName(move), _make_move_space())
 	var bare := StringName(move)
-	# Bare hands: the guard (fists_combat_idle) fades in over the loose idle
-	# in the combat stance.
-	if has_fists_stance():
-		root.add_node(StringName(move + "_fists"), _make_move_space(&"fists_combat_idle"))
-		root.add_node(StringName(move + "_bare"), AnimationNodeBlend2.new())
-		root.connect_node(StringName(move + "_bare"), 0, StringName(move))
-		root.connect_node(StringName(move + "_bare"), 1, StringName(move + "_fists"))
-		bare = StringName(move + "_bare")
 	if not has_armed_locomotion():
 		return bare
 	var idle := &"armed_idle" if _locomotion_clips.has_animation(&"armed_idle") else &"idle"

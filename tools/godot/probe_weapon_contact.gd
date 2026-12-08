@@ -5,7 +5,7 @@ extends SceneTree
 ##   timeout 300 $GODOT_BIN --headless --path . --fixed-fps 60 \
 ##     -s res://tools/godot/probe_weapon_contact.gd -- <weapon> [distance ...]
 ##
-## <weapon>: sword, dagger, spear or fists. Prints, per attack, the blade's
+## <weapon>: sword, dagger, spear, halberd, longsword or fists. Per attack, prints the blade's
 ## furthest reach (metres from the attacker, flat) and turn (degrees either
 ## side of the aim) over its active frames, and per distance whether a
 ## victim straight ahead was hit, where and how high.

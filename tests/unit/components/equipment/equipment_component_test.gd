@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 const FISTS := preload("res://items/weapons/fists.tres")
 const SWORD := preload("res://items/weapons/generic_sword.tres")
 const SPEAR := preload("res://items/weapons/generic_spear.tres")
+const HALBERD := preload("res://items/weapons/generic_halberd.tres")
 const CAP := preload("res://items/equipment/leather_cap.tres")
 const VEST := preload("res://items/equipment/leather_vest.tres")
 const POTION := preload("res://items/consumables/health_potion.tres")
@@ -158,6 +159,26 @@ func test_equip_from_slot_puts_old_item_in_that_cell() -> void:
 	assert_bool(_equipment.equip_from_slot(9)).is_true()
 	assert_object(_weapon.weapon).is_same(SPEAR)
 	assert_object(_inventory.get_slot(9).item).is_same(SWORD)
+
+
+func test_two_handed_swap_needs_room_for_both_displaced_items() -> void:
+	_equipment.equip(SWORD)
+	_equipment.equip(SHIELD)
+	_inventory.fixed_size = true
+	_inventory.add_item_at(0, HALBERD)
+	for index in range(1, _inventory.get_slot_count()):
+		_inventory.add_item_at(index, SWORD)
+	assert_bool(_equipment.equip_from_slot(0)).is_false()
+	assert_object(_weapon.weapon).is_same(SWORD)
+	assert_object(_off_hand.shield).is_same(SHIELD)
+	assert_object(_inventory.get_slot(0).item).is_same(HALBERD)
+
+	_inventory.remove_from_slot(1)
+	assert_bool(_equipment.equip_from_slot(0)).is_true()
+	assert_object(_weapon.weapon).is_same(HALBERD)
+	assert_object(_off_hand.shield).is_null()
+	assert_object(_inventory.get_slot(0).item).is_same(SWORD)
+	assert_object(_inventory.get_slot(1).item).is_same(SHIELD)
 
 
 func test_unequip_to_a_cell() -> void:

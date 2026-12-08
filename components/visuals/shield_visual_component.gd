@@ -20,6 +20,7 @@ var _flinch_left: float = 0.0
 func _ready() -> void:
 	model.models_rebuilt.connect(rebuild)
 	off_hand.shield_changed.connect(func(_s: ShieldData) -> void: rebuild())
+	off_hand.availability_changed.connect(func(_available: bool) -> void: _place())
 	off_hand.blocking_changed.connect(_on_blocking_changed)
 	off_hand.hit_blocked.connect(_on_hit_blocked)
 	weapon_visual.drawn_changed.connect(func(_d: bool) -> void: _place())
@@ -113,24 +114,26 @@ func _build_rig(root: Node3D, for_capture: bool, data: ShieldData) -> Rig:
 
 
 func _place() -> void:
+	var held := weapon_visual.drawn and off_hand.has_usable_shield()
 	for rig in _rigs:
 		# A model rebuild frees the nodes before rebuild() runs.
 		if not is_instance_valid(rig.shield):
 			continue
-		var parent: Node3D = rig.hand if weapon_visual.drawn else rig.holster
+		var parent: Node3D = rig.hand if held else rig.holster
 		if rig.shield.get_parent() != parent:
 			rig.shield.reparent(parent, false)
-		rig.shield.transform = rig.hand_offset if weapon_visual.drawn else rig.holster_offset
+		rig.shield.transform = rig.hand_offset if held else rig.holster_offset
 	_update_hand()
 
 
 ## The left hand closes on the shield's handle while it is on the arm, and
 ## opens again when the shield leaves it.
 func _update_hand() -> void:
-	var held := weapon_visual.drawn and not _rigs.is_empty()
+	var held := weapon_visual.drawn and off_hand.has_usable_shield() and not _rigs.is_empty()
 	if held or model.has_shield_in_hand:
 		model.has_shield_in_hand = held
-		model.set_fist(&"Left", held, true)
+		var gripping := weapon_visual.is_gripping_with_both_hands()
+		model.set_fist(&"Left", held or gripping, true)
 
 
 func _on_blocking_changed(blocking: bool) -> void:

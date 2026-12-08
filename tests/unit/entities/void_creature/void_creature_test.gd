@@ -534,37 +534,26 @@ func test_contact_shadow_sits_on_the_ground_under_the_feet() -> void:
 # --- Fists --------------------------------------------------------------------
 
 
-func test_weapon_key_raises_and_holsters_bare_fists() -> void:
+func test_weapon_key_keeps_generic_idle_until_a_weapon_is_equipped() -> void:
 	var creature := _spawn(VOID)
 	var brain := _brain(creature)
-	_step(creature, 5)
-	assert_bool(creature.fists_up).is_false()
-	assert_float(creature.visual.combat_stance).is_equal(0.0)
 	brain.toggle_weapon_override = true
 	_step(creature, 1)
 	brain.toggle_weapon_override = false
-	# Raised: the guard comes up, fists clenched, and it stays (no decay).
-	assert_bool(creature.fists_up).is_true()
-	creature.visual.combat_stance_time = 0.5
-	_step(creature, 120)
-	assert_float(creature.visual.combat_stance).is_equal(1.0)
-	# Holstered: the stance ends at once, however long was left.
-	brain.toggle_weapon_override = true
-	_step(creature, 1)
-	brain.toggle_weapon_override = false
-	assert_bool(creature.fists_up).is_false()
 	_step(creature, 60)
+	assert_str(String(creature.visual.state)).is_equal("idle")
 	assert_float(creature.visual.combat_stance).is_equal(0.0)
-	creature.free()
-
-
-func test_wielding_a_weapon_drops_the_raised_fists() -> void:
-	var creature := _spawn(VOID)
-	_brain(creature)
-	creature.fists_up = true
 	creature.weapon.equip(SWORD)
-	_step(creature, 2)
-	assert_bool(creature.fists_up).is_false()
+	assert_bool(creature.weapon_visual.drawn).is_false()
+	brain.toggle_weapon_override = true
+	_step(creature, 1)
+	brain.toggle_weapon_override = false
+	assert_bool(creature.weapon_visual.is_drawing()).is_true()
+	for i in 120:
+		_step(creature, 1)
+		creature.weapon_visual._process(1.0 / 60.0)
+	assert_bool(creature.weapon_visual.drawn).is_true()
+	assert_float(creature.visual.combat_stance).is_equal(0.0)
 	creature.free()
 
 

@@ -7,6 +7,8 @@ const WEAPONS := {
 	"sword": "res://items/weapons/generic_sword.tres",
 	"dagger": "res://items/weapons/generic_dagger.tres",
 	"spear": "res://items/weapons/generic_spear.tres",
+	"halberd": "res://items/weapons/generic_halberd.tres",
+	"longsword": "res://items/weapons/iron_longsword.tres",
 	"fists": "res://items/weapons/fists.tres",
 }
 

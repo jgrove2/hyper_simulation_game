@@ -77,8 +77,9 @@ func show_creature(creature: VoidCreature) -> void:
 	source = creature
 	if creature == null:
 		return
-	# The screen only resyncs on main-hand changes; follow the shield here.
+	# The screen resyncs the main hand. Follow the off-hand equipment here.
 	creature.off_hand.shield_changed.connect(_on_source_shield_changed)
+	creature.off_hand.weapon_changed.connect(_on_source_off_weapon_changed)
 	_show_body(creature.data, creature.appearance, start_yaw)
 	sync_weapon()
 	sync_clothing()
@@ -97,6 +98,7 @@ func show_loadout(loadout: Loadout) -> void:
 		return
 	body.weapon.unequip()
 	body.off_hand.unequip()
+	body.off_hand.equip_weapon(null)
 	for slot: int in EquipmentComponent.Slot.values():
 		body.clothing.set_worn(slot, null)
 	for item in loadout.equipped:
@@ -143,6 +145,7 @@ func sync_weapon() -> void:
 		return
 	body.weapon.equip(source.weapon.weapon)
 	body.off_hand.equip(source.off_hand.shield)
+	body.off_hand.equip_weapon(source.off_hand.weapon)
 	if source.weapon_visual.drawn != body.weapon_visual.drawn:
 		if source.weapon_visual.drawn:
 			body.weapon_visual.draw(false)
@@ -165,6 +168,11 @@ func clear() -> void:
 		and source.off_hand.shield_changed.is_connected(_on_source_shield_changed)
 	):
 		source.off_hand.shield_changed.disconnect(_on_source_shield_changed)
+	if (
+		is_instance_valid(source)
+		and source.off_hand.weapon_changed.is_connected(_on_source_off_weapon_changed)
+	):
+		source.off_hand.weapon_changed.disconnect(_on_source_off_weapon_changed)
 	if body != null:
 		_viewport.remove_child(body)
 		body.queue_free()
@@ -178,6 +186,10 @@ func turn(radians: float) -> void:
 
 
 func _on_source_shield_changed(_shield: ShieldData) -> void:
+	sync_weapon()
+
+
+func _on_source_off_weapon_changed(_weapon: WeaponData) -> void:
 	sync_weapon()
 
 

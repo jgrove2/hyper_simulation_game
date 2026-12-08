@@ -112,6 +112,10 @@ static func get_hold_time(anim: AttackAnimation) -> float:
 
 
 func _ready() -> void:
+	# The playback speed is calculated for this frame's delta, so the model
+	# must advance after the animator sets it.
+	if model != null:
+		process_priority = model.process_priority - 1
 	if attack != null:
 		attack.attack_started.connect(_on_attack_started)
 		attack.struck.connect(_on_struck)
@@ -277,13 +281,18 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 	current = null
 	var data := weapon.get_active_weapon() if weapon != null else null
 	# Dual wielding: a weapon in the off hand brings its two-handed set.
-	var off_weapon := off_hand.weapon if off_hand != null else null
+	var off_weapon := off_hand.weapon if off_hand != null and off_hand.is_available() else null
 	var lights: Array[AttackAnimation] = []
 	var heavy_attack: AttackAnimation = null
 	if data != null:
 		lights = data.light_attacks
 		heavy_attack = data.heavy_attack
-	if data != null and off_weapon != null and not off_weapon.dual_wield_light_attacks.is_empty():
+	if (
+		data != null
+		and data.use_off_hand_attacks
+		and off_weapon != null
+		and not off_weapon.dual_wield_light_attacks.is_empty()
+	):
 		lights = off_weapon.dual_wield_light_attacks
 		if off_weapon.dual_wield_heavy_attack != null:
 			heavy_attack = off_weapon.dual_wield_heavy_attack
@@ -296,8 +305,13 @@ func _on_attack_started(kind: WeaponComponent.AttackKind) -> void:
 					current = data.heavy_attack_alt
 			# A shield on the arm can bring its own heavy (one that keeps the
 			# shield tucked in).
-			var shield := off_hand.shield if off_hand != null else null
-			if shield != null and shield.heavy_attack != null and data.model_scene != null:
+			var shield := off_hand.shield if off_hand != null and off_hand.has_usable_shield() else null
+			if (
+				data.use_off_hand_attacks
+				and shield != null
+				and shield.heavy_attack != null
+				and data.model_scene != null
+			):
 				current = shield.heavy_attack
 		elif not lights.is_empty():
 			if _idle_time > combo_reset_time:
@@ -352,21 +366,20 @@ func _stop() -> void:
 	animation_changed.emit(null)
 
 
-## Hands clenched for all melee: a swing, a guard, and the combat stance
-## after them. Bare hands close both; with a weapon the other hand closes
-## too when nothing is in it (no shield, off-hand weapon or two-hander), the
-## weapon hand being WeaponVisualComponent's.
+## Clench bare hands during melee actions. With a weapon, the free hand also
+## stays closed during the combat stance. WeaponVisualComponent handles the
+## weapon grip.
 func _update_fists() -> void:
 	if model == null or weapon == null:
 		return
 	var data := weapon.get_active_weapon()
+	var armed := data != null and data.model_scene != null
 	var fighting := (
 		(attack != null and attack.is_busy())
 		or (parry != null and parry.is_busy())
 		or (off_hand != null and off_hand.blocking)
-		or model.combat_stance > 0.05
+		or (armed and model.combat_stance > 0.05)
 	)
-	var armed := data != null and data.model_scene != null
 	var free_hand := (
 		not armed
 		or not (
@@ -408,7 +421,7 @@ func _on_parry_started() -> void:
 	# A raised shield shows its own guard (ShieldVisualComponent).
 	if (
 		model == null
-		or (off_hand != null and off_hand.shield != null)
+		or (off_hand != null and off_hand.has_usable_shield())
 		or not model.has_action(parry_clip)
 	):
 		return

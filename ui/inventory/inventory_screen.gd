@@ -134,6 +134,8 @@ func select_index(index: int) -> void:
 
 ## Double-click / Enter: use or equip a bag item, take off a worn one.
 func activate_cell(cell: InventoryCell) -> void:
+	if cell.locked:
+		return
 	select_cell(cell)
 	if cell.kind == InventoryCell.Kind.EQUIPMENT:
 		unequip_slot(cell.index)
@@ -144,7 +146,7 @@ func activate_cell(cell: InventoryCell) -> void:
 ## Uses (consumable) or equips (weapon, armour) the selected bag item, or
 ## takes off the selected worn one.
 func use_selected() -> bool:
-	if selected == null:
+	if selected == null or selected.locked:
 		return false
 	if selected.kind == InventoryCell.Kind.EQUIPMENT:
 		return unequip_slot(selected.index) != null
@@ -160,7 +162,7 @@ func use_selected() -> bool:
 
 ## Drops one of the selected item (bag) or the selected worn item.
 func drop_selected() -> ItemPickup:
-	if selected == null:
+	if selected == null or selected.locked:
 		return null
 	if selected.kind == InventoryCell.Kind.BAG:
 		return _drop_from_bag(selected.index, 1)
@@ -175,13 +177,17 @@ func unequip_slot(slot: EquipmentComponent.Slot) -> ItemData:
 
 ## Whether [param data] may be dropped on [param target].
 func can_drop(data: Variant, target: InventoryCell) -> bool:
-	if not data is InventoryDragData or _get_dragged_item(data) == null:
+	if target.locked or not data is InventoryDragData or _get_dragged_item(data) == null:
 		return false
 	var drag := data as InventoryDragData
 	if target.kind == InventoryCell.Kind.BAG:
 		return true
 	# Onto an equipment slot: only from the bag, and only what fits there.
-	return drag.is_from_bag() and EquipmentComponent.slot_for(_get_dragged_item(drag)) == target.index
+	return (
+		drag.is_from_bag()
+		and equipment != null
+		and equipment.can_equip_into(_get_dragged_item(drag), target.index)
+	)
 
 
 func handle_drop(data: Variant, target: InventoryCell) -> bool:
@@ -190,7 +196,7 @@ func handle_drop(data: Variant, target: InventoryCell) -> bool:
 	var drag := data as InventoryDragData
 	var ok := false
 	if target.kind == InventoryCell.Kind.EQUIPMENT:
-		ok = equipment.equip_from_slot(drag.index)
+		ok = equipment.equip_from_slot(drag.index, target.index)
 	elif drag.is_from_bag():
 		ok = inventory.move_slot(drag.index, target.index)
 	else:
@@ -245,12 +251,26 @@ func refresh() -> void:
 	weight_label.text = _weight_text(inventory, "overloaded: slower stamina")
 	for slot in slot_cells:
 		var item := equipment.get_equipped(slot) if equipment != null else null
-		slot_cells[slot].show_item(item, 1, _get_slot_caption(slot))
+		var reserved := (
+			slot == EquipmentComponent.Slot.OFF_HAND
+			and equipment != null
+			and equipment.is_off_hand_locked()
+		)
+		if reserved:
+			item = equipment.get_equipped(EquipmentComponent.Slot.MAIN_HAND)
+		var cell := slot_cells[slot]
+		cell.show_item(item, 1, _get_slot_caption(slot))
+		cell.set_locked(reserved)
+		cell.set_selected(cell == selected)
 	_refresh_details()
 
 
 func _get_hint() -> String:
 	return "Drag items between the bag and your slots. Drag one off the panel to drop it."
+
+
+func get_cell_item(cell: InventoryCell) -> ItemData:
+	return null if is_instance_valid(cell) and cell.locked else super(cell)
 
 
 func _refresh_details() -> void:
@@ -269,7 +289,7 @@ func _refresh_details() -> void:
 	elif item is ConsumableData:
 		use_button.text = (item as ConsumableData).use_verb
 		use_button.disabled = false
-	elif equipment != null and EquipmentComponent.can_equip(item):
+	elif equipment != null and equipment.can_equip_into(item, EquipmentComponent.slot_for(item)):
 		use_button.text = "Equip"
 		use_button.disabled = false
 

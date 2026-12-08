@@ -1047,7 +1047,6 @@ writes, no shadows.
 
 - A short flash where a target was hit (`struck` already lists targets).
 - Real pixel-art strips for the sweep (a `texture` on SlashEffectData).
-- Thrusts for the spear instead of a sweep, once spear art exists.
 
 ## Folder layout
 
@@ -1472,7 +1471,10 @@ live-pixelated characters.
   `perfect_parry_stun_duration` (1.5 s: how long this weapon's wielder stuns
   an attacker it perfect-parries).
 - v0 weapons in `items/weapons/`: `fists.tres`, `generic_sword.tres`,
-  `generic_dagger.tres`, `generic_spear.tres` (pierce). No on-hit modifiers
+  `generic_dagger.tres`, `generic_spear.tres` (piercing thrusts), and
+  `generic_halberd.tres` (light thrust and heavy axe sweep) and
+  `iron_longsword.tres` (sword swings and a heavy chop). The halberd and
+  longsword reserve both hands and return off-hand gear to the bag. No on-hit modifiers
   (bleed or other damage over time) for now; the old bleed code was removed.
   Numbers are placeholders to tune in the Inspector.
 
@@ -1794,6 +1796,15 @@ Creature)
   locomotion's, the hand reaches the hilt a few frames after the clip's
   own grab frame (it used to take the sword 25 to 30 cm early) and passes
   10 to 15 cm in front of it.
+- Two-handed weapons: `WeaponData.grip_offset` slides the main hand along
+  the shaft (the halberd is held 0.4 m toward the butt, so little pole sits
+  behind the hand), and `support_grip_offset` places the left hand further
+  up. TwoHandedGrip (`two_handed_grip_modifier.gd`) puts the left hand
+  there; when that's out of the arm's reach it first slides the hand down
+  the shaft (`slide_to_reach`, keeping `MIN_HAND_GAP` 0.12 m from the main
+  hand), and only then pulls the weapon in. `weapon_contact_test.gd`
+  checks the spear and halberd shafts stay 14 cm clear of the spine
+  through their attacks.
 
 ## UI and scenes
 
@@ -1892,13 +1903,10 @@ button so keyboard and gamepad work without a mouse.
   - `%FemaleDummySpawner` (0, 0, -5) puts up the Void Dummy (no brain, no
     loot) to hit; it gets back up 3 s after it dies.
   - `Display` lays out every item in the game as `ItemPickup`s, with floating
-    `Label3D` names: the sword (`%SwordPickup`), dagger, spear and wooden
-    shield 2 m apart to the west; three potions and three breads to the east;
+    `Label3D` names: the sword (`%SwordPickup`), dagger, spear, wooden
+    shield, iron halberd and iron longsword in a row; three potions and three breads to the east;
     all eleven garments in a row to the south. Items start 0.6 m up and drop
     onto the ground when the zoo loads; stacks split into single items.
-  - `Display/IronRack` stands the iron longsword, spear and halberd models
-    (`assets/items/weapons/iron_*/`) upright on a wooden rack. They have no
-    `WeaponData` yet, so they are not pickups.
   - Four crates stand just off it (r ≈ 13 m) as navigation obstacles.
 - `Arenas` holds twelve `Arena`s (radius 8 m, alternately dirt and stone) on a
   42 m circle, `Arena01` due north and the rest clockwise every 30°. Each has
