@@ -155,11 +155,15 @@ func test_body_and_camera_turn_to_the_target_and_the_dot_sits_on_it() -> void:
 	# Body faces east even standing still unarmed; swings follow the aim.
 	assert_vector(zoo.player.facing.aim_vector).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 0.1)
 	assert_int(zoo.player.facing.facing).is_equal(FacingComponent.Direction.EAST)
-	# The camera swung round to look straight at the wolf from the shoulder.
-	var cam := zoo.camera_rig.camera.global_position
-	var to := wolves[0].global_position - cam
-	assert_float(absf(angle_difference(zoo.camera_rig.yaw, atan2(-to.x, -to.z)))).is_less(0.08)
-	assert_float(absf(angle_difference(zoo.camera_rig.yaw, -PI / 2.0))).is_less(0.6)
+	# The camera swung round behind the player, looking east at the wolf past
+	# the player, pulled back, with the wolf in the picture.
+	var rig := zoo.camera_rig
+	var cam := rig.camera.global_position - zoo.player.global_position
+	assert_float(absf(angle_difference(rig.yaw, -PI / 2.0))).is_less(0.15)
+	assert_float(cam.x).is_less(-rig.lock_zoom_distance * 0.5)
+	assert_float(absf(cam.z)).is_less(rig.shoulder_offset + 1.0)
+	assert_float(rig.zoom_distance).is_greater_equal(rig.lock_zoom_distance - 0.2)
+	assert_bool(rig.camera.is_position_in_frustum(LockOnComponent.center_of(wolves[0]))).is_true()
 	# The dot is drawn over the wolf's middle.
 	var marker := zoo.player.get_node("LockOnMarker") as LockOnMarker
 	assert_bool(marker.dot.visible).is_true()
