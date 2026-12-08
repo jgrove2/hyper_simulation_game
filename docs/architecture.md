@@ -1796,6 +1796,15 @@ Creature)
   locomotion's, the hand reaches the hilt a few frames after the clip's
   own grab frame (it used to take the sword 25 to 30 cm early) and passes
   10 to 15 cm in front of it.
+- Two-handed weapons: `WeaponData.grip_offset` slides the main hand along
+  the shaft (the halberd is held 0.4 m toward the butt, so little pole sits
+  behind the hand), and `support_grip_offset` places the left hand further
+  up. TwoHandedGrip (`two_handed_grip_modifier.gd`) puts the left hand
+  there; when that's out of the arm's reach it first slides the hand down
+  the shaft (`slide_to_reach`, keeping `MIN_HAND_GAP` 0.12 m from the main
+  hand), and only then pulls the weapon in. `weapon_contact_test.gd`
+  checks the spear and halberd shafts stay 14 cm clear of the spine
+  through their attacks.
 
 ## UI and scenes
 

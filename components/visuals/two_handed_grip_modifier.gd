@@ -1,11 +1,21 @@
 extends SkeletonModifier3D
 ## Keeps the support hand on the shaft after the animation and torso modifiers.
+## When the shaft points away and the left arm can't reach its grip, the hand
+## slides down the shaft toward the main hand (no nearer than MIN_HAND_GAP)
+## before the weapon itself is drawn in.
+
+## Closest the left hand slides to the main hand, metres along the shaft.
+const MIN_HAND_GAP := 0.12
 
 var model: PixelModel
 var weapon_node: Node3D
 var main_hand: int
 var support_grip: Transform3D
 var wrist_to_grip: Transform3D
+## How far the left hand may slide down from support_grip (metres along the
+## weapon's +Y), and how far it has now.
+var max_slide: float = 0.0
+var slide: float = 0.0
 
 var _left_arm: PackedInt32Array
 var _right_arm: PackedInt32Array
@@ -25,12 +35,20 @@ func _process_modification() -> void:
 		return
 	var skeleton := get_skeleton()
 	var right := skeleton.get_bone_global_pose(main_hand)
-	var left_offset := weapon_node.transform * support_grip * wrist_to_grip.affine_inverse()
-	var target := right * left_offset
 	var shoulder := skeleton.get_bone_global_pose(_left_arm[0]).origin
 	var elbow := skeleton.get_bone_global_pose(_left_arm[1]).origin
 	var wrist := skeleton.get_bone_global_pose(_left_arm[2]).origin
 	var reach := (shoulder.distance_to(elbow) + elbow.distance_to(wrist)) * 0.96
+	var shaft := (right * weapon_node.transform).basis * Vector3.UP
+	slide = slide_to_reach(
+		(right * weapon_node.transform * support_grip * wrist_to_grip.affine_inverse()).origin,
+		shaft, shoulder, reach, max_slide
+	)
+	var left_offset := (
+		weapon_node.transform * Transform3D(Basis.IDENTITY, Vector3.DOWN * slide)
+		* support_grip * wrist_to_grip.affine_inverse()
+	)
+	var target := right * left_offset
 	var extension := target.origin - shoulder
 	if extension.length() > reach:
 		# Bring the weapon in when the support arm would have to let go.
@@ -38,6 +56,25 @@ func _process_modification() -> void:
 		_solve_arm(skeleton, _right_arm, right, Vector3(-0.45, -0.65, 0))
 		target = skeleton.get_bone_global_pose(main_hand) * left_offset
 	_solve_arm(skeleton, _left_arm, target, Vector3(0.45, -0.65, 0))
+
+
+## How far (0..[param most]) a wrist at [param wrist] slides back along
+## [param shaft] (one metre of the weapon's +Y) to come within [param reach]
+## of [param shoulder]. [param most] when no slide reaches.
+static func slide_to_reach(
+	wrist: Vector3, shaft: Vector3, shoulder: Vector3, reach: float, most: float
+) -> float:
+	var out := wrist - shoulder
+	if out.length_squared() <= reach * reach or most <= 0.0:
+		return 0.0
+	# |out - slide * shaft| = reach, the nearer root.
+	var a := shaft.length_squared()
+	var b := out.dot(shaft)
+	var c := out.length_squared() - reach * reach
+	var disc := b * b - a * c
+	if disc < 0.0 or a <= 0.0:
+		return most
+	return clampf((b - sqrt(disc)) / a, 0.0, most)
 
 
 func _arm(skeleton: Skeleton3D, side: String) -> PackedInt32Array:

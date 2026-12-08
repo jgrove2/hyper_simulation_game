@@ -102,6 +102,10 @@ enum ParryMode {
 ## Metres along the model's +Y from the main grip to the left hand's grip.
 ## A nonzero offset locks the left hand to that point on the grip.
 @export var support_grip_offset: float = 0.0
+## Metres along the model's +Y from its origin to where the main hand holds
+## it. Negative slides the hand toward the butt: a halberd is held near its
+## end, so the shaft behind the hand stays short and clear of the body.
+@export var grip_offset: float = 0.0
 ## Bone the weapon is held by (Godot humanoid bone name).
 @export var hand_bone: StringName = &"RightHand"
 ## Grip position in hand space, metres: x along the hand toward the fingers,

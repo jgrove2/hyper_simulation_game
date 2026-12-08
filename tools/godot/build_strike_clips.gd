@@ -3,14 +3,12 @@ extends SceneTree
 ## The arm is solved from hand targets and the hooks shift the hips over
 ## planted feet. Re-run after changing STRIKES:
 ##   godot --headless --path . -s tools/godot/build_strike_clips.gd
-## Append -- polearms to rebuild just the spear clips.
-## For the halberd, build candidates halberd_feng_thrust and heavy_kwang_c with
-## build_paragon_clips.gd, then run this script with -- halberd.
+## Append -- polearms to rebuild just the spear and halberd clips.
 
+const TwoHandedGrip := preload("res://components/visuals/two_handed_grip_modifier.gd")
 const OUT := "res://assets/characters/void_creature/animations/strikes/"
 const ANIMS := "res://assets/characters/void_creature/animations/"
 const MODEL := "res://assets/characters/void_creature/void_male.glb"
-const PARAGON := ANIMS + "paragon/"
 const FPS := 30.0
 const LENGTH := 0.72
 const HOOK_LENGTH := 1.08
@@ -18,47 +16,81 @@ const HOOK_LENGTH := 1.08
 const HAND_POSITION := Vector3(0.077, 0.0, -0.031)
 const HAND_ROTATION := Vector3(10.0, 0.0, -25.0)
 
-## Both polearms use the same hand mount and ready pose.
-const POLEARM := "res://items/weapons/generic_spear.tres"
-const POLEARM_GUARD := [
-	0.0, Vector3(-0.35, -0.25, 0.12), Vector3(0.06, 0.22, 1.0), -10.0, Vector3(-0.45, -1, 0),
-]
-const POLEARM_STRIKES := {
-	"polearm_ready": [0.72, []],
-	"polearm_thrust": [0.76, [
-		[0.16, Vector3(-0.30, -0.27, -0.05), Vector3(0.03, 0.04, 1), -24.0, Vector3(-0.6, -0.45, -1)],
-		[0.32, Vector3(-0.11, -0.24, 0.58), Vector3(0.02, 0.0, 1), 22.0, Vector3(-0.65, -1, 0)],
-		[0.39, Vector3(-0.12, -0.24, 0.55), Vector3(0.02, 0.0, 1), 20.0, Vector3(-0.65, -1, 0)],
-		[0.53, Vector3(-0.25, -0.28, 0.22), Vector3(0.05, 0.06, 1), 0.0, Vector3(-0.5, -1, 0)],
-	]],
-	"spear_heavy_thrust": [1.04, [
-		[0.30, Vector3(-0.37, -0.40, -0.24), Vector3(0.10, 0.13, 1), -36.0, Vector3(-0.75, -0.45, -1)],
-		[0.40, Vector3(-0.30, -0.38, -0.14), Vector3(0.07, 0.1, 1), -28.0, Vector3(-0.75, -0.65, -1)],
-		[0.58, Vector3(-0.06, -0.34, 0.64), Vector3(0.0, 0.04, 1), 32.0, Vector3(-0.7, -1, 0)],
-		[0.67, Vector3(-0.07, -0.34, 0.60), Vector3(0.0, 0.04, 1), 28.0, Vector3(-0.7, -1, 0)],
-		[0.81, Vector3(-0.28, -0.31, 0.26), Vector3(0.02, 0.14, 1), 0.0, Vector3(-0.5, -1, 0)],
-	]],
+## Polearms: [weapon, ready pose, {clip: [length, keys]}]. A key is
+## [time, main palm, shaft, chest turn, elbow, body]. The palm is where the
+## right hand closes on the shaft, metres from a point between the shoulders
+## (x = the character's left, y = up, z = front), shaft the way the head
+## points, chest degrees (+ = to the left), elbow the way the right elbow
+## bends out and body (hip yaw degrees + = to the left, hips forward m, hips
+## down m). Two-handed weapons put the left hand support_grip_offset further up the
+## shaft. Every frame the shaft is pushed clear of the body and the hands are
+## pulled within reach (_place_shaft), so a key only needs to be roughly right.
+## The legs stay planted and bend under the hips.
+const POLEARMS := {
+	"spear": ["res://items/weapons/generic_spear.tres",
+		# Underarm, the point at the chest of someone in front, the butt out
+		# past the hip.
+		[0.0, Vector3(-0.24, -0.33, 0.16), Vector3(0.12, 0.20, 1), 0.0, Vector3(-0.2, -1, -0.3), Vector3.ZERO],
+		{
+			"polearm_ready": [0.72, []],
+			"polearm_thrust": [0.76, [
+				[0.16, Vector3(-0.27, -0.30, -0.04), Vector3(0.08, 0.14, 1), -26.0, Vector3(-0.5, -0.8, -1), Vector3(-12, -0.02, 0.02)],
+				[0.32, Vector3(-0.13, -0.22, 0.42), Vector3(0.08, 0.04, 1), 22.0, Vector3(-0.7, -1, -0.2), Vector3(8, 0.06, 0.03)],
+				[0.40, Vector3(-0.13, -0.22, 0.40), Vector3(0.08, 0.05, 1), 20.0, Vector3(-0.7, -1, -0.2), Vector3(8, 0.06, 0.03)],
+				[0.55, Vector3(-0.22, -0.29, 0.16), Vector3(0.10, 0.16, 1), -6.0, Vector3(-0.5, -1, -0.5), Vector3(-4, 0.02, 0.02)],
+			]],
+			"spear_heavy_thrust": [1.04, [
+				# Drawn far back by the ribs and held through the charge.
+				[0.30, Vector3(-0.29, -0.27, -0.18), Vector3(0.10, 0.10, 1), -40.0, Vector3(-0.4, -0.6, -1), Vector3(-18, -0.04, 0.04)],
+				[0.40, Vector3(-0.28, -0.27, -0.14), Vector3(0.09, 0.08, 1), -36.0, Vector3(-0.4, -0.6, -1), Vector3(-16, -0.02, 0.02)],
+				# Lunge: hips and chest drive through, the arm all the way out.
+				[0.58, Vector3(-0.09, -0.20, 0.50), Vector3(0.06, 0.02, 1), 32.0, Vector3(-0.7, -1, -0.1), Vector3(14, 0.10, 0.05)],
+				[0.67, Vector3(-0.09, -0.20, 0.48), Vector3(0.06, 0.03, 1), 28.0, Vector3(-0.7, -1, -0.1), Vector3(12, 0.09, 0.05)],
+				[0.81, Vector3(-0.20, -0.27, 0.22), Vector3(0.09, 0.14, 1), 0.0, Vector3(-0.5, -1, -0.5), Vector3(0, 0.04, 0.03)],
+			]],
+		}],
+	"halberd": ["res://items/weapons/generic_halberd.tres",
+		# Held across the body: the right hand by the hip near the butt, the
+		# left further up in front of the chest, the head up on the left.
+		[0.0, Vector3(-0.20, -0.36, 0.18), Vector3(0.55, 0.55, 0.63), 0.0, Vector3(-0.2, -1, -0.3), Vector3.ZERO],
+		{
+			"halberd_ready": [0.72, []],
+			"halberd_thrust": [0.76, [
+				# The head comes down level, the shaft drawn back along the right
+				# hip, the left shoulder leading.
+				[0.16, Vector3(-0.24, -0.34, 0.0), Vector3(0.22, 0.18, 1), -40.0, Vector3(-0.5, -0.6, -1), Vector3(-12, -0.02, 0.02)],
+				# Both arms drive the shaft forward, the hips go with it.
+				[0.32, Vector3(-0.19, -0.26, 0.13), Vector3(0.06, 0.05, 1), -42.0, Vector3(-0.6, -0.8, -0.6), Vector3(-14, 0.06, 0.03)],
+				[0.41, Vector3(-0.19, -0.26, 0.12), Vector3(0.06, 0.06, 1), -42.0, Vector3(-0.6, -0.8, -0.6), Vector3(-14, 0.06, 0.03)],
+				[0.55, Vector3(-0.21, -0.34, 0.12), Vector3(0.40, 0.40, 0.82), -15.0, Vector3(-0.3, -1, -0.5), Vector3(-5, 0.02, 0.01)],
+			]],
+			"halberd_heavy_sweep": [1.16, [
+				# Raised over the right shoulder, the axe edge facing forward,
+				# the body coiled to the right; held through the charge.
+				[0.34, Vector3(-0.12, -0.12, 0.20), Vector3(-0.55, 0.60, -0.58), -45.0, Vector3(-0.8, -0.6, -0.2), Vector3(-18, -0.03, 0.03)],
+				[0.46, Vector3(-0.14, -0.20, 0.32), Vector3(-0.75, 0.35, 0.55), -55.0, Vector3(-0.8, -0.8, -0.2), Vector3(-22, 0.0, 0.03)],
+				[0.54, Vector3(-0.22, -0.24, 0.32), Vector3(-0.35, 0.20, 0.90), -42.0, Vector3(-0.7, -0.9, -0.3), Vector3(-16, 0.03, 0.04)],
+				# The right hand stays by the right hip and the left swings the
+				# head across the front, edge first, the hips unwinding into it.
+				[0.61, Vector3(-0.18, -0.26, 0.20), Vector3(0.05, 0.05, 1), -30.0, Vector3(-0.6, -1, -0.3), Vector3(-10, 0.06, 0.04)],
+				[0.73, Vector3(-0.18, -0.28, 0.18), Vector3(0.80, -0.10, 0.60), 5.0, Vector3(-0.4, -1, -0.2), Vector3(10, 0.06, 0.04)],
+				[0.84, Vector3(-0.18, -0.30, 0.16), Vector3(0.85, -0.20, 0.45), 5.0, Vector3(-0.4, -1, -0.2), Vector3(8, 0.04, 0.03)],
+			]],
+		}],
 }
-
-const HALBERD_GUARD := [
-	0.0, Vector3(-0.19, -0.28, 0.06), Vector3(0.45, 0.18, 1), -6.0, Vector3(-0.55, -1, 0),
+## Body volumes the shaft keeps out of: [from bone, to bone, radius m, offset
+## of both ends in the character's axes]. The torso is a little deeper in
+## front of the spine than behind it.
+const BODY := [
+	["Hips", "Neck", 0.15, Vector3(0, -0.06, 0.02)],
+	["Neck", "Head", 0.12, Vector3(0, 0.0, 0.03)],
+	["RightUpperLeg", "RightLowerLeg", 0.085, Vector3.ZERO],
+	["LeftUpperLeg", "LeftLowerLeg", 0.085, Vector3.ZERO],
 ]
-const HALBERD_STRIKES := {
-	"halberd_ready": [0.72, []],
-	"halberd_thrust": [0.76, [
-		[0.16, Vector3(-0.23, -0.34, -0.16), Vector3(0.24, 0.08, 1), -13.0, Vector3(-0.6, -0.65, -1)],
-		[0.32, Vector3(-0.13, -0.28, 0.23), Vector3(0.06, 0.0, 1), 8.0, Vector3(-0.65, -1, 0)],
-		[0.41, Vector3(-0.13, -0.28, 0.22), Vector3(0.06, 0.0, 1), 8.0, Vector3(-0.65, -1, 0)],
-		[0.55, Vector3(-0.20, -0.29, 0.07), Vector3(0.26, 0.12, 1), 0.0, Vector3(-0.5, -1, 0)],
-	], ["halberd_feng_thrust", 0.36, 0.55]],
-	"halberd_heavy_sweep": [1.16, [
-		[0.34, Vector3(0.07, -0.10, -0.15), Vector3(-0.78, 0.25, 0.25), -23.0, Vector3(-0.6, -1, -0.4)],
-		[0.46, Vector3(0.04, -0.18, -0.02), Vector3(-0.64, 0.10, 0.8), -14.0, Vector3(-0.7, -1, 0)],
-		[0.61, Vector3(-0.10, -0.24, 0.28), Vector3(0.0, 0.02, 1), 6.0, Vector3(-0.7, -1, 0)],
-		[0.73, Vector3(-0.14, -0.30, 0.19), Vector3(0.87, -0.08, 0.48), 22.0, Vector3(-0.65, -1, 0.2)],
-		[0.84, Vector3(-0.15, -0.32, 0.09), Vector3(0.90, -0.16, 0.30), 20.0, Vector3(-0.65, -1, 0.2)],
-	], ["heavy_kwang_c", 0.05, 0.32]],
-}
+const SHAFT_RADIUS := 0.02
+## Shoulder to wrist with the arm nearly straight: the SupportGrip lets the
+## left arm reach 96% of its length (0.43 m) before it pulls the weapon in.
+const WRIST_REACH := 0.42
 
 ## Key moments: [time, hand, blade, chest turn, elbow]. The hand is metres
 ## from a point between the shoulders (x = the character's left, y = up,
@@ -133,7 +165,6 @@ var _guard := {}
 var _hips := Vector3.ZERO
 ## The blade's direction in the right hand bone's space.
 var _blade_local := Vector3.UP
-var _polearm_mount := Basis.IDENTITY
 
 
 func _initialize() -> void:
@@ -145,8 +176,8 @@ func _initialize() -> void:
 	_read_guard()
 	DirAccess.make_dir_recursive_absolute(OUT)
 	var args := OS.get_cmdline_user_args()
-	if "polearms" in args or "halberd" in args:
-		var polearms_built := _build_polearms(model, hand, "halberd" in args)
+	if "polearms" in args:
+		var polearms_built := _build_polearms(model)
 		model.free()
 		quit(0 if polearms_built else 1)
 		return
@@ -172,38 +203,10 @@ func _initialize() -> void:
 			failed = true
 			continue
 		print("built " + path + " (mirrored)")
-	if not _build_polearms(model, hand):
+	if not _build_polearms(model):
 		failed = true
 	model.free()
 	quit(1 if failed else 0)
-
-
-func _build_polearms(model: Node3D, hand: int, halberd: bool = false) -> bool:
-	var data := load(POLEARM) as WeaponData
-	var held := BoneFrames.hand_target(model, _skeleton, hand, data.hand_position, data.hand_rotation_degrees)
-	_polearm_mount = BoneFrames.bone_offset(model, _skeleton, hand, held).basis.orthonormalized()
-	var strikes := HALBERD_STRIKES if halberd else POLEARM_STRIKES
-	var guard := HALBERD_GUARD if halberd else POLEARM_GUARD
-	for strike: String in strikes:
-		var spec: Array = strikes[strike]
-		var motion: Array = []
-		if spec.size() > 2:
-			motion = spec[2].duplicate()
-			motion[0] = load(PARAGON + "source/built/" + motion[0] + ".res") as Animation
-			if motion[0] == null:
-				push_error("build_strike_clips: build the Paragon candidates first")
-				return false
-		var clip := _build(spec[1], false, spec[0], guard, motion)
-		# The final pose matches ready. CombatAnimator ends attacks at their
-		# configured end time. Looping prevents the one-shot from fading early
-		# when the timing warper briefly speeds up a thrust.
-		clip.loop_mode = Animation.LOOP_LINEAR
-		var path := (OUT if motion.is_empty() else PARAGON) + strike + ".res"
-		if ResourceSaver.save(clip, path) != OK:
-			push_error("build_strike_clips: could not write " + path)
-			return false
-		print("built " + path)
-	return true
 
 
 ## The armed guard: the legs and hips of the idle, the body above of the
@@ -232,9 +235,7 @@ func _read_guard() -> void:
 				_hips.z = 0.0
 
 
-func _build(
-	keys: Array, fists: bool, length: float, polearm_guard: Array = [], motion: Array = []
-) -> Animation:
+func _build(keys: Array, fists: bool, length: float) -> Animation:
 	_pose_guard()
 	var centre := _chest_centre()
 	var hand := _bone("RightHand")
@@ -249,8 +250,6 @@ func _build(
 	if fists:
 		guard = (keys[0] as Array).duplicate()
 		guard[0] = 0.0
-	elif not polearm_guard.is_empty():
-		guard = polearm_guard
 	var all: Array = [guard]
 	all.append_array(keys)
 	var last := guard.duplicate()
@@ -271,34 +270,16 @@ func _build(
 	for step in steps + 1:
 		var time := length * step / steps
 		_pose_guard()
-		if not motion.is_empty():
-			_pose_paragon_motion(motion, time / length)
 		var pose := _sample(all, time)
 		if pose.size() > 5:
 			_shift_hook_weight(pose[5])
-		_pose_arm(pose, centre, not polearm_guard.is_empty())
+		_pose_arm(pose, centre)
 		if fists:
 			_pose_off_fist(centre)
 		for bone: String in tracks:
 			out.rotation_track_insert_key(tracks[bone], time, _skeleton.get_bone_pose_rotation(_bone(bone)))
 		out.position_track_insert_key(hips, time, _skeleton.get_bone_pose_position(_bone("Hips")))
 	return out
-
-
-## Keep the source's upper-body rotation and elbow motion under the fitted
-## grip poses. Fade through the halberd ready pose at both ends of the clip.
-func _pose_paragon_motion(motion: Array, progress: float) -> void:
-	var source: Animation = motion[0]
-	var time := lerpf(motion[1], motion[2], progress)
-	var weight := 0.55 * smoothstep(0.0, 0.28, progress) * (1.0 - smoothstep(0.72, 1.0, progress))
-	for track in source.get_track_count():
-		if source.track_get_type(track) != Animation.TYPE_ROTATION_3D:
-			continue
-		var bone := String(source.track_get_path(track).get_concatenated_subnames())
-		if not _guard.has(bone) or not PixelModel._is_upper_body_bone(bone):
-			continue
-		var base: Quaternion = _guard[bone]
-		_skeleton.set_bone_pose_rotation(_bone(bone), base.slerp(source.rotation_track_interpolate(track, time), weight))
 
 
 ## The key moment at [param time]: a spline through the keys, so the hand
@@ -330,7 +311,7 @@ func _sample(keys: Array, time: float) -> Array:
 
 ## Turns the chest, then puts the right hand and the blade where
 ## [param key] says.
-func _pose_arm(key: Array, centre: Vector3, polearm: bool) -> void:
+func _pose_arm(key: Array, centre: Vector3) -> void:
 	var turn := deg_to_rad(key[3])
 	for bone: String in ["Spine", "Chest", "UpperChest"]:
 		_turn_bone(bone, Quaternion(Vector3.UP, turn / 3.0))
@@ -342,17 +323,8 @@ func _pose_arm(key: Array, centre: Vector3, polearm: bool) -> void:
 
 	_solve_limb("RightUpperArm", "RightLowerArm", "RightHand", centre + (key[1] as Vector3), key[4])
 	var hand := _bone("RightHand")
-	var hand_basis := _global(hand).basis.orthonormalized()
-	var shaft := (key[2] as Vector3).normalized()
-	if polearm:
-		# The halberd's +X cutting edge leads its right-to-left sweep.
-		var edge := Vector3.UP.cross(shaft).normalized()
-		var target := Basis(edge, shaft, edge.cross(shaft)) * _polearm_mount.inverse()
-		var turn_to_target := target.get_rotation_quaternion() * hand_basis.get_rotation_quaternion().inverse()
-		_turn_bone("RightHand", turn_to_target)
-	else:
-		var blade := hand_basis * _blade_local
-		_turn_bone("RightHand", Quaternion(blade.normalized(), shaft))
+	var blade := _global(hand).basis.orthonormalized() * _blade_local
+	_turn_bone("RightHand", Quaternion(blade.normalized(), (key[2] as Vector3).normalized()))
 
 
 ## The left fist up at the chin (OFF_FIST), the arm solved to reach it.
@@ -445,3 +417,226 @@ func _origin(bone: String) -> Vector3:
 
 func _bone(bone: String) -> int:
 	return _skeleton.find_bone(bone)
+
+
+# --- Polearms ---------------------------------------------------------------
+
+## The polearm being built: right and left hand mounts (grip frame in the hand
+## bone's space), how far the butt and tip are from the right palm along the
+## shaft, and the gap between the hands (0 = one hand).
+var _right_mount := Transform3D.IDENTITY
+var _left_mount := Transform3D.IDENTITY
+var _butt := 0.0
+var _tip := 0.0
+var _spacing := 0.0
+## The last frame's move off the keyed palm, eased out frame by frame so the
+## shaft keeps clear on the side it is on instead of jumping to the other.
+var _correction := Vector3.ZERO
+
+
+func _build_polearms(model: Node3D) -> bool:
+	for weapon: String in POLEARMS:
+		var spec: Array = POLEARMS[weapon]
+		_read_polearm(model, load(spec[0]) as WeaponData)
+		var strikes: Dictionary = spec[2]
+		for strike: String in strikes:
+			var clip := _build_polearm(spec[1], strikes[strike][1], strikes[strike][0])
+			# The final pose matches ready. CombatAnimator ends attacks at their
+			# configured end time. Looping prevents the one-shot from fading early
+			# when the timing warper briefly speeds up a thrust.
+			clip.loop_mode = Animation.LOOP_LINEAR
+			var path: String = OUT + strike + ".res"
+			if ResourceSaver.save(clip, path) != OK:
+				push_error("build_strike_clips: could not write " + path)
+				return false
+			print("built " + path)
+	return true
+
+
+## Hand mounts and shaft extent of [param data], as WeaponVisualComponent and
+## its SupportGrip place them.
+func _read_polearm(model: Node3D, data: WeaponData) -> void:
+	var right := _bone("RightHand")
+	var left := _bone("LeftHand")
+	_right_mount = BoneFrames.bone_offset(
+		model, _skeleton, right,
+		BoneFrames.hand_target(model, _skeleton, right, data.hand_position, data.hand_rotation_degrees)
+	).orthonormalized()
+	_left_mount = BoneFrames.bone_offset(
+		model, _skeleton, left,
+		BoneFrames.hand_target(model, _skeleton, left, WeaponVisualComponent.SUPPORT_PALM, Vector3.ZERO)
+	)
+	_spacing = data.support_grip_offset if data.two_handed else 0.0
+	var weapon := data.model_scene.instantiate() as Node3D
+	var extent := WeaponVisualComponent.mesh_extent(weapon)
+	weapon.free()
+	_butt = extent.position.y - data.grip_offset
+	_tip = extent.end.y - data.grip_offset
+
+
+func _build_polearm(guard: Array, keys: Array, length: float) -> Animation:
+	_pose_guard()
+	var centre := _chest_centre()
+	var all: Array = [guard]
+	all.append_array(keys)
+	var last := guard.duplicate()
+	last[0] = length
+	all.append(last)
+
+	var out := Animation.new()
+	out.length = length
+	var tracks := {}
+	for bone: String in _guard:
+		var track := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(track, NodePath("%GeneralSkeleton:" + bone))
+		tracks[bone] = track
+	var hips := out.add_track(Animation.TYPE_POSITION_3D)
+	out.track_set_path(hips, NodePath("%GeneralSkeleton:Hips"))
+	var worst := 0.0
+	var worst_time := 0.0
+	_correction = Vector3.ZERO
+	var steps := roundi(length * FPS)
+	for step in steps + 1:
+		var time := length * step / steps
+		_pose_guard()
+		var key := _sample(all, time)
+		_pose_polearm_body(key[5], key[3])
+		var shaft := (key[2] as Vector3).normalized()
+		var keyed := centre + (key[1] as Vector3)
+		var palm := _place_shaft(keyed + _correction * 0.75, shaft)
+		_correction = palm - keyed
+		_pose_polearm_arms(palm, shaft, key[4])
+		var depth := _shaft_depth(palm, shaft)
+		if depth > worst:
+			worst = depth
+			worst_time = time
+		for bone: String in tracks:
+			out.rotation_track_insert_key(tracks[bone], time, _skeleton.get_bone_pose_rotation(_bone(bone)))
+		out.position_track_insert_key(hips, time, _skeleton.get_bone_pose_position(_bone("Hips")))
+	if worst > 0.005:
+		push_warning("build_strike_clips: shaft %.3f m inside the body at %.2f s" % [worst, worst_time])
+	return out
+
+
+## Moves the hips (yaw, forward, down) over the planted feet, then turns the
+## chest the rest of the way to [param chest] degrees and leans it into the
+## step. The head keeps looking ahead.
+func _pose_polearm_body(body: Vector3, chest: float) -> void:
+	var feet := [_global(_bone("LeftFoot")), _global(_bone("RightFoot"))]
+	_skeleton.set_bone_pose_position(_bone("Hips"), _hips + Vector3(0.0, -body.z, body.y))
+	_turn_bone("Hips", Quaternion(Vector3.UP, deg_to_rad(body.x)))
+	var sides := ["Left", "Right"]
+	for i in sides.size():
+		var side: String = sides[i]
+		var thigh := side + "UpperLeg"
+		var shin := side + "LowerLeg"
+		var foot := side + "Foot"
+		var planted: Transform3D = feet[i]
+		# Knees bend forward and a little out.
+		var bend := Vector3(0.25 if side == "Left" else -0.25, 0.0, 1.0)
+		_solve_limb(thigh, shin, foot, planted.origin, bend)
+		var rotation := _global(_bone(foot)).basis.get_rotation_quaternion()
+		_turn_bone(foot, planted.basis.get_rotation_quaternion() * rotation.inverse())
+	var twist := Quaternion(Vector3.UP, deg_to_rad(chest - body.x) / 3.0)
+	var lean := Quaternion(Vector3.RIGHT, body.y * 1.2 / 3.0)
+	for bone: String in ["Spine", "Chest", "UpperChest"]:
+		_turn_bone(bone, twist * lean)
+	var look := Quaternion(Vector3.UP, -deg_to_rad(chest) / 2.0)
+	_turn_bone("Neck", look)
+	_turn_bone("Head", look * Quaternion(Vector3.RIGHT, -body.y * 1.2))
+
+
+## Where the right palm goes so the shaft through it along [param shaft]
+## stays out of the body and both wrists are within WRIST_REACH of their
+## shoulders (beyond it the SupportGrip pulls the weapon in at runtime).
+func _place_shaft(palm: Vector3, shaft: Vector3) -> Vector3:
+	for i in 8:
+		var grips := _wrists(palm, shaft)
+		palm += _within_reach(grips[0], "RightUpperArm") - grips[0]
+		if _spacing > 0.0:
+			grips = _wrists(palm, shaft)
+			palm += _within_reach(grips[1], "LeftUpperArm") - grips[1]
+		palm += _shaft_push(palm, shaft)
+	return palm
+
+
+## How far to move the shaft to clear the BODY volumes.
+func _shaft_push(palm: Vector3, shaft: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	var butt := palm + shaft * _butt
+	var tip := palm + shaft * _tip
+	for volume: Array in BODY:
+		var a := _origin(volume[0]) + (volume[3] as Vector3)
+		var b := _origin(volume[1]) + (volume[3] as Vector3)
+		var closest := Geometry3D.get_closest_points_between_segments(butt, tip, a, b)
+		var gap: Vector3 = closest[0] - closest[1]
+		var need: float = volume[2] + SHAFT_RADIUS + 0.01 - gap.length()
+		if need > 0.0:
+			# Straight through the middle: out to the right.
+			var away := gap.normalized() if gap.length() > 0.001 else Vector3.LEFT
+			push += away * need
+	return push
+
+
+## How deep the shaft is in the body (0 = clear).
+func _shaft_depth(palm: Vector3, shaft: Vector3) -> float:
+	var deepest := 0.0
+	for volume: Array in BODY:
+		var a := _origin(volume[0]) + (volume[3] as Vector3)
+		var b := _origin(volume[1]) + (volume[3] as Vector3)
+		var closest := Geometry3D.get_closest_points_between_segments(
+			palm + shaft * _butt, palm + shaft * _tip, a, b
+		)
+		deepest = maxf(deepest, volume[2] + SHAFT_RADIUS - (closest[0] - closest[1]).length())
+	return deepest
+
+
+func _within_reach(point: Vector3, shoulder: String) -> Vector3:
+	var joint := _origin(shoulder)
+	return joint + (point - joint).limit_length(WRIST_REACH)
+
+
+## The weapon's axes for a shaft along [param shaft]: +X (the halberd's
+## cutting edge) level.
+func _weapon_basis(shaft: Vector3) -> Basis:
+	var edge := Vector3.UP.cross(shaft)
+	edge = edge.normalized() if edge.length() > 0.1 else Vector3.RIGHT
+	return Basis(edge, shaft, edge.cross(shaft)).orthonormalized()
+
+
+## Right and left hand poses with the right palm at [param palm]: the left
+## support_grip_offset up the shaft, or slid down it until the arm reaches.
+func _hands(palm: Vector3, shaft: Vector3) -> Array[Transform3D]:
+	var weapon := _weapon_basis(shaft)
+	var right := Transform3D(weapon, palm) * _right_mount.affine_inverse()
+	var grip := Transform3D(weapon, palm) * Transform3D(Basis(Vector3.UP, PI), Vector3.UP * _spacing)
+	var left := grip * _left_mount.affine_inverse()
+	if _spacing > 0.0:
+		# The left hand slides down the shaft as far as the SupportGrip lets it.
+		left.origin -= weapon.y * TwoHandedGrip.slide_to_reach(
+			left.origin, weapon.y, _origin("LeftUpperArm"), WRIST_REACH,
+			maxf(_spacing - TwoHandedGrip.MIN_HAND_GAP, 0.0)
+		)
+	return [right, left]
+
+
+func _wrists(palm: Vector3, shaft: Vector3) -> Array[Vector3]:
+	var hands := _hands(palm, shaft)
+	return [hands[0].origin, hands[1].origin]
+
+
+## Puts the right palm on the shaft at [param palm] and the left hand
+## support_grip_offset further up, as the SupportGrip will at runtime.
+func _pose_polearm_arms(palm: Vector3, shaft: Vector3, elbow: Vector3) -> void:
+	var hands := _hands(palm, shaft)
+	_solve_limb("RightUpperArm", "RightLowerArm", "RightHand", hands[0].origin, elbow)
+	_set_global_rotation("RightHand", hands[0].basis)
+	if _spacing <= 0.0:
+		return
+	_solve_limb("LeftUpperArm", "LeftLowerArm", "LeftHand", hands[1].origin, Vector3(0.6, -1.0, -0.2))
+	_set_global_rotation("LeftHand", hands[1].basis)
+
+
+func _set_global_rotation(bone: String, target: Basis) -> void:
+	var now := _global(_bone(bone)).basis.get_rotation_quaternion()
+	_turn_bone(bone, target.get_rotation_quaternion() * now.inverse())

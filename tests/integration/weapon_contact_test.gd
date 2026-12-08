@@ -165,8 +165,10 @@ func test_halberd_thrust_hits_ahead_and_heavy_sweep_hits_to_the_side() -> void:
 	var left_hand := skeleton.find_bone(&"LeftHand")
 	var grip_gaps: Array[float] = []
 	grip.modification_processed.connect(func() -> void:
+		# The left hand may slide down the shaft (grip.slide) but stays on it.
 		var shaft := skeleton.get_bone_global_pose(grip.main_hand) * grip.weapon_node.transform
-		var expected := (shaft * grip.support_grip).origin
+		var slid := Transform3D(Basis.IDENTITY, Vector3.DOWN * grip.slide)
+		var expected := (shaft * slid * grip.support_grip).origin
 		var hand := skeleton.get_bone_global_pose(left_hand) * grip.wrist_to_grip
 		grip_gaps.append(hand.origin.distance_to(expected))
 	)
@@ -199,3 +201,49 @@ func test_halberd_thrust_hits_ahead_and_heavy_sweep_hits_to_the_side() -> void:
 	assert_bool(grip_gaps.is_empty()).is_false()
 	if not grip_gaps.is_empty():
 		assert_float(grip_gaps.max()).is_less(0.02)
+
+
+func test_the_spears_shaft_stays_out_of_the_body_through_its_attacks() -> void:
+	await _assert_shaft_clears_body(SPEAR)
+
+
+func test_the_halberds_shaft_stays_out_of_the_body_through_its_attacks() -> void:
+	await _assert_shaft_clears_body(HALBERD)
+
+
+## A light thrust then a charged heavy: the shaft, butt to tip, never comes
+## nearer the spine (hips to neck) than the torso's half width.
+func _assert_shaft_clears_body(data: WeaponData) -> void:
+	var attacker := _void(Vector3.ZERO, Vector3.RIGHT, data)
+	var skeleton := attacker.visual.get_simulation_skeleton()
+	var weapon: Node3D
+	for node in attacker.weapon_visual.get_weapon_nodes():
+		if skeleton.is_ancestor_of(node):
+			weapon = node
+	var extent := WeaponVisualComponent.mesh_extent(weapon)
+	var hand := skeleton.find_bone(data.hand_bone)
+	var hips := skeleton.find_bone(&"Hips")
+	var neck := skeleton.find_bone(&"Neck")
+	var gaps: Array[float] = []
+	# Measured once the drawn weapon has settled into the ready pose.
+	await _frames(20)
+	skeleton.skeleton_updated.connect(func() -> void:
+		var shaft := skeleton.get_bone_global_pose(hand) * weapon.transform
+		var closest := Geometry3D.get_closest_points_between_segments(
+			shaft * Vector3(0, extent.position.y, 0), shaft * Vector3(0, extent.end.y, 0),
+			skeleton.get_bone_global_pose(hips).origin, skeleton.get_bone_global_pose(neck).origin
+		)
+		gaps.append(closest[0].distance_to(closest[1]))
+	)
+	attacker.controller.attack_override = true
+	await _frames(3)
+	attacker.controller.attack_override = false
+	await _frames(50)
+	attacker.controller.attack_override = true
+	await _frames(60)
+	attacker.controller.attack_override = false
+	await _frames(70)
+	assert_bool(gaps.size() > 150).is_true()
+	assert_float(gaps.min()).override_failure_message(
+		"%s shaft came %.3f m from the spine" % [data.id, gaps.min()]
+	).is_greater(0.14)

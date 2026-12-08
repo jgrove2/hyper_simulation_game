@@ -53,8 +53,8 @@
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/polearm_thrust.res" id="polearm_thrust"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/spear_heavy_thrust.res" id="spear_heavy_thrust"]
 [ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_ready.res" id="halberd_ready"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/halberd_thrust.res" id="halberd_thrust"]
-[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/paragon/halberd_heavy_sweep.res" id="halberd_heavy_sweep"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_thrust.res" id="halberd_thrust"]
+[ext_resource type="Animation" path="res://assets/characters/void_creature/animations/strikes/halberd_heavy_sweep.res" id="halberd_heavy_sweep"]
 
 [resource]
 _data = {

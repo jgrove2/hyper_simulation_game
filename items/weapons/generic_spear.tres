@@ -15,7 +15,7 @@ strike_start_time = 0.21
 active_end_time = 0.40
 strike_frames = 3
 spine_weight = 1.0
-body_weight = 0.0
+body_weight = 0.9
 
 [sub_resource type="Resource" id="Resource_heavy_thrust"]
 script = ExtResource("2_31ihu")
@@ -26,7 +26,7 @@ end_time = 0.96
 strike_start_time = 0.42
 active_end_time = 0.67
 spine_weight = 1.0
-body_weight = 0.0
+body_weight = 1.0
 
 [sub_resource type="Resource" id="Resource_63iww"]
 script = ExtResource("3_31ihu")

@@ -31,6 +31,9 @@ extends Node
 signal drawn_changed(drawn: bool)
 
 const TwoHandedGrip := preload("res://components/visuals/two_handed_grip_modifier.gd")
+## Where the left hand closes on a two-handed weapon, in hand space (see
+## WeaponData.hand_position).
+const SUPPORT_PALM := Vector3(0.079, 0, 0.024)
 
 enum Stage { IDLE, DRAWING, SHEATHING, RELEASING }
 
@@ -423,6 +426,8 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 		hand_bone,
 		BoneFrames.hand_target(root, skeleton, hand_bone, grip_position, grip_rotation)
 	)
+	if not is_off_hand:
+		rig.grip_slide = Transform3D(Basis.IDENTITY, Vector3.DOWN * data.grip_offset)
 	var holster_target := BoneFrames.body_target(
 		root, skeleton, holster_bone, holster_position, holster_rotation
 	)
@@ -456,11 +461,10 @@ func _build_rig(root: Node3D, for_capture: bool, data: WeaponData) -> Rig:
 		grip.weapon_node = rig.weapon
 		grip.main_hand = hand_bone
 		grip.support_grip = Transform3D(
-			Basis(Vector3.UP, PI), Vector3.UP * data.support_grip_offset
+			Basis(Vector3.UP, PI), Vector3.UP * (data.grip_offset + data.support_grip_offset)
 		)
-		var palm := BoneFrames.hand_target(
-			root, skeleton, support_hand, Vector3(0.079, 0, 0.024), Vector3.ZERO
-		)
+		grip.max_slide = maxf(data.support_grip_offset - TwoHandedGrip.MIN_HAND_GAP, 0.0)
+		var palm := BoneFrames.hand_target(root, skeleton, support_hand, SUPPORT_PALM, Vector3.ZERO)
 		grip.wrist_to_grip = BoneFrames.bone_offset(root, skeleton, support_hand, palm)
 		skeleton.add_child(grip)
 		rig.support_grip = grip
@@ -513,11 +517,15 @@ func _place() -> void:
 		var parent: Node3D = rig.hand if drawn else rig.holster_point
 		if node.get_parent() != parent:
 			node.reparent(parent, false)
-		node.transform = (
-			rig.hand_offset * Transform3D(Basis(_grip)) if drawn else rig.sheathed_offset
-		)
+		node.transform = _held_transform(rig) if drawn else rig.sheathed_offset
 		if is_instance_valid(rig.support_grip):
 			rig.support_grip.active = drawn
+
+
+## The weapon in the hand: the grip turned by the attack's extra turn, the
+## model slid so the hand holds it grip_offset along the shaft.
+func _held_transform(rig: Rig) -> Transform3D:
+	return rig.hand_offset * Transform3D(Basis(_grip)) * rig.grip_slide
 
 
 func _on_attack_animation(animation: AttackAnimation) -> void:
@@ -534,7 +542,7 @@ func _update_grip(delta: float) -> void:
 	_grip = _grip_from.slerp(_grip_to, _grip_progress)
 	for rig in _rigs:
 		if drawn and is_instance_valid(rig.weapon):
-			rig.weapon.transform = rig.hand_offset * Transform3D(Basis(_grip))
+			rig.weapon.transform = _held_transform(rig)
 
 
 func _on_attack_started(_kind: WeaponComponent.AttackKind) -> void:
@@ -566,6 +574,8 @@ class Rig:
 	var blade_from: float = 0.0
 	var blade_to: float = 0.0
 	var support_grip: TwoHandedGrip
+	## Moves the model so the hand holds it WeaponData.grip_offset along +Y.
+	var grip_slide := Transform3D.IDENTITY
 
 	## Frees the attachments (and everything on them) unless the model's own
 	## rebuild already did.

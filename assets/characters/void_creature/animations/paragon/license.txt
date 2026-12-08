@@ -32,11 +32,6 @@ uses are committed, built by tools/godot/build_paragon_clips.gd:
   sword_heavy_chop.res   Kwang    Attack/PrimaryAttack_B_Slow 0.2-0.6 s + PrimaryAttack_C_Slow 0.0-1.0 s
   shield_brace.res       Greystone Deflect_InPlace, the 0.3 s frame held (looped)
   shield_brace_impact.res Greystone Deflect_InPlace 0.3-0.19-0.3 s, with a tail holding the brace
-  halberd_thrust.res      Feng Mao Melee_A_Fast 0.36-0.55 s, fitted to the halberd grip
-  halberd_heavy_sweep.res Kwang    Attack/PrimaryAttack_C_Slow 0.05-0.32 s, fitted to the halberd grip
-
-  The halberd clips are fitted by tools/godot/build_strike_clips.gd -- halberd
-  from the halberd_feng_thrust and heavy_kwang_c Paragon build candidates.
 
   locomotion/ (assets/characters/void_creature/animations/locomotion.tres):
   armed_jog_forward/backward/left/right.res  Aurora Jog/Jog_{Fwd,Bwd,Left,Right}
