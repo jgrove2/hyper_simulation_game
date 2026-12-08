@@ -109,30 +109,105 @@ func test_far_hits_do_not_shake_and_it_can_be_off() -> void:
 	assert_float(_rig.trauma).is_equal(0.0)
 
 
-## How far (radians) the camera is from looking straight at [param node].
-func _lock_error(node: Node3D) -> float:
-	var to := node.global_position - _rig.camera.global_position
-	return absf(angle_difference(_rig.yaw, atan2(-to.x, -to.z)))
+## Sideways distance (metres, ground plane) of the camera from the line
+## that runs from [param node] through the rig's target.
+func _off_line(node: Node3D) -> float:
+	var line := _target.global_position - node.global_position
+	line.y = 0.0
+	var cam := _rig.camera.global_position - _target.global_position
+	cam.y = 0.0
+	return absf(line.normalized().cross(cam).y)
 
 
-func test_lock_target_turns_the_view_towards_it() -> void:
+## Whether the camera is on the far side of the player from [param node].
+func _is_behind(node: Node3D) -> bool:
+	var to := node.global_position - _target.global_position
+	var cam := _rig.camera.global_position - _target.global_position
+	to.y = 0.0
+	cam.y = 0.0
+	return to.dot(cam) < 0.0
+
+
+func test_lock_target_swings_the_camera_behind_the_player() -> void:
 	var enemy := Node3D.new()
 	add_child(enemy)
 	enemy.global_position = _target.global_position + Vector3(6, 0, 0)  # east
+	var free_pitch := _rig.pitch_degrees
+	var free_zoom := _rig.target_zoom
 	_rig.lock_target = enemy
-	for i in 90:
+	for i in 60:
 		_rig._process(1.0 / 60.0)
-	# The camera (out on the shoulder) looks right at it, roughly east.
-	assert_float(_lock_error(enemy)).is_less(0.05)
-	assert_float(absf(angle_difference(_rig.yaw, -PI / 2.0))).is_less(0.5)
-	# Looking away holds for the grace time, then it swings back.
+	# Looking east from behind the player, on the line from the enemy through
+	# the player (give or take the shoulder), pulled back and levelled off.
+	assert_float(absf(angle_difference(_rig.yaw, _rig.get_lock_yaw()))).is_less(0.01)
+	assert_float(absf(angle_difference(_rig.yaw, -PI / 2.0))).is_less(0.1)
+	assert_bool(_is_behind(enemy)).is_true()
+	assert_float(_off_line(enemy)).is_less(1.4)
+	assert_float(_rig.zoom_distance).is_equal_approx(_rig.lock_zoom_distance, 0.05)
+	assert_float(_rig.pitch_degrees).is_equal_approx(_rig.lock_pitch_degrees, 0.2)
+	# The player's own zoom is kept for later.
+	assert_float(_rig.target_zoom).is_equal(free_zoom)
+	# The enemy is in the picture.
+	assert_bool(_rig.camera.is_position_in_frustum(enemy.global_position)).is_true()
+	# Looking away holds for the grace time, then it swings back behind.
 	_rig.look(Vector2(-90, 0))
 	_rig._look_grace_left = _rig.lock_look_grace
 	var looked := _rig.yaw
 	_rig._process(1.0 / 60.0)
 	assert_float(_rig.yaw).is_equal_approx(looked, 0.001)
-	for i in 150:
+	for i in 120:
 		_rig._process(1.0 / 60.0)
-	assert_float(_lock_error(enemy)).is_less(0.05)
+	assert_float(absf(angle_difference(_rig.yaw, -PI / 2.0))).is_less(0.1)
+	# The enemy walks round the player: the camera keeps behind.
+	enemy.global_position = _target.global_position + Vector3(0, 0, 6)  # south
+	for i in 60:
+		_rig._process(1.0 / 60.0)
+	assert_float(absf(angle_difference(_rig.yaw, PI))).is_less(0.1)
+	assert_bool(_is_behind(enemy)).is_true()
+	assert_bool(_rig.camera.is_position_in_frustum(enemy.global_position)).is_true()
+	# Letting go eases the zoom and pitch back to the player's own.
+	_rig.lock_target = null
+	for i in 120:
+		_rig._process(1.0 / 60.0)
+	assert_float(_rig.zoom_distance).is_equal_approx(free_zoom, 0.05)
+	assert_float(_rig.pitch_degrees).is_equal_approx(free_pitch, 0.1)
+	enemy.free()
+
+
+func test_a_close_target_swings_the_view_round_more_than_a_far_one() -> void:
+	var enemy := Node3D.new()
+	add_child(enemy)
+	enemy.global_position = _target.global_position + Vector3(10, 0, 0)
+	_rig.lock_target = enemy
+	var far_swing := absf(angle_difference(_rig.get_lock_yaw(), -PI / 2.0))
+	enemy.global_position = _target.global_position + Vector3(1.5, 0, 0)
+	var near_swing := absf(angle_difference(_rig.get_lock_yaw(), -PI / 2.0))
+	assert_float(far_swing).is_less(0.06)
+	assert_float(near_swing).is_greater(far_swing * 3.0)
+	assert_float(near_swing).is_less(0.4)
+	_rig.lock_target = null
+	enemy.free()
+
+
+func test_a_new_lock_target_swings_at_once_even_mid_look() -> void:
+	var enemy := Node3D.new()
+	add_child(enemy)
+	enemy.global_position = _target.global_position + Vector3(-6, 0, 0)  # west
+	_rig._look_grace_left = _rig.lock_look_grace
+	_rig.lock_target = enemy
+	for i in 30:
+		_rig._process(1.0 / 60.0)
+	assert_float(absf(angle_difference(_rig.yaw, PI / 2.0))).is_less(0.1)
+	_rig.lock_target = null
+	enemy.free()
+
+
+func test_zooming_out_past_the_lock_distance_still_works() -> void:
+	var enemy := Node3D.new()
+	add_child(enemy)
+	enemy.global_position = _target.global_position + Vector3(6, 0, 0)
+	_rig.lock_target = enemy
+	_rig.zoom_by(_rig.zoom_max)
+	assert_float(_rig.get_zoom_goal()).is_equal(_rig.zoom_max)
 	_rig.lock_target = null
 	enemy.free()

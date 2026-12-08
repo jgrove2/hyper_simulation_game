@@ -9,9 +9,12 @@ extends Node3D
 ## only turns the view; whether the player turns with it is up to
 ## PlayerController.
 ##
-## While [member lock_target] is set (the player's lock-on), the rig keeps
-## turning to look from the player towards it. The mouse or stick can still
-## look away for a moment; the rig swings back once they stop.
+## While [member lock_target] is set (the player's lock-on), the rig swings
+## round behind the player, onto the line from the target through the player,
+## and pulls back and levels off a little so the target stays in view over
+## the player's shoulder (Witcher 3 style). The mouse or stick can still look
+## around for a moment; the rig swings back behind the player once they stop.
+## Letting go of the lock eases the zoom and pitch back to what they were.
 ##
 ## Structure: CameraRig (yaw, follows target) > Pitch > Camera3D (pushed to
 ## the shoulder along +X and back along +Z by the zoom distance).
@@ -45,11 +48,25 @@ const WORLD_MASK := 1
 @export var handle_input: bool = true
 
 @export_group("Lock-on")
-## How fast the view turns to a locked target (higher = snappier).
-@export var lock_turn_speed: float = 5.0
+## How fast the view swings behind the player while locked (higher =
+## snappier).
+@export var lock_turn_speed: float = 9.0
 ## Seconds after the player last looked around before the view swings back
-## to the locked target.
+## behind the player.
 @export var lock_look_grace: float = 0.6
+## While locked the camera pulls back to at least this far from the player.
+## Zooming out further still works.
+@export var lock_zoom_distance: float = 7.0
+## Degrees looking down while locked, low enough to see the target over the
+## player.
+@export_range(-60.0, 89.0) var lock_pitch_degrees: float = 22.0
+## How fast the pitch and the pull-back ease in while locked.
+@export var lock_ease_speed: float = 6.0
+## Metres the target is kept clear of the player in the picture. Exactly on
+## the line, a target close in front would hide behind the player, so the
+## view swings a few degrees round (more the closer it is) to see it past
+## the player's shoulder. Far targets: the camera stays nearly on the line.
+@export var lock_side_clearance: float = 0.5
 
 @export_group("Shake")
 ## Hits shake the camera (HitEffectsComponent calls add_shake).
@@ -73,11 +90,26 @@ var yaw: float = 0.0
 ## Current shake, 0..1. The camera moves by its square, so small hits stay
 ## small.
 var trauma: float = 0.0
-## Creature the view keeps turning towards, or null (the player's lock-on).
-var lock_target: Node3D = null
+## Creature the view keeps behind the player to face, or null (the player's
+## lock-on).
+var lock_target: Node3D = null:
+	set(value):
+		if value != null and lock_target == null:
+			# Remember the free view to come back to on letting go.
+			_free_pitch = pitch_degrees
+		elif value == null and lock_target != null:
+			_unlocking = true
+		if value != lock_target:
+			# A new target: swing at once, even mid look-around.
+			_look_grace_left = 0.0
+		lock_target = value
 
 ## Seconds left before the view swings back to the lock target.
 var _look_grace_left: float = 0.0
+## Pitch the player had before the lock, eased back to on letting go.
+var _free_pitch: float = 30.0
+## Easing the pitch back after a lock let go.
+var _unlocking: bool = false
 
 var _shake_time: float = 0.0
 var _shake_noise: FastNoiseLite
@@ -116,8 +148,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var motion := (event as InputEventMouseMotion).screen_relative
 		look(motion * mouse_sensitivity)
-		if absf(motion.x) > 2.0:
+		if motion.length() > 2.0:
 			_look_grace_left = lock_look_grace
+			_unlocking = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -134,14 +167,17 @@ func _process(delta: float) -> void:
 		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 		if stick != Vector2.ZERO:
 			look(stick * stick_turn_speed * delta)
-			if absf(stick.x) > 0.2:
+			if stick.length() > 0.2:
 				_look_grace_left = lock_look_grace
+				_unlocking = false
 	_follow(delta)
 	_turn_to_lock(delta)
-	if not is_equal_approx(zoom_distance, target_zoom):
-		zoom_distance = lerpf(zoom_distance, target_zoom, minf(zoom_ease_speed * delta, 1.0))
-		if absf(zoom_distance - target_zoom) < 0.01:
-			zoom_distance = target_zoom
+	var zoom_goal := get_zoom_goal()
+	if not is_equal_approx(zoom_distance, zoom_goal):
+		var speed := lock_ease_speed if has_lock() else zoom_ease_speed
+		zoom_distance = lerpf(zoom_distance, zoom_goal, minf(speed * delta, 1.0))
+		if absf(zoom_distance - zoom_goal) < 0.01:
+			zoom_distance = zoom_goal
 	_shake_time += delta
 	trauma = maxf(trauma - shake_decay * delta, 0.0)
 	_apply_view()
@@ -184,30 +220,56 @@ func get_shake() -> Vector3:
 	)
 
 
-## Yaw that points the camera itself (out on the shoulder) at
-## [member lock_target], or null when there is no usable target. Aiming from
-## the camera rather than the rig keeps the target in the middle of the
-## screen and the player off to the side, not in front of it.
+## Whether [member lock_target] is set and still in the world.
+func has_lock() -> bool:
+	return lock_target != null and is_instance_valid(lock_target) and lock_target.is_inside_tree()
+
+
+## Distance the zoom eases to: the player's own zoom, pulled back to at least
+## [member lock_zoom_distance] while locked.
+func get_zoom_goal() -> float:
+	if has_lock():
+		return clampf(maxf(target_zoom, lock_zoom_distance), zoom_min, zoom_max)
+	return target_zoom
+
+
+## Yaw that puts the camera behind the player on the line from
+## [member lock_target] through the player, looking at the target past the
+## player's shoulder (swung round a little by [member lock_side_clearance]
+## so a close target isn't hidden behind the player). Null when there is no
+## usable target.
 func get_lock_yaw() -> Variant:
-	if lock_target == null or not is_instance_valid(lock_target) or not lock_target.is_inside_tree():
+	if not has_lock():
 		return null
-	var to := lock_target.global_position - global_position
+	var from := target.global_position if target != null and target.is_inside_tree() else global_position
+	var to := lock_target.global_position - from
 	to.y = 0.0
 	var distance := to.length()
 	if distance < 0.1:
 		return null
-	# Turned left by this much, the target sits straight ahead of a camera
-	# that is [code]side[/code] metres right of the rig.
-	var side := camera.position.x if camera != null else shoulder_offset
-	return atan2(-to.x, -to.z) + asin(clampf(side / distance, -1.0, 1.0))
+	return atan2(-to.x, -to.z) + atan2(lock_side_clearance, distance)
 
 
 func _turn_to_lock(delta: float) -> void:
 	_look_grace_left = maxf(_look_grace_left - delta, 0.0)
-	var goal: Variant = get_lock_yaw()
-	if goal == null or _look_grace_left > 0.0:
+	if _look_grace_left > 0.0:
 		return
-	yaw = wrapf(lerp_angle(yaw, goal, 1.0 - exp(-lock_turn_speed * delta)), -PI, PI)
+	var goal: Variant = get_lock_yaw()
+	if goal == null:
+		if _unlocking:
+			_ease_pitch(_free_pitch, delta)
+			if absf(pitch_degrees - _free_pitch) < 0.05:
+				pitch_degrees = _free_pitch
+				_unlocking = false
+		return
+	var weight := 1.0 - exp(-lock_turn_speed * delta)
+	yaw = wrapf(lerp_angle(yaw, goal, weight), -PI, PI)
+	_ease_pitch(lock_pitch_degrees, delta)
+
+
+func _ease_pitch(goal: float, delta: float) -> void:
+	var weight := 1.0 - exp(-lock_ease_speed * delta)
+	pitch_degrees = clampf(lerpf(pitch_degrees, goal, weight), pitch_min, pitch_max)
 
 
 func zoom_by(amount: float) -> void:

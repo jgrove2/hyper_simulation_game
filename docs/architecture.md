@@ -881,10 +881,16 @@ stateDiagram-v2
   `pitch_min`..`pitch_max`, -5..70). Mouse motion (`mouse_sensitivity`) and
   the right stick (`stick_turn_speed`) call it.
 - World geometry (physics layer 1; creatures ignored) pulls the camera in.
-- `lock_target` (set by PlayerController's lock-on): the yaw eases
-  (`lock_turn_speed`) to point the shoulder camera straight at the target,
-  so it sits mid-screen with the player off to the left. Looking around with
-  the mouse or stick pauses this for `lock_look_grace` (0.6 s).
+- `lock_target` (set by PlayerController's lock-on): the rig swings
+  (`lock_turn_speed`) round behind the player, onto the line from the target
+  through the player, so the target shows past the player's shoulder
+  (Witcher 3 style). It also pulls back to at least `lock_zoom_distance`
+  (7 m) and levels off to `lock_pitch_degrees` (22) so the target stays in
+  view. A close target swings the view a few degrees more
+  (`lock_side_clearance`, 0.5 m) so it doesn't hide behind the player. A new
+  target swings at once. Looking around with the mouse or stick pauses this
+  for `lock_look_grace` (0.6 s). Letting go eases the zoom and pitch back to
+  the player's own.
 - Captures the mouse while running; releases it while the tree is paused
   (menus, death screen) and when it leaves the tree. `handle_input = false`
   turns off both input and capture (tests).
